@@ -179,7 +179,9 @@ def _vulnerabilities(client, start, end):
 
 def _hardening(client, start, end):
     from .endpoint_hardening import client_summary
+    from .models import EndpointPolicyException
     summary = client_summary(client)
+    accepted = sum(1 for e in EndpointPolicyException.objects.filter(client=client, status='accepted') if e.active(end))
     if not summary['devices']:
         status = 'none'
     elif summary['low_devices']:
@@ -189,10 +191,13 @@ def _hardening(client, start, end):
     else:
         status = 'covered'
     return _item('hardening', 'Configuración segura de los equipos', status,
-                 'Cada equipo se evalúa con la guía de bastionado de su sistema (CIS); el SOC sigue el porcentaje que cumple.',
+                 'Cada equipo se evalúa con la guía de bastionado de su sistema (CIS); el SOC sigue el porcentaje que cumple. '
+                 'Las recomendaciones que la entidad decide no aplicar constan como excepciones aceptadas, con su motivo y '
+                 'su fecha de revisión, y no cuentan en el porcentaje.',
                  [('Equipos evaluados', summary['devices']),
                   ('Cumplimiento medio', '—' if summary['average'] is None else f"{summary['average']} %"),
-                  ('Equipos por debajo del 50 %', summary['low_devices'])],
+                  ('Equipos por debajo del 50 %', summary['low_devices']),
+                  ('Excepciones aceptadas por la entidad, con su motivo', accepted)],
                  nis2=['21.2.g (prácticas básicas de ciberhigiene)'],
                  ens=['op.exp.2 Configuración de seguridad', 'op.exp.3 Gestión de la configuración de seguridad'],
                  action='Corregir las recomendaciones que más se repiten («Equipos › Configuración segura»).' if status in ('attention', 'partial') else '')

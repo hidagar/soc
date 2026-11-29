@@ -15,14 +15,19 @@
 """
 from datetime import timedelta
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import HttpResponseForbidden
-from django.shortcuts import render
+from django.http import Http404, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Client, EndpointAgent, EndpointPolicy, EndpointPolicyCheck
+from .models import Client, EndpointAgent, EndpointPolicy, EndpointPolicyCheck, EndpointPolicyException
+from .security import audit
 
 RESULTS = {'passed': 'passed', 'failed': 'failed', 'not applicable': 'not_applicable', 'not_applicable': 'not_applicable'}
 MAX_COMPLIANCE = 20
@@ -126,28 +131,61 @@ def record(endpoint, sca, stamp, now, cache):
     EndpointPolicyCheck._base_manager.filter(pk=row.pk).update(**fields)
 
 
+# --- Excepciones aceptadas por el cliente ------------------------------------------------------
+
+def _exception_filter(now=None):
+    """Q de las comprobaciones cubiertas por una excepción aceptada y vigente, o None si no hay ninguna."""
+    now = now or timezone.now()
+    condition = None
+    for exc in EndpointPolicyException._base_manager.filter(status='accepted', expires_at__gt=now):
+        part = Q(client_scope_id=exc.client_id, policy_id=exc.policy_id, check_id=exc.check_id)
+        if exc.agent_id:
+            part &= Q(agent_id=exc.agent_id)
+        condition = part if condition is None else condition | part
+    return condition
+
+
+def excepted_ids(checks, now=None):
+    """pk de las comprobaciones que no cumplen y que el cliente ha aceptado como excepción."""
+    condition = _exception_filter(now)
+    if condition is None:
+        return set()
+    return set(checks.filter(condition, result='failed').values_list('pk', flat=True))
+
+
 # --- Resúmenes ---------------------------------------------------------------------------------
 
 def policy_rows(policies):
-    """Por equipo y política: puntuación (la de Wazuh si hay resumen; si no, calculada con lo recibido)."""
+    """Por equipo y política: puntuación (la de Wazuh si hay resumen; si no, calculada con lo recibido), sin contar
+    las comprobaciones que el cliente ha aceptado como excepción."""
     policies = list(policies.select_related('agent__client', 'agent__site'))
-    counts = {}
+    counts, excepted = {}, {}
     if policies:
         agent_ids = {p.agent_id for p in policies}
-        for row in (EndpointPolicyCheck._base_manager.filter(agent_id__in=agent_ids)
-                    .values('agent_id', 'policy_id').annotate(passed=Count('pk', filter=Q(result='passed')),
-                                                              failed=Count('pk', filter=Q(result='failed')),
-                                                              last=Max('observed_at'))):
+        checks = EndpointPolicyCheck._base_manager.filter(agent_id__in=agent_ids)
+        for row in (checks.values('agent_id', 'policy_id').annotate(passed=Count('pk', filter=Q(result='passed')),
+                                                                     failed=Count('pk', filter=Q(result='failed')),
+                                                                     last=Max('observed_at'))):
             counts[(row['agent_id'], row['policy_id'])] = row
+        condition = _exception_filter()
+        if condition is not None:
+            for row in checks.filter(condition, result='failed').values('agent_id', 'policy_id').annotate(n=Count('pk')):
+                excepted[(row['agent_id'], row['policy_id'])] = row['n']
     rows = []
     for policy in policies:
         seen = counts.get((policy.agent_id, policy.policy_id), {})
-        passed, failed = seen.get('passed', 0), seen.get('failed', 0)
+        accepted = excepted.get((policy.agent_id, policy.policy_id), 0)
+        passed, failed = seen.get('passed', 0), max(0, seen.get('failed', 0) - accepted)
         computed = round(passed * 100 / (passed + failed)) if passed + failed else None
-        score = policy.score if policy.scanned_at and policy.score is not None else computed
+        from_summary = bool(policy.scanned_at and policy.score is not None)
+        score = policy.score if from_summary else computed
+        if from_summary and accepted and policy.passed is not None and policy.failed is not None:
+            remaining = max(0, policy.failed - accepted)
+            score = round(policy.passed * 100 / (policy.passed + remaining)) if policy.passed + remaining else score
         last = max([d for d in (policy.scanned_at, seen.get('last')) if d] or [policy.first_seen_at])
-        rows.append({'policy': policy, 'agent': policy.agent, 'score': score, 'from_summary': bool(policy.scanned_at and policy.score is not None), 'passed': passed, 'failed': failed, 'last': last,
-                     'reported_failed': policy.failed, 'reported_total': policy.total})
+        rows.append({'policy': policy, 'agent': policy.agent, 'score': score, 'from_summary': from_summary, 'passed': passed,
+                     'failed': failed, 'excepted': accepted, 'last': last, 'reported_failed': policy.failed,
+                     'reported_total': policy.total})
     rows.sort(key=lambda r: (r['score'] is None, r['score'] if r['score'] is not None else 0, r['agent'].name))
     return rows
 
@@ -167,27 +205,40 @@ def client_summary(client):
 
 
 def top_failed(checks, limit=30):
-    """Comprobaciones que no cumplen, agrupadas por política y título, las de más equipos primero."""
+    """Comprobaciones que no cumplen, agrupadas por política y título, las de más equipos primero. Las aceptadas como
+    excepción por el cliente no aparecen."""
     groups = {}
+    skip = excepted_ids(checks)
     for check in checks.filter(result='failed').select_related('agent').order_by('policy_id', 'check_id')[:20000]:
+        if check.pk in skip:
+            continue
         group = groups.setdefault((check.policy_id, check.title), {
             'policy_id': check.policy_id, 'check_id': check.check_id, 'title': check.title, 'devices': [], 'regressed': 0,
-            'remediation': check.remediation, 'rationale': check.rationale, 'compliance': check.compliance})
+            'remediation': check.remediation, 'rationale': check.rationale, 'compliance': check.compliance, 'agents': {}})
         group['devices'].append(check.agent.name)
+        group['agents'][check.agent_id] = check.agent.name
         group['regressed'] += int(check.regressed)
     rows = sorted(groups.values(), key=lambda g: (-len(g['devices']), -g['regressed'], g['title']))
     for row in rows:
         row['devices'] = sorted(set(row['devices']))
+        row['agents'] = sorted(row['agents'].items(), key=lambda item: item[1])
     return rows[:limit], len(rows)
+
+
+REVIEW_MONTHS = (6, 12, 24)
 
 
 @login_required
 @never_cache
+@require_http_methods(['GET', 'POST'])
 def overview(request):
-    """Página del SOC: puntuación por equipo, lo que más se repite sin cumplir y lo que ha empeorado."""
+    """Página del SOC: puntuación por equipo, lo que más se repite sin cumplir, lo que ha empeorado y las excepciones."""
     if not request.user.has_perm('core.manage_operations'):
         return HttpResponseForbidden('Permiso de operaciones requerido.')
     now = timezone.now()
+    if request.method == 'POST':
+        response = _exception_action(request, now)
+        return response if response is not None else redirect(request.get_full_path())
     selected = request.GET.get('client', '')
     policies = _assigned(EndpointPolicy.objects.all())
     checks = _assigned(EndpointPolicyCheck.objects.all())
@@ -210,10 +261,70 @@ def overview(request):
     clients = {c.pk: c for c in Client.objects.all()}
     for row in rows:
         row['client'] = clients.get(row['policy'].client_scope_id)
+    exceptions = EndpointPolicyException.objects.select_related('client', 'agent', 'proposed_by', 'decided_by')
+    if selected.isdigit():
+        exceptions = exceptions.filter(client_id=int(selected))
+    exceptions = list(exceptions[:200])
+    pending = {(e.policy_id, e.check_id) for e in exceptions if e.status == 'proposed'}
+    for group in failed:
+        group['proposed'] = (group['policy_id'], group['check_id']) in pending
+    kpis['exceptions'] = sum(1 for e in exceptions if e.active(now))
     return render(request, 'endpoint_hardening.html', {
         'rows': rows, 'failed': failed, 'groups': groups, 'regressed': regressed, 'kpis': kpis,
         'clients': Client.objects.filter(active=True), 'selected_client': selected, 'low_score': LOW_SCORE,
-        'regressed_days': REGRESSED_DAYS})
+        'regressed_days': REGRESSED_DAYS, 'exceptions': exceptions, 'review_months': REVIEW_MONTHS})
+
+
+def _exception_action(request, now):
+    """Proponer una excepción al cliente, retirar una propuesta o revocar una aceptada. Decide el cliente."""
+    action = request.POST.get('action', '')
+    if action == 'propose':
+        client = Client.objects.filter(pk=request.POST.get('client') or 0, active=True).first()
+        policy_id, check_id = request.POST.get('policy_id', '')[:120], request.POST.get('check_id', '')[:20]
+        reason = request.POST.get('reason', '').strip()[:2000]
+        months = int(request.POST.get('months', '12')) if request.POST.get('months', '').isdigit() else 12
+        if client is None or not reason or months not in REVIEW_MONTHS:
+            messages.error(request, 'Elige el cliente, explica el motivo y el plazo de revisión.')
+            return None
+        checks = EndpointPolicyCheck.objects.filter(client_scope_id=client.pk, policy_id=policy_id, check_id=check_id,
+                                                    result='failed', agent__status='assigned')
+        agent = None
+        if request.POST.get('agent', '').isdigit():
+            agent = EndpointAgent.objects.filter(pk=int(request.POST['agent']), client=client, status='assigned').first()
+            checks = checks.filter(agent=agent) if agent else checks.none()
+        check = checks.select_related('agent').first()
+        if check is None:
+            messages.error(request, 'Esa comprobación ya no falla en los equipos de ese cliente.')
+            return None
+        open_rows = EndpointPolicyException.objects.filter(client=client, policy_id=policy_id, check_id=check_id,
+                                                           agent=agent, status__in=('proposed', 'accepted'))
+        if any(r.status == 'proposed' or r.active(now) for r in open_rows):
+            messages.info(request, 'Ya hay una excepción propuesta o vigente para esa comprobación.')
+            return None
+        with transaction.atomic():
+            row = EndpointPolicyException.objects.create(
+                client=client, agent=agent, policy_id=policy_id, check_id=check_id, title=check.title, reason=reason,
+                compensating=request.POST.get('compensating', '').strip()[:2000], review_months=months,
+                proposed_by=request.user, proposed_at=now)
+            audit('hardening.exception_proposed', client, {'exception': row.pk})
+        messages.success(request, f'Excepción propuesta a {client.name}. No cuenta hasta que el cliente la acepte en su portal.')
+        return None
+    if action not in ('withdraw', 'revoke'):
+        return HttpResponseForbidden('Acción no válida.')
+    pk = request.POST.get('exception', '')
+    row = EndpointPolicyException.objects.filter(pk=int(pk) if pk.isdigit() else 0).first()
+    if row is None:
+        messages.error(request, 'Esa excepción ya no existe o no está en tu ámbito.')
+        return None
+    allowed = ('proposed',) if action == 'withdraw' else ('accepted',)
+    with transaction.atomic():
+        changed = EndpointPolicyException.objects.filter(pk=row.pk, status__in=allowed).update(
+            status='revoked', revoked_by=request.user, revoked_at=now)
+        if changed:
+            audit('hardening.exception_' + action, row.client, {'exception': row.pk})
+    messages.success(request, 'Propuesta retirada.' if action == 'withdraw' and changed else
+                     'Excepción revocada: la comprobación vuelve a contar.' if changed else 'Esa excepción ya había cambiado.')
+    return None
 
 
 # --- Portal del cliente (proyección explícita, invariante 3) -----------------------------------
@@ -229,7 +340,72 @@ def customer_context(client):
                      'tone': 'attention' if row['score'] is not None and row['score'] < LOW_SCORE else 'ok'})
     failed, groups = top_failed(_assigned(EndpointPolicyCheck.objects.filter(client_scope_id=client.pk)), limit=15)
     return {'devices': rows, 'to_fix': [{'title': g['title'], 'devices': g['devices']} for g in failed],
-            'to_fix_more': max(0, groups - len(failed)), 'low_score': LOW_SCORE}
+            'to_fix_more': max(0, groups - len(failed)), 'low_score': LOW_SCORE, 'exceptions': customer_exceptions(client)}
+
+
+EXCEPTION_LABELS = {'proposed': 'Pendiente de vuestra decisión', 'accepted': 'Aceptada', 'rejected': 'Rechazada',
+                    'revoked': 'Revocada'}
+
+
+def customer_exceptions(client, now=None):
+    """Excepciones del cliente: qué recomendación, en qué equipos, por qué, medida compensatoria, estado y revisión.
+    Sin identificadores de política o comprobación (invariante 3). Las revocadas o rechazadas, solo el último año."""
+    now = now or timezone.now()
+    rows = []
+    for exc in (EndpointPolicyException.objects.filter(client=client).select_related('agent', 'decided_by')
+                .filter(Q(status__in=('proposed', 'accepted')) | Q(proposed_at__gte=now - timedelta(days=365)))[:100]):
+        rows.append({'pk': exc.pk, 'title': exc.title, 'scope': exc.agent.name if exc.agent else 'Todos los equipos',
+                     'reason': exc.reason, 'compensating': exc.compensating, 'review_months': exc.review_months,
+                     'status': 'expired' if exc.expired else exc.status,
+                     'status_label': 'Caducada: hay que revisarla' if exc.expired else EXCEPTION_LABELS[exc.status],
+                     'proposed_at': exc.proposed_at, 'decided_at': exc.decided_at, 'expires_at': exc.expires_at,
+                     'decided_by': exc.decided_by.get_full_name() or exc.decided_by.get_username() if exc.decided_by else '',
+                     'can_decide': exc.status == 'proposed', 'can_revoke': exc.active(now)})
+    return rows
+
+
+def pending_exceptions(client):
+    return EndpointPolicyException.objects.filter(client=client, status='proposed').count()
+
+
+def _months(months):
+    return timedelta(days=round(months * 30.44))
+
+
+@login_required
+@require_POST
+def customer_decision(request, pk):
+    """El cliente acepta, rechaza o revoca una excepción. Exige MFA reciente (FRESH_MFA_VIEWS) y queda quién y cuándo."""
+    from .service_development import customer_client
+    client = customer_client(request)
+    if not client.customer_endpoints_enabled:
+        raise Http404
+    row = get_object_or_404(EndpointPolicyException, pk=pk, client=client)
+    decision = request.POST.get('decision', '')
+    note = request.POST.get('note', '').strip()[:2000]
+    now = timezone.now()
+    with transaction.atomic():
+        if decision in ('accepted', 'rejected'):
+            changed = EndpointPolicyException.objects.filter(pk=row.pk, client=client, status='proposed').update(
+                status=decision, decided_by=request.user, decided_at=now, decision_note=note,
+                expires_at=now + _months(row.review_months) if decision == 'accepted' else None)
+        elif decision == 'revoked':
+            changed = EndpointPolicyException.objects.filter(pk=row.pk, client=client, status='accepted',
+                                                             expires_at__gt=now).update(
+                status='revoked', revoked_by=request.user, revoked_at=now)
+        else:
+            return HttpResponseForbidden('Decisión no válida.')
+        if changed:
+            audit('customer.hardening_exception', client, {'exception': row.pk, 'decision': decision})
+    if not changed:
+        messages.info(request, 'Esta excepción ya no está pendiente de esa decisión.')
+    elif decision == 'accepted':
+        messages.success(request, f'Excepción aceptada. Os pediremos revisarla dentro de {row.review_months} meses.')
+    elif decision == 'rejected':
+        messages.success(request, 'Excepción rechazada: la recomendación sigue pendiente de aplicar.')
+    else:
+        messages.success(request, 'Excepción revocada: la recomendación vuelve a contar.')
+    return redirect(reverse('customer_endpoints') + '#excepciones')
 
 
 # --- Recuperación desde el indexador -----------------------------------------------------------

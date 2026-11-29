@@ -52,6 +52,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_durable_operations.py](../../core/test_durable_operations.py) | 22 |
 | [core/test_email_auth.py](../../core/test_email_auth.py) | 6 |
 | [core/test_endpoint_access.py](../../core/test_endpoint_access.py) | 24 |
+| [core/test_endpoint_exceptions.py](../../core/test_endpoint_exceptions.py) | 7 |
 | [core/test_endpoint_hardening.py](../../core/test_endpoint_hardening.py) | 12 |
 | [core/test_endpoint_integrity.py](../../core/test_endpoint_integrity.py) | 10 |
 | [core/test_endpoint_linux.py](../../core/test_endpoint_linux.py) | 8 |
@@ -245,3 +246,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0096_integridad_archivos_equipos.py](../../core/migrations/0096_integridad_archivos_equipos.py)
 - [core/migrations/0097_agentes_linux.py](../../core/migrations/0097_agentes_linux.py)
 - [core/migrations/0098_evidencias_cumplimiento.py](../../core/migrations/0098_evidencias_cumplimiento.py)
+- [core/migrations/0099_excepciones_configuracion.py](../../core/migrations/0099_excepciones_configuracion.py)

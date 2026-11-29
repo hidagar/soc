@@ -497,11 +497,11 @@ def portal_summary(client, now=None):
     from .endpoint_vulnerabilities import client_summary
     vulnerabilities = client_summary(client)
     from .endpoint_access import client_summary as access_summary
-    from .endpoint_hardening import client_summary as hardening_summary
+    from .endpoint_hardening import client_summary as hardening_summary, pending_exceptions
     return {'total': len(devices), 'protected': protected, 'attention': attention, 'recent_detections': recent,
             'unresolved_malware': unresolved, 'critical_vulnerability_devices': vulnerabilities['critical_devices'],
             'vulnerabilities': vulnerabilities, 'access_after_failures': access_summary(client)['internet_success'],
-            'hardening': hardening_summary(client)}
+            'hardening': hardening_summary(client), 'exception_proposals': pending_exceptions(client)}
 
 
 def customer_context(client, preview=False, now=None):

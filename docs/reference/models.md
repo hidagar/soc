@@ -350,6 +350,31 @@ Fuente: [core/endpoint_models.py](../../core/endpoint_models.py).
 | `reviewed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
 | `reviewed_at` | DateTimeField | null=True; blank=True |
 | `incident` | ForeignKey | → 'core.Incident'; on_delete=models.SET_NULL; null=True; blank=True |
+## EndpointPolicyException
+
+Fuente: [core/endpoint_models.py](../../core/endpoint_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `agent` | ForeignKey | → EndpointAgent; on_delete=models.CASCADE; null=True; blank=True |
+| `policy_id` | CharField | max_length=120 |
+| `check_id` | CharField | max_length=20 |
+| `title` | CharField | max_length=300 |
+| `reason` | TextField |  |
+| `compensating` | TextField | blank=True |
+| `review_months` | PositiveSmallIntegerField |  |
+| `status` | CharField | max_length=10; db_index=True |
+| `proposed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True |
+| `proposed_at` | DateTimeField |  |
+| `decided_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `decided_at` | DateTimeField | null=True; blank=True |
+| `decision_note` | TextField | blank=True |
+| `expires_at` | DateTimeField | null=True; blank=True |
+| `revoked_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `revoked_at` | DateTimeField | null=True; blank=True |
 ## RunbookStep
 
 Fuente: [core/improvement_models.py](../../core/improvement_models.py).

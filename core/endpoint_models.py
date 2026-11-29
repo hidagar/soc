@@ -276,3 +276,44 @@ class EndpointFileChange(models.Model):
         ordering = ['-observed_at', '-pk']
         constraints = [models.UniqueConstraint(fields=['agent', 'event_id'], name='unique_endpoint_file_change')]
         indexes = [models.Index(fields=['sensitive', 'review'], name='endpoint_fim_review')]
+
+
+class EndpointPolicyException(models.Model):
+    """Recomendación de configuración segura que el cliente decide no aplicar (aceptación del riesgo).
+
+    La propone el SOC con su motivo y, si la hay, la medida compensatoria; la acepta o la rechaza el cliente en su
+    portal con MFA reciente. Mientras está aceptada y no ha caducado, esa comprobación no cuenta en la puntuación ni
+    en «Qué corregir primero» (de todos los equipos del cliente o de uno). Caduca a los meses indicados: hay que
+    revisarla. Ni el SOC ni el cliente la borran: se revoca y queda el historial.
+    """
+    STATUSES = [('proposed', 'Propuesta al cliente'), ('accepted', 'Aceptada por el cliente'),
+                ('rejected', 'Rechazada por el cliente'), ('revoked', 'Revocada')]
+    client = models.ForeignKey('core.Client', on_delete=models.CASCADE, related_name='policy_exceptions')
+    agent = models.ForeignKey(EndpointAgent, on_delete=models.CASCADE, null=True, blank=True, related_name='policy_exceptions')
+    policy_id = models.CharField(max_length=120)
+    check_id = models.CharField(max_length=20)
+    title = models.CharField(max_length=300)
+    reason = models.TextField()  # por qué no se aplica (lo lee el cliente)
+    compensating = models.TextField(blank=True)  # medida compensatoria, si la hay
+    review_months = models.PositiveSmallIntegerField(default=12)
+    status = models.CharField(max_length=10, choices=STATUSES, default='proposed', db_index=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    proposed_at = models.DateTimeField(default=timezone.now)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    objects = ScopedManager()
+    customer_lookup = 'client_id'
+
+    class Meta:
+        ordering = ['-proposed_at', '-pk']
+
+    def active(self, now=None):
+        return self.status == 'accepted' and bool(self.expires_at) and self.expires_at > (now or timezone.now())
+
+    @property
+    def expired(self):
+        return self.status == 'accepted' and bool(self.expires_at) and self.expires_at <= timezone.now()

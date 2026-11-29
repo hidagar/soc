@@ -85,6 +85,7 @@ urlpatterns = [
     path('cliente/firewalls/',customer_portal.firewalls,name='customer_firewalls'),
     path('cliente/equipos/',endpoints.customer_view,name='customer_endpoints'),
     path('cliente/cumplimiento/',compliance.customer_list,name='customer_compliance'),
+    path('cliente/equipos/excepciones/<int:pk>/',endpoint_hardening.customer_decision,name='customer_exception_decision'),
     path('cliente/cumplimiento/<int:snapshot>/',compliance.customer_snapshot,name='customer_compliance_snapshot'),
     path('cliente/ayuda/',service.customer_help,name='customer_help'),
     path('cliente/informes/',service.customer_reports,name='customer_reports'),

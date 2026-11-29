@@ -44,6 +44,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `cliente/firewalls/` | `customer_firewalls` | `customer_portal.firewalls` |
 | `cliente/equipos/` | `customer_endpoints` | `endpoints.customer_view` |
 | `cliente/cumplimiento/` | `customer_compliance` | `compliance.customer_list` |
+| `cliente/equipos/excepciones/<int:pk>/` | `customer_exception_decision` | `endpoint_hardening.customer_decision` |
 | `cliente/cumplimiento/<int:snapshot>/` | `customer_compliance_snapshot` | `compliance.customer_snapshot` |
 | `cliente/ayuda/` | `customer_help` | `service.customer_help` |
 | `cliente/informes/` | `customer_reports` | `service.customer_reports` |

@@ -481,7 +481,7 @@ from .chat_models import ChatChannel, ChatNotice
 from .vulnerability_models import DeviceExposure, VulnerabilityAdvisory, VulnerabilityRecord
 from .request_models import CustomerRequest, CustomerRequestAttachment, CustomerRequestEntry
 from .endpoint_models import (EndpointAccessAlert, EndpointAccessEvent, EndpointAgent, EndpointDetection, EndpointPolicy,
-                              EndpointFileChange, EndpointPolicyCheck, EndpointVulnerability)
+                              EndpointFileChange, EndpointPolicyCheck, EndpointPolicyException, EndpointVulnerability)
 from .policy_models import PolicyProposal
 from .compliance_models import ComplianceSnapshot
 from .vpn_security import VpnAccessEvent
