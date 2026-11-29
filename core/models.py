@@ -484,5 +484,6 @@ from .endpoint_models import (EndpointAccessAlert, EndpointAccessEvent, Endpoint
                               EndpointFileChange, EndpointPolicyCheck, EndpointPolicyException, EndpointVulnerability)
 from .policy_models import PolicyProposal
 from .compliance_models import ComplianceSnapshot
+from .company_models import CompanySettings, IntegrationSetting
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

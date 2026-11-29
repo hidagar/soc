@@ -10,6 +10,7 @@ import urllib.request
 import urllib.error
 from datetime import timedelta
 from django.utils import timezone
+from .branding import get as brand
 from .models import Client,SecurityEvidence,WorkerState
 from .indexer_admin import admin_request
 
@@ -68,7 +69,7 @@ def sync_client(client):
             admin_request('/'+n['index'],{'settings':{'index.number_of_shards':1,'index.number_of_replicas':0},'mappings':MAPPING},method='PUT')
             SecurityEvidence.objects.filter(client_scope_id=client.pk).update(wazuh_published_at=None)
         wanted=role_definition(client.pk)
-        admin_request(prefix+'tenants/'+n['tenant'],{'description':'ib-red empresas · cliente '+str(client.pk)},method='PUT')
+        admin_request(prefix+'tenants/'+n['tenant'],{'description':brand().name+' · cliente '+str(client.pk)},method='PUT')
         admin_request(prefix+'roles/'+n['role'],wanted,method='PUT')
         admin_request(prefix+'rolesmapping/'+n['role'],{'backend_roles':[n['role']],'users':[],'hosts':[]},method='PUT')
         actual=admin_request(prefix+'roles/'+n['role']).get(n['role'],{})

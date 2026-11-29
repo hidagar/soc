@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block title %}Buscar{% endblock %}{% block content %}
-<header class="page-head"><div><p class="eyebrow">Centro SOC</p><h1>Buscar</h1><p class="muted">Clientes, sedes, firewalls (nombre, modelo, serie, MAC o IP de gestión), incidencias, solicitudes (<code>SOL-</code>), políticas (<code>POL-</code>), CVE e IPs.</p></div></header>
+<header class="page-head"><div><p class="eyebrow">{% brand 'product_name' %}</p><h1>Buscar</h1><p class="muted">Clientes, sedes, firewalls (nombre, modelo, serie, MAC o IP de gestión), incidencias, solicitudes (<code>SOL-</code>), políticas (<code>POL-</code>), CVE e IPs.</p></div></header>
 <form class="searchbar" method="get" role="search"><input class="input" type="search" name="q" value="{{ query }}" maxlength="80" placeholder="Nombre, IP, CVE, SOL-00012…" aria-label="Buscar" autofocus><button class="button primary">Buscar</button></form>
 {% if ip %}<section class="card"><p><strong>{{ ip }}</strong> es una dirección IP. <a href="{% url 'ip_investigation' %}?ip={{ ip|urlencode }}">Investigar sus detecciones →</a></p></section>{% endif %}
 {% if short %}<section class="card"><p class="empty">Escribe al menos dos caracteres.</p></section>

@@ -20,6 +20,7 @@ import socket
 import ssl
 import time
 import uuid
+from .branding import get as brand
 from urllib.parse import urlsplit
 
 from django.utils import timezone
@@ -110,7 +111,7 @@ def alert_payload(alert):
 def test_payload(client):
     return {'version': 1, 'type': 'test', 'id': uuid.uuid4().hex, 'client': client.name,
             'observed_at': timezone.localtime().isoformat(),
-            'headline': 'Prueba del Centro SOC: los avisos urgentes llegarán a este webhook'}
+            'headline': f'Prueba del {brand().product_name}: los avisos urgentes llegarán a este webhook'}
 
 
 def post(url, secret, event, delivery, payload, timeout=15):

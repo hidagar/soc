@@ -7,7 +7,9 @@ from .mail_delivery import decrypt_sendgrid_key,_NoRedirect
 from .delivery_tracking import verification_key
 from cryptography.hazmat.primitives import serialization
 
-URL='https://soc.ibred.es/reports/delivery-events/'
+def url():
+    from .invitations import origin
+    return origin()+'/reports/delivery-events/'
 
 def fingerprint(value):
     key=verification_key(value)
@@ -29,7 +31,7 @@ def diagnose():
         data=get('settings/all')
         hooks=data.get('webhooks')
         if not isinstance(hooks,list) or len(hooks)>100:raise ValueError('schema')
-        matching=[h for h in hooks if isinstance(h,dict) and h.get('url')==URL]
+        matching=[h for h in hooks if isinstance(h,dict) and h.get('url')==url()]
         result={'status':'missing','note':'No se encontró el webhook de este SOC. Configúralo en SendGrid.'}
         if len(matching)>1:result={'status':'ambiguous','note':'Hay varios destinos de este SOC. Revisar duplicados en SendGrid.'}
         elif matching:

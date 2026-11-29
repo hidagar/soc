@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 from django.views.decorators.cache import never_cache
+from .branding import get as brand_get
 from .models import (Client, Device, DeviceObservation, CustomerPublication, SecurityEvidence,
     Incident, IncidentAction, CustomerTask, WeeklyReport, FeedBucket, StaffAccess, ChangePlan)
 from .security import audit
@@ -466,14 +467,15 @@ def monthly_pdf(context):
     styles['BodyText'].fontSize=10;styles['BodyText'].leading=15
     def paragraph(value,style='BodyText'):
         body.extend([Paragraph(escape(str(value)).replace('\n','<br/>'),styles[style]),Spacer(1,10)])
-    paragraph('ib-red · Resumen ejecutivo mensual','Title')
+    marca=brand_get()
+    paragraph(f'{marca.short_name} · Resumen ejecutivo mensual','Title')
     paragraph(f"{context['client'].name} · {context['month']:%m/%Y}",'Heading1')
     paragraph('Periodo provisional' if context['provisional'] else 'Mes completo')
     m=context['metrics'];old=context['previous']
     paragraph(f"Detecciones recibidas: {m['total']}. Bloqueadas: {m['blocked']}. Permitidas: {m['allowed']}. Equipos identificados: {m['assets']}. Incidencias resueltas: {context['resolved']}.")
     paragraph(f"Periodo anterior: {old['total']} detecciones. En un mes abierto se comparan días y hora equivalentes, limitados por la duración del mes anterior.")
     paragraph(f"Registros en {context['hours']} horas distintas. No acredita cobertura continua ni ausencia de ataques. Una detección no confirma infección.")
-    paragraph('Qué resolvió ib-red','Heading2')
+    paragraph(f'Qué resolvió {marca.short_name}','Heading2')
     for item in context['soc_completed']:paragraph(item.title+'\n'+item.resolution)
     if not context['soc_completed']:paragraph('No hay acciones SOC completadas y documentadas en el periodo.')
     paragraph('Qué debe hacer el cliente','Heading2')
@@ -484,10 +486,11 @@ def monthly_pdf(context):
     if not context['client_pending']:paragraph('No hay acciones pendientes asignadas al cliente.')
     paragraph('Equipos que requieren revisión','Heading2')
     for asset in context['assets']:paragraph(f"{asset['identity__label'] or asset['asset__ip']} · {asset['asset__ip']} · {asset['device__site__name']} · {asset['count']} detecciones")
-    paragraph('Contacto: noc@ibred.es')
+    paragraph(f'Contacto: {marca.support_email}')
+    if marca.legal_footer:paragraph(marca.legal_footer)
     def footer(canvas,doc):
         canvas.saveState();canvas.setFont('Helvetica',8)
-        canvas.drawString(48,27,'ib-red · Seguridad gestionada · Confidencial')
+        canvas.drawString(48,27,f'{marca.short_name} · Seguridad gestionada · Confidencial')
         canvas.drawRightString(A4[0]-48,27,f'Página {doc.page}')
         canvas.restoreState()
     buffer=BytesIO();SimpleDocTemplate(buffer,pagesize=A4,rightMargin=48,leftMargin=48,topMargin=48,bottomMargin=48).build(body,onFirstPage=footer,onLaterPages=footer)

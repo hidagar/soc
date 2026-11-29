@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #110** (WhatsApp y webhook, migración 0100), que incluye #108 (excepciones, 0099) y #109 (documentación), con el comando habitual sobre `origin/avisos/whatsapp-webhook`.
+2. **Desplegar #111** (ajustes de la empresa, migración 0101) con el comando habitual sobre `origin/producto/ajustes-empresa`, y revisar la marca en «Administración › Ajustes de la empresa».
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -79,6 +79,7 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 | Activar los plazos de atención (SLA) y los de las solicitudes | Bloque 5, 30/10; 13/11 | Desactivados hasta activarlos en «Plazos de atención». Revisar antes los valores de las solicitudes (8 h y 5 días; urgentes, 1 h y 1 día). |
 | Configurar el horario laboral | 13/11 | Jornada, días y festivos de Baleares del año; decidir si se aplica a urgentes y a incidencias medias y bajas. |
 | Decidir si se activa la pausa de las incidencias | 13/11 | Casilla en «Plazos de atención», desactivada por defecto. |
+| Revisar la marca tras desplegar #111 | Ajustes de la empresa, 29/11 | En «Ajustes de la empresa», comprobar que todo sigue como ib-red (nada cambia sin ajustes). Opcional: pasar las claves del `.env` al panel una a una y comprobar que el servicio sigue funcionando; después se pueden quitar del `.env`. |
 | Preparar WhatsApp Business en Meta para el servicio | WhatsApp, 29/11 | Empresa verificada en Meta Business, aplicación con WhatsApp, número dedicado (no puede estar en la aplicación del móvil), usuario del sistema con token sin caducidad y la plantilla `aviso_urgente_soc` aprobada (texto en [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook)). Después, «Administración › WhatsApp del SOC» y «Comprobar con Meta». Probar con un número propio antes que con clientes. Meta cobra por conversación. |
 | Probar el webhook con un receptor real | Webhook, 29/11 | Por ejemplo, un flujo de n8n o un canal de Slack con *Incoming Webhook* detrás de un receptor que compruebe la firma. Enviar la prueba y activar. |
 | Bot de Telegram del SOC (`SOC_PORTAL_TELEGRAM_BOT_TOKEN`) y primer cliente con Teams | Avisos por chat, 06/11 | [Guía](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook). |
@@ -161,6 +162,20 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 - Buscador: añadir usuarios del portal y texto de las conversaciones si se echa en falta.
 - Línea de tiempo: versión resumida para el portal del cliente, solo con lo publicado.
 - Revisión con un lector de pantalla real y con usuarios; pruebas automáticas del JavaScript; tema oscuro, si se pide.
+
+### Producto vendible (marca blanca y multiempresa)
+- Hecho el 29/11: ajustes de la empresa (marca y claves de servicios en el panel).
+- Datos regionales: zona horaria (hoy `Europe/Madrid` fija y «hora de Madrid» en avisos), festivos y país de referencia (`SOC_PORTAL_POLICY_HOME_COUNTRIES`) en el panel.
+- Pendientes de marca:
+  - colores de los correos (hoy en línea con el verde de ib-red);
+  - tono oscuro del menú lateral;
+  - valor por defecto del nombre del servicio de WhatsApp y del «Correo de operaciones»;
+  - identificadores técnicos (`ib-red-SOC/1` en las peticiones a Q-Feeds y CrowdSec; los nombres «Centro SOC equipo N» de los destinos syslog creados en los firewalls), que se cambian con un plan para no cortar lo que ya funciona;
+  - favicon.
+- Instalador completo con Wazuh, CrowdSec y Unbound, y asistente de primer arranque.
+- Licencia por empresa con módulos y límites; versiones firmadas con aviso de actualización; panel central de instalaciones.
+- Modo demostración con datos ficticios.
+- Multiempresa en un solo servidor: separar marca, claves, usuarios y Wazuh por empresa (hoy una instalación es una empresa).
 
 ### Ideas propuestas sin empezar
 - Aviso de equipos nuevos en la red.

@@ -16,6 +16,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .branding import get as brand
 from .findings import inventories_for_sources
 from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
 from .models import Client, MailSettings, UrgentAlert, UrgentMonitorCursor
@@ -291,7 +292,7 @@ def content(alert):
 def _message(alert):
     context = content(alert)
     client = alert.client
-    subject = f"[Centro SOC] Aviso urgente · {_clean_text(client.name, 80)} · {_clean_text(alert.asset_name, 80)}"
+    subject = f"[{brand().product_name}] Aviso urgente · {_clean_text(client.name, 80)} · {_clean_text(alert.asset_name, 80)}"
     return subject, render_to_string("urgent_email.txt", context), render_to_string("urgent_email.html", context)
 
 

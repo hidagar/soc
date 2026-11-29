@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
+from .branding import get as brand, logo_url
 from .models import UserInvitation
 from .security import encrypt,decrypt,audit,throttled,failed_attempt
 
@@ -43,8 +44,8 @@ def send_pending(limit=3):
         try:
             token=decrypt(item.encrypted_token)
             url=origin()+reverse('accept_invitation',args=[item.user_id,token])
-            context={'email':item.recipient,'username':item.user.username,'activation_url':url,'expires_at':item.expires_at,'logo_url':origin()+'/static/brand/ibred-empresas-color.png'}
-            provider=send_customer_email(item.recipient,'Bienvenido al Centro SOC · ib-red empresas',render_to_string('welcome_email.txt',context),render_to_string('welcome_email.html',context))
+            context={'email':item.recipient,'username':item.user.username,'activation_url':url,'expires_at':item.expires_at,'logo_url':logo_url('light', absolute=True)}
+            provider=send_customer_email(item.recipient,f'Bienvenido al {brand().product_name} · {brand().name}',render_to_string('welcome_email.txt',context),render_to_string('welcome_email.html',context))
             UserInvitation.objects.filter(pk=item.pk,token_hash=item.token_hash,status='sending').update(status='accepted',sent_at=timezone.now(),provider_id=provider,encrypted_token='',error='')
             audit('staff.invitation_sent',item.user)
         except MailConfigurationError:

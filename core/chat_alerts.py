@@ -17,7 +17,6 @@ El token del bot de Telegram vive en el entorno (SOC_PORTAL_TELEGRAM_BOT_TOKEN),
 y va en la ruta de la API: los errores se describen con texto propio, sin la URL ni la respuesta.
 """
 import json
-import os
 import re
 import time
 from datetime import timedelta
@@ -33,6 +32,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
+from .branding import get as brand
+from .integration_settings import value as integration_value
 from .models import ChatChannel, ChatNotice, Client, UrgentAlert
 from .security import audit
 
@@ -112,7 +113,7 @@ def decrypt_target(value):
 
 
 def bot_token():
-    return os.environ.get('SOC_PORTAL_TELEGRAM_BOT_TOKEN', '').strip()
+    return integration_value('SOC_PORTAL_TELEGRAM_BOT_TOKEN', '').strip()
 
 
 def telegram_ready():
@@ -144,8 +145,10 @@ def facts(alert, info):
     return [(k, _defang(v)) for k, v in rows]
 
 
-FOOTER = ('Aviso del Centro SOC de ib-red con eventos de una fuente verificada. Una detección no demuestra por sí sola '
-          'que el equipo haya sido comprometido. El detalle completo llega también por correo.')
+def footer():
+    b = brand()
+    return (f'Aviso del {b.product_name} de {b.short_name} con eventos de una fuente verificada. Una detección no demuestra '
+            'por sí sola que el equipo haya sido comprometido. El detalle completo llega también por correo.')
 
 
 def telegram_text(alert):
@@ -155,7 +158,7 @@ def telegram_text(alert):
     lines += [f'{k}: {v}' for k, v in facts(alert, info)]
     lines += ['', 'Qué ha pasado: ' + info['meaning'], '', 'Qué hacer ahora:']
     lines += [f'{n}. {_defang(a)}' for n, a in enumerate(info['actions'], 1)]
-    lines += ['', FOOTER]
+    lines += ['', footer()]
     text = '\n'.join(lines)
     return text if len(text) <= MAX_TEXT else text[:MAX_TEXT - 1] + '…'
 
@@ -172,7 +175,7 @@ def teams_payload(alert):
         {'type': 'TextBlock', 'text': 'Qué hacer ahora', 'weight': 'Bolder', 'spacing': 'Medium'},
         {'type': 'TextBlock', 'wrap': True,
          'text': '\r'.join(f'{n}. {_defang(a)}' for n, a in enumerate(info['actions'], 1))},
-        {'type': 'TextBlock', 'text': FOOTER, 'wrap': True, 'isSubtle': True, 'size': 'Small', 'spacing': 'Medium'},
+        {'type': 'TextBlock', 'text': footer(), 'wrap': True, 'isSubtle': True, 'size': 'Small', 'spacing': 'Medium'},
     ]
     return _card(body)
 
@@ -185,7 +188,7 @@ def _card(body):
 
 
 def test_text(client):
-    return (f'Prueba del Centro SOC de ib-red: si ves este mensaje, los avisos urgentes de {client.name} '
+    return (f'Prueba del {brand().product_name} de {brand().short_name}: si ves este mensaje, los avisos urgentes de {client.name} '
             'llegarán a este chat. No hace falta responder.')
 
 
@@ -287,7 +290,7 @@ def send_test(channel):
         return chat_webhook.send_test(channel)
     if channel.kind == ChatChannel.Kind.TEAMS:
         return send_teams(channel, _card([
-            {'type': 'TextBlock', 'text': 'Centro SOC · ib-red', 'weight': 'Bolder', 'size': 'Medium'},
+            {'type': 'TextBlock', 'text': f'{brand().product_name} · {brand().short_name}', 'weight': 'Bolder', 'size': 'Medium'},
             {'type': 'TextBlock', 'text': test_text(channel.client), 'wrap': True}]))
     return send_telegram(channel, test_text(channel.client))
 

@@ -196,7 +196,8 @@ def healthy(now=None):
 
 
 def heartbeat_url():
-    url = (getattr(settings, 'SOC_HEARTBEAT_URL', '') or '').strip().rstrip('/')
+    from .integration_settings import value as integration_value
+    url = (integration_value('SOC_PORTAL_HEARTBEAT_URL') or getattr(settings, 'SOC_HEARTBEAT_URL', '') or '').strip().rstrip('/')
     parts = urlsplit(url)
     return url if parts.scheme == 'https' and parts.hostname and not parts.username and not parts.password else ''
 

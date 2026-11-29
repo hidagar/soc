@@ -12,7 +12,7 @@ Para cualquier consulta o aclaración, pueden responder directamente a este corr
 
 Atentamente,
 Equipo NOC
-ib-red empresas
+{% brand 'name' %}
 
 Red Digital de Telecomunicaciones de las Islas Baleares, S.L.
 Comunicación del servicio contratado. El informe contiene información confidencial de su empresa.

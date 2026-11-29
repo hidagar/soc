@@ -23,6 +23,7 @@ Una capacidad probada en el repositorio no acredita que funcione en una sede: el
 | Registros de Nginx y gunicorn sin URL secretas | Falta ejecutar `configurar_registros.sh` | [Despliegue](deployment.md#registros-sin-secretos-de-url) |
 | Menú con contadores, buscador global, línea de tiempo por cliente, revisión de usabilidad de todas las páginas | En producción | [Registro de cambios](changelog.md) |
 | Acceso a los paneles de Wazuh por SSO mediado, también entrando por IP | En producción | [Seguridad](security.md#proxy-y-sso-wazuh) |
+| Ajustes de la empresa: marca (nombre, soporte, color, logos, pie legal) en todas las superficies y claves de servicios en el panel, cifradas, con respaldo del entorno | En rama (#111) | [Configuración](configuration.md#ajustes-de-la-empresa-marca-y-claves-de-servicios) |
 
 ## 2. Recepción de registros
 
@@ -80,7 +81,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Vulnerabilidades del software de cada equipo (CVE), con «Qué actualizar primero» | Falta ejecutar `permitir_vulnerabilidades.sh` | [Integraciones](integrations.md#vulnerabilidades-de-los-equipos-28112026) |
 | Accesos fallidos (Windows, escritorio remoto, SSH, sudo, PAM) en ráfagas, con aviso urgente por acceso correcto tras fallos desde Internet | Desplegado, sin validar en real | [Integraciones](integrations.md#accesos-fallidos-a-los-equipos-28112026) |
 | Configuración segura (SCA, guías CIS): puntuación por equipo, qué corregir primero, lo que dejó de cumplir | Desplegado, sin validar en real | [Integraciones](integrations.md#configuración-segura-de-los-equipos-sca-28112026) |
-| Excepciones de configuración propuestas por el SOC y aceptadas por el cliente con MFA, con revisión periódica | En rama (#108) | [Integraciones](integrations.md#configuración-segura-de-los-equipos-sca-28112026) |
+| Excepciones de configuración propuestas por el SOC y aceptadas por el cliente con MFA, con revisión periódica | Desplegado, sin validar en real | [Integraciones](integrations.md#configuración-segura-de-los-equipos-sca-28112026) |
 | Integridad de archivos: cambios sensibles (arranque automático, usuarios y permisos, resolución de nombres) revisados uno a uno; vigilancia en tiempo real por grupo | Desplegado; falta añadir la vigilancia en tiempo real a los grupos | [Integraciones](integrations.md#integridad-de-archivos-de-los-equipos-28112026) |
 | Agentes Linux: sistema de cada equipo, datos que llegan y aviso de «Sin registros de acceso»; instalación en Debian/Ubuntu y RHEL | Desplegado, sin validar en real | [Integraciones](integrations.md#agentes-linux-y-datos-que-llegan-de-cada-equipo-28112026) |
 
@@ -102,7 +103,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | «Ver como cliente» en solo lectura para el SOC, auditado | En producción | [Guía de uso](user-guide.md) |
 | Informe semanal con versiones publicadas inmutables, PDF y rectificación | En producción | [Informes y correo](reports-and-mail.md#versiones-publicadas-inmutables) |
 | Informe mensual para dirección (valoración, vulnerabilidades, solicitudes, cambios, bloqueo, conexión) | En producción | [Informes y correo](reports-and-mail.md#informe-mensual-para-dirección) |
-| Avisos urgentes por correo, Teams, Telegram, WhatsApp y webhook firmado (firewall permitido, caída de Internet, malware, acceso tras fallos) | Correo en producción; Teams y Telegram por configurar; WhatsApp y webhook en rama (#110) | [Informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook) |
+| Avisos urgentes por correo, Teams, Telegram, WhatsApp y webhook firmado (firewall permitido, caída de Internet, malware, acceso tras fallos) | Correo en producción; Teams y Telegram por configurar; WhatsApp y webhook desplegados, sin probar con Meta ni con un receptor real | [Informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook) |
 | Índice de seguridad de 0 a 100 con 8 factores y plan de mejora | En producción; valores por revisar con clientes | [Operación](operations.md#índice-de-seguridad-del-cliente) |
 | Conexión a Internet por sede (caídas notificadas por UniFi) | En producción | [Operación](operations.md#conexión-a-internet-por-sede) |
 | Evidencias de cumplimiento NIS2 y ENS: once medidas con referencias, congeladas con huella SHA-256 y publicables en el portal | Desplegado, por revisar con un cliente piloto | [Operación](operations.md#evidencias-de-cumplimiento-nis2-y-ens) |

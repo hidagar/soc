@@ -2,6 +2,8 @@
 import importlib.util,json
 from pathlib import Path
 from urllib.parse import quote
+from .invitations import origin
+from .branding import dashboard_logo_url, get as brand_get
 from .wazuh_scoped import names
 
 def load(name):
@@ -37,9 +39,9 @@ def sync_objects(client):
             if oid.endswith('-blocked'):
                 state['title']='Bloqueos registrados';body['attributes']['title']=state['title']
             if state['type']=='markdown':
-                state['params']['markdown']=('![ib-red empresas](https://soc.ibred.es/static/brand/ibred-empresas-dashboard.png)\n\n### Seguridad gestionada · '+client.name+'\n\nConsulta las detecciones de tu empresa. Un cero no acredita ausencia de amenazas. [Informes y seguimiento](https://soc.ibred.es/cliente/).')
+                state['params']['markdown']=('!['+brand_get().name+']('+dashboard_logo_url()+')\n\n### Seguridad gestionada · '+client.name+'\n\nConsulta las detecciones de tu empresa. Un cero no acredita ausencia de amenazas. [Informes y seguimiento]('+origin()+'/cliente/).')
                 if oid.endswith('-help'):
-                    state['params']['markdown']='### Cómo interpretar el dashboard\nLos eventos proceden de evidencias normalizadas del SOC y tienen atribución de empresa conservada. El nivel indica prioridad; no confirma compromiso. Un bloqueo de aplicaciones no acredita malware. Se muestran direcciones observadas, sin deducir el equipo interno detrás de NAT.\n\nLa vista usa la retención de evidencias configurada en el SOC (por defecto, 90 días). No contiene todos los logs informativos ni notas internas. [Consultar informes y seguimiento](https://soc.ibred.es/cliente/).'
+                    state['params']['markdown']='### Cómo interpretar el dashboard\nLos eventos proceden de evidencias normalizadas del SOC y tienen atribución de empresa conservada. El nivel indica prioridad; no confirma compromiso. Un bloqueo de aplicaciones no acredita malware. Se muestran direcciones observadas, sin deducir el equipo interno detrás de NAT.\n\nLa vista usa la retención de evidencias configurada en el SOC (por defecto, 90 días). No contiene todos los logs informativos ni notas internas. [Consultar informes y seguimiento]('+origin()+'/cliente/).'
             body['attributes']['visState']=json.dumps(state)
             body['attributes']['uiStateJSON']=json.dumps({'vis':{'colors':{'Informativos · 0–7':'#0B612D','Prioritarios · 8–11':'#00A82D','Críticos · 12–16':'#B33642'}}})
         if kind=='search':body['attributes']['columns']=['timestamp','rule.level','rule.description','soc.device_id','data.dstip','soc.action']

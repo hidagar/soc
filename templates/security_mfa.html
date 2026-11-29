@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Seguridad de acceso{% endblock %}
 {% block content %}
-<header class="page-head"><div><p class="eyebrow">Tu cuenta</p><h1>Seguridad de acceso</h1><p>Protege tu acceso al Centro SOC con una aplicación de autenticación.</p></div></header>
+<header class="page-head"><div><p class="eyebrow">Tu cuenta</p><h1>Seguridad de acceso</h1><p>Protege tu acceso al {% brand 'product_name' %} con una aplicación de autenticación.</p></div></header>
 <section class="card" style="max-width:650px">
 {% if error %}<p role="alert" class="message">{{ error }}</p>{% endif %}
 {% if enabled %}<h2>Autenticación en dos pasos activada</h2>{% if codes %}<p><strong>Guarda estos códigos de recuperación en un lugar seguro. Se muestran una sola vez y cada código sirve una vez.</strong></p><pre>{% for code in codes %}{{ code }}

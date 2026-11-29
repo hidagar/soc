@@ -156,6 +156,34 @@ Fuente: [core/chat_models.py](../../core/chat_models.py).
 | `last_check_ok` | BooleanField | null=True |
 | `last_check_error` | CharField | max_length=250; blank=True |
 | `updated_at` | DateTimeField |  |
+## CompanySettings
+
+Fuente: [core/company_models.py](../../core/company_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `name` | CharField | max_length=80 |
+| `short_name` | CharField | max_length=40 |
+| `product_name` | CharField | max_length=60 |
+| `support_email` | EmailField |  |
+| `support_phone` | CharField | max_length=30; blank=True |
+| `website` | URLField | blank=True |
+| `legal_footer` | CharField | max_length=300; blank=True |
+| `primary_color` | CharField | max_length=7 |
+| `logo_dark` | BinaryField | blank=True; null=True |
+| `logo_light` | BinaryField | blank=True; null=True |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## IntegrationSetting
+
+Fuente: [core/company_models.py](../../core/company_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `name` | CharField | max_length=60; unique=True |
+| `encrypted_value` | TextField |  |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
 ## ComplianceSnapshot
 
 Fuente: [core/compliance_models.py](../../core/compliance_models.py).

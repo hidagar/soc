@@ -1,4 +1,6 @@
 """Customer PDF using the same scoped report context as the browser view."""
+from . import branding
+from .branding import pdf_logo
 from html import escape
 from io import BytesIO
 from pathlib import Path
@@ -10,7 +12,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, Image
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
 def render_report_pdf(report,context_override=None):
@@ -29,12 +31,12 @@ def render_report_pdf(report,context_override=None):
     styles.add(ParagraphStyle("SOCSmall", parent=styles["SOCBody"], fontSize=8, leading=10.5, textColor=colors.HexColor("#526579")))
     def p(text, style="SOCBody"):
         return Paragraph(escape(str(text)).replace("\n", "<br/>"), styles[style])
+    marca = branding.get()
     stream = BytesIO()
     doc = SimpleDocTemplate(stream, pagesize=A4, leftMargin=20*mm, rightMargin=20*mm, topMargin=18*mm, bottomMargin=20*mm,
-                            title=f"Informe semanal - {report.client.name}", author="ib-red - Equipo NOC")
-    logo = Path(__file__).resolve().parent.parent / "static/brand/ibred-empresas-color.png"
-    brand = Image(str(logo), width=40*mm, height=22.5*mm, hAlign="LEFT")
-    story = [brand, Spacer(1, 2*mm), p("ib-red empresas | Servicio de seguridad gestionada", "SOCSmall"), p("Informe semanal", "SOCTitle"),
+                            title=f"Informe semanal - {report.client.name}", author=f"{marca.short_name} - Equipo SOC")
+    brand = pdf_logo()
+    story = [brand, Spacer(1, 2*mm), p(f"{marca.name} | Servicio de seguridad gestionada", "SOCSmall"), p("Informe semanal", "SOCTitle"),
              p(report.client.name), p(f"Del {context['monday']:%d/%m/%Y} al {context['sunday']:%d/%m/%Y}", "SOCSmall"),
              p("Lo más importante", "SOCHeading"), p(context["summary_title"]), p(context["summary_text"])]
     cells = [[p(f"{value}\n{label}") for value, label in (
@@ -96,12 +98,12 @@ def render_report_pdf(report,context_override=None):
         story.append(detail)
     story.extend([p("Alcance y verificación", "SOCHeading"), p("Estas cifras describen los eventos recibidos por Wazuh para las fuentes verificadas del cliente. Un cero no confirma recepción continua ni ausencia de ataques. Una detección aislada no demuestra un compromiso. En UniFi, el flujo SIEM puede contener menos detalle que Traffic Flows."),
                   p("Próximo paso: confirmar las medidas acordadas y revisar si las alertas se repiten durante la siguiente semana."),
-                  p("Para consultas y aclaraciones: noc@ibred.es", "SOCSmall")])
+                  p(f"Para consultas y aclaraciones: {marca.support_email}", "SOCSmall")] + ([p(marca.legal_footer, "SOCSmall")] if marca.legal_footer else []))
     def footer(canvas, document):
         canvas.saveState()
         canvas.setFont("SOCVera", 8)
         canvas.setFillColor(colors.HexColor("#526579"))
-        canvas.drawString(20*mm, 12*mm, "ib-red | Informe confidencial")
+        canvas.drawString(20*mm, 12*mm, f"{marca.short_name} | Informe confidencial")
         canvas.drawRightString(190*mm, 12*mm, f"Página {document.page}")
         canvas.restoreState()
     doc.build(story, onFirstPage=footer, onLaterPages=footer)

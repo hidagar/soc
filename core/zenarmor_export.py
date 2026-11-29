@@ -41,7 +41,9 @@ def configure(row,api):
         if not isinstance(indexes,list) or len(indexes)>5 or any(x not in ('alert','conn','web','dns','tls') for x in indexes):raise ExportError('Selección de datos desconocida; no se modifica.')
         return stream
     before=read()
-    allowed=set(available_destinations())|{'soc.ibred.es'}
+    from urllib.parse import urlsplit
+    from .invitations import origin
+    allowed=set(available_destinations())|{urlsplit(origin()).hostname or ''}
     if before['enabled'] and before['syslogServerIpAddress'] not in allowed:
         raise ExportError('Zenarmor ya envía a otro servidor. Se conserva ese destino; requiere revisión del operador.')
     wanted={**before,'enabled':True,'syslogServerIpAddress':config.destination,'syslogServerPort':PORT,

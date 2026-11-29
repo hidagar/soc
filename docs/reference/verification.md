@@ -32,6 +32,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_chat_whatsapp_webhook.py](../../core/test_chat_whatsapp_webhook.py) | 13 |
 | [core/test_client_services.py](../../core/test_client_services.py) | 6 |
 | [core/test_client_timeline.py](../../core/test_client_timeline.py) | 3 |
+| [core/test_company_settings.py](../../core/test_company_settings.py) | 10 |
 | [core/test_compliance.py](../../core/test_compliance.py) | 8 |
 | [core/test_connection_guide.py](../../core/test_connection_guide.py) | 6 |
 | [core/test_connectivity.py](../../core/test_connectivity.py) | 5 |
@@ -249,3 +250,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0098_evidencias_cumplimiento.py](../../core/migrations/0098_evidencias_cumplimiento.py)
 - [core/migrations/0099_excepciones_configuracion.py](../../core/migrations/0099_excepciones_configuracion.py)
 - [core/migrations/0100_whatsapp_y_webhook.py](../../core/migrations/0100_whatsapp_y_webhook.py)
+- [core/migrations/0101_ajustes_empresa.py](../../core/migrations/0101_ajustes_empresa.py)

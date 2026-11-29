@@ -77,6 +77,10 @@ Vuelta tras el MFA: al pedir el código, la sesión guarda a dónde volver (la p
 
 Nginx consulta `/security/wazuh/check/` con un secreto interno. El backend comprueba sesión, MFA, permisos y ámbito listo; devuelve identidad/rol controlados. El proxy debe sustituir cabeceras de identidad del navegador y proteger la ruta interna. No es un token administrador reutilizable en el frontend. Las rutas de Nginx están en `/etc/nginx/snippets/soc-wazuh-rutas.conf` (root, 0600), incluidas en cada bloque del portal; en la VM el secreto está aparte, en `snippets/soc-wazuh-auth-key.conf`, incluido dentro de la comprobación interna. La plantilla sin secreto es `deploy/nginx/soc-wazuh-rutas.conf.example` y `deploy/configurar_wazuh_nginx.sh` las mueve allí en una VM existente ([despliegue](deployment.md#wazuh-del-soc-por-nombre-y-por-ip)).
 
+## Ajustes de la empresa
+
+La marca y las claves de servicios se cambian en el panel con acceso global, `manage_connections` y MFA reciente. Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/`, la única ruta pública nueva, que solo devuelve el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.
+
 ## Llamadas a direcciones de clientes (webhook)
 
 El canal webhook es la única función en la que el portal llama a una URL que escribe un usuario (`core/chat_webhook.py`). Para que no sirva de puerta hacia la red interna (SSRF):

@@ -4,8 +4,8 @@ admin.site.login_form = EmailAdminAuthenticationForm
 
 from .models import Client, Device, Incident, Site, WeeklyReport
 
-admin.site.site_header = "ib-red · Administración técnica"
-admin.site.site_title = "Administración técnica · ib-red"
+admin.site.site_header = "Administración técnica"
+admin.site.site_title = "Administración técnica"
 admin.site.index_title = "Administración técnica del SOC"
 admin.site.site_url = "/gestion/"
 

@@ -34,6 +34,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from .branding import get as brand, logo_url
 from .models import (Client, CustomerPublication, CustomerTask, MonthlyReport, MonthlyReportShare, MonthlyReportVersion,
                      WeeklyReport, WorkerState)
 from .report_versions import PDF_PLACEHOLDER
@@ -545,11 +546,10 @@ def send_pending(limit=5, now=None):
         try:
             url, expires_at = share_url(report)
             config = MailSettings.objects.order_by('pk').first()
-            from .invitations import origin
             context = {'client': client, 'month_label': month_label(report.month), 'url': url, 'expires_at': expires_at,
-                       'logo_url': origin() + '/static/brand/ibred-empresas-color.png',
+                       'logo_url': logo_url('light', absolute=True),
                        'reply_address': config.reply_to_email or config.from_email}
-            provider = send_customer_email(report.sent_to, f'ib-red · Informe mensual de seguridad · {client.name} · {month_label(report.month)}',
+            provider = send_customer_email(report.sent_to, f'{brand().short_name} · Informe mensual de seguridad · {client.name} · {month_label(report.month)}',
                                            render_to_string('monthly_email.txt', context), render_to_string('monthly_email.html', context),
                                            report_copy=True, delivery_context={'client': client, 'kind': 'monthly'})
         except MailConfigurationError as exc:

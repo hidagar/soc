@@ -11,4 +11,4 @@ Por seguridad, este correo no incluye el texto de la respuesta.
 Si no esperabais este aviso, respondednos antes de abrir el enlace.
 
 Atentamente,
-Equipo de seguridad · ib-red empresas
+Equipo de seguridad · {% brand 'name' %}

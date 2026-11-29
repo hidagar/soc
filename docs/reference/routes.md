@@ -165,6 +165,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `help/connect-firewall/` | `connection_guide` | `connection_guide` |
 | `mail/` | `mail_settings` | `views.mail_settings` |
 | `whatsapp/` | `whatsapp_settings` | `chat_whatsapp.settings_view` |
+| `empresa/` | `company_settings` | `company_settings.view` |
+| `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |
 | `clients/` | `client_list` | `views.client_list` |
 | `clients/new/` | `client_new` | `views.client_form` |

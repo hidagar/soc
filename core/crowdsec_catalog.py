@@ -27,6 +27,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .integration_settings import value as integration_value
 from .models import CrowdsecBlocklist, IpReputation, SecurityEvidence, WorkerState
 from .reputation import eligible, protected_addresses
 from .security import audit, mfa_redirect
@@ -54,7 +55,7 @@ class _NoRedirect(urlrequest.HTTPRedirectHandler):
 
 
 def service_key():
-    return os.environ.get('SOC_PORTAL_CROWDSEC_SERVICE_KEY', '').strip()
+    return integration_value('SOC_PORTAL_CROWDSEC_SERVICE_KEY', '').strip()
 
 
 def _int_env(name, default, low, high):
@@ -96,7 +97,7 @@ def engine_id(key, details):
     Devuelve '' si la clave no tiene permiso para ver motores: entonces se suscribe la
     organización entera, equivalente con un único motor (los nuevos motores también recibirían la lista).
     """
-    configured = os.environ.get('SOC_PORTAL_CROWDSEC_ENGINE_ID', '').strip()
+    configured = integration_value('SOC_PORTAL_CROWDSEC_ENGINE_ID', '').strip()
     if configured:
         return configured
     if 'engine_id' in details:

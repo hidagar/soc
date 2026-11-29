@@ -6,6 +6,7 @@ from django.db import transaction
 from django.http import Http404,HttpResponse,HttpResponseForbidden
 from django.shortcuts import get_object_or_404,redirect,render
 from django.views.decorators.http import require_http_methods
+from .branding import get as brand
 from .models import BackupRun,ChangePlan,Device,RecoverySettings,Site,VpnPeer
 from .security import audit,encrypt,mfa_fresh
 from .change_control import PROFILES,VERSION,preview
@@ -129,7 +130,7 @@ class RecoveryForm(forms.Form):
     fingerprint=forms.CharField(label='Huella SHA256 confirmada por el administrador del destino',max_length=100,required=False)
     retention_days=forms.IntegerField(label='Retención de copias (días)',min_value=7,max_value=365,initial=30)
     evidence_days=forms.IntegerField(label='Retención de evidencias sin incidencia (días)',min_value=30,max_value=365,initial=90)
-    operational_email=forms.EmailField(label='Correo de operaciones',initial='noc@ibred.es')
+    operational_email=forms.EmailField(label='Correo de operaciones',initial=lambda: brand().support_email)
     notify_enabled=forms.BooleanField(label='Avisos operativos por correo',required=False,initial=True)
     enabled=forms.BooleanField(label='Copias externas activadas',required=False)
 

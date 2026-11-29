@@ -68,6 +68,12 @@ class MethodForm(forms.Form):
             )
 
 
+
+def public_host():
+    from urllib.parse import urlsplit
+    from .invitations import origin
+    return urlsplit(origin()).hostname or ''
+
 def source_conflict(source, device):
     # A shared NAT source cannot prove which individual firewall sent the event.
     return ExportConfiguration.objects.filter(
@@ -93,7 +99,7 @@ class ExportForm(forms.Form):
             self.fields['source_ip'].help_text += ' Puedes dejarla vacía al configurar la conexión: si la API la descubre, aparecerá al volver. Confírmala antes de comprobar la recepción.'
         addresses = available_destinations()
         current_public = addresses[-1]
-        choices = [(current_public, f'{current_public} · soc.ibred.es · acceso público' if len(addresses) > 1 else f'{current_public} · red privada')]
+        choices = [(current_public, f'{current_public} · {public_host()} · acceso público' if len(addresses) > 1 else f'{current_public} · red privada')]
         choices.extend((ip, f'{ip} · red privada' if index == 0 else f'{ip} · dirección anterior')
                        for index, ip in enumerate(addresses) if ip != current_public)
         self.fields['destination'].choices = choices

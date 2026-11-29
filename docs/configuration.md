@@ -6,6 +6,8 @@ Los servicios leen el entorno, normalmente mediante `EnvironmentFile=/etc/soc-po
 
 ## Variables por finalidad
 
+Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo del ancla también se pueden guardar en «Ajustes de la empresa»; el valor del panel tiene prioridad sobre el del entorno.
+
 | Variable | Uso / formato | Observación |
 |---|---|---|
 | SOC_PORTAL_DEBUG | `1` solo en desarrollo | Modifica cookies seguras y redirección HTTPS. Ausente/otro valor mantiene comportamiento de producción. |
@@ -57,6 +59,24 @@ Los servicios leen el entorno, normalmente mediante `EnvironmentFile=/etc/soc-po
 La [referencia generada](reference/environment.md) enlaza cada variable a sus lectores reales. Existen rutas fijas y configuración en base de datos que **no** se cambian con estas variables; ver código antes de trasladar la instalación.
 
 ## Datos que se configuran en el panel
+
+### Ajustes de la empresa (marca y claves de servicios)
+
+«Administración › Ajustes de la empresa» (acceso global, `manage_connections` y MFA reciente; `core/company_settings.py`, modelos `CompanySettings` e `IntegrationSetting`, migración 0101):
+- **Marca:**
+  - nombre, nombre corto, nombre del servicio, correo y teléfono de soporte, web, pie legal, color principal y dos logos (fondo oscuro y fondo claro);
+  - se aplica en el panel, el portal del cliente, los informes y sus PDF, los correos (asunto, remitente y logo), los avisos por chat y webhook, el emisor del código MFA, las políticas de UniFi, los paneles de Wazuh del cliente y las evidencias de cumplimiento;
+  - lo que se deja vacío vuelve al valor de ib-red, así que una instalación sin ajustes se ve igual que antes;
+  - los logos se aceptan en PNG, JPEG o WebP (no SVG), de hasta 1 MB y 2000 px; se guardan re-codificados en PNG, sin metadatos, y se sirven en `/marca/logo/<dark|light>.png`, una dirección pública porque la usan los correos;
+  - el color se aplica como variable CSS (`--brand`) sobre el verde de ib-red.
+- **Claves de servicios:** Q-Feeds (clave y listas), CrowdSec (API local, Service API, motor y cupos CTI), NVD, bot de Telegram, monitor exterior y correo del ancla de auditoría.
+  - Las claves se guardan cifradas con `SOC_PORTAL_MAIL_KEY` y no se vuelven a mostrar; la página indica si cada una está «En el panel», «En el entorno» o «Sin configurar».
+  - Sin valor en el panel se usa la variable de entorno del mismo nombre (`integration_settings.value`), así que las instalaciones anteriores siguen igual. «Quitar del panel» vuelve a la del entorno.
+  - El panel no admite otras variables: base de datos, `SECRET_KEY`, claves de cifrado y dominios se quedan en la instalación, porque dan acceso a todo lo demás.
+  - La auditoría (`company.brand`, `company.integration`) guarda los nombres de los campos, nunca los valores.
+- **Direcciones:** las que antes eran fijas (`soc.ibred.es` en la VPN, el webhook de SendGrid, el envío a Zenarmor, el correo de incidencias y los paneles de Wazuh) salen ahora de `SOC_PUBLIC_ORIGIN`.
+
+### Otros datos del panel
 
 Credenciales de conectores, selección cloud/sede, CA por dispositivo, SSH con huella confirmada, remitente/región/copia/reply-to SendGrid, URL pública de informes, destinos y permisos de clientes, preferencias de envío, publicación, cobertura y recuperación. No colocar secretos en notas libres.
 

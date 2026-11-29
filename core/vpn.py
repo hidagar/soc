@@ -42,7 +42,13 @@ def client_config(peer):
     return '\n'.join(['[Interface]','PrivateKey = '+decrypt(peer.encrypted_private_key),
         'Address = '+peer.address+'/32','', '[Peer]','PublicKey = '+public,
         'PresharedKey = '+decrypt(peer.encrypted_preshared_key),
-        'Endpoint = soc.ibred.es:51820','AllowedIPs = '+SERVER+'/32','PersistentKeepalive = 25',''])
+        'Endpoint = '+endpoint_host()+':51820','AllowedIPs = '+SERVER+'/32','PersistentKeepalive = 25',''])
+
+def endpoint_host():
+    """Nombre público de esta instalación (SOC_PUBLIC_ORIGIN): el mismo al que se redirige el UDP 51820."""
+    from urllib.parse import urlsplit
+    from .invitations import origin
+    return urlsplit(origin()).hostname or 'localhost'
 
 def active_peers():
     return VpnPeer.objects.filter(enabled=True,site__active=True,site__client__active=True).order_by('pk')

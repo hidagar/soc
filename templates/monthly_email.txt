@@ -1,8 +1,8 @@
-Informe mensual de seguridad · ib-red empresas
+Informe mensual de seguridad · {% brand 'name' %}
 
 {{ client.name }}:
 
-Os enviamos el informe mensual del servicio de seguridad gestionada de ib-red correspondiente a {{ month_label }}: resumen de detecciones y bloqueos, evolución por semanas, recomendaciones y seguimiento de las actuaciones.
+Os enviamos el informe mensual del servicio de seguridad gestionada de {% brand 'short_name' %} correspondiente a {{ month_label }}: resumen de detecciones y bloqueos, evolución por semanas, recomendaciones y seguimiento de las actuaciones.
 
 Ver el informe (se puede descargar en PDF):
 {{ url }}
@@ -14,4 +14,4 @@ Este correo no incluye datos del informe: están en la página enlazada.
 Si no esperabais este correo, respondednos antes de abrir el enlace.
 
 Atentamente,
-Equipo de seguridad · ib-red empresas
+Equipo de seguridad · {% brand 'name' %}

@@ -11,7 +11,6 @@
 
 La huella no es secreta (no permite firmar eventos); el correo no lleva ningún otro dato de la auditoría.
 """
-import os
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
@@ -19,6 +18,8 @@ from django.core.validators import validate_email
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from .branding import get as brand
+from .integration_settings import value as integration_value
 from .models import AuditAnchor, AuditEvent, MailSettings, OperationalIssue
 
 EVERY = timedelta(hours=24)
@@ -28,7 +29,7 @@ ISSUE_MISSING = 'platform:audit-anchor-missing'
 
 
 def recipient():
-    configured = os.environ.get('SOC_PORTAL_AUDIT_ANCHOR_EMAIL', '').strip()
+    configured = integration_value('SOC_PORTAL_AUDIT_ANCHOR_EMAIL', '').strip()
     config = MailSettings.objects.order_by('pk').first()
     for value in (configured, config.report_copy_email if config else ''):
         try:
@@ -60,7 +61,7 @@ def send_anchor(now=None, force=False):
                                         recipient=address)
     context = {'anchor': anchor, 'event_at': event.created_at}
     try:
-        provider = send_customer_email(address, f'ib-red SOC · Ancla de auditoría · {timezone.localtime(now):%d/%m/%Y}',
+        provider = send_customer_email(address, f'{brand().short_name} SOC · Ancla de auditoría · {timezone.localtime(now):%d/%m/%Y}',
                                        render_to_string('audit_anchor_email.txt', context),
                                        render_to_string('audit_anchor_email.html', context),
                                        delivery_context={'kind': 'audit'})

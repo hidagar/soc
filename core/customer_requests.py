@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
+from .branding import get as brand, logo_url
 from .models import Client, CustomerRequest, CustomerRequestEntry, Incident, IncidentUpdate, Site
 from . import request_attachments as attachments
 from .request_sla import annotate, customer_commitment, transition_fields
@@ -93,10 +94,10 @@ def send_pending(limit=10, now=None):
             continue
         context = {'request': req, 'client': req.client, 'status': req.status,
                    'url': origin() + reverse('customer_request_detail', args=[req.pk]),
-                   'logo_url': origin() + '/static/brand/ibred-empresas-color.png'}
+                   'logo_url': logo_url('light', absolute=True)}
         subject = {'waiting': 'El SOC necesita información', 'resolved': 'Solicitud resuelta'}.get(req.status, 'Respuesta del SOC')
         try:
-            provider = send_customer_email(req.contact_email, f'{subject} · {req.reference} · ib-red empresas',
+            provider = send_customer_email(req.contact_email, f'{subject} · {req.reference} · {brand().name}',
                                            render_to_string('request_notice_email.txt', context),
                                            render_to_string('request_notice_email.html', context),
                                            delivery_context={'client': req.client, 'kind': 'request'})
@@ -130,7 +131,7 @@ def notify_soc(now=None):
              f'{origin()}{reverse("request_detail", args=[r.pk])}' for r in pending]
     urgent = any(r.urgent or r.kind == 'incident' for r in pending)
     try:
-        send_customer_email(cfg.operational_email, ('URGENTE · ' if urgent else '') + 'Centro SOC: solicitudes de clientes con novedades',
+        send_customer_email(cfg.operational_email, ('URGENTE · ' if urgent else '') + f'{brand().product_name}: solicitudes de clientes con novedades',
                             'Solicitudes nuevas o con mensaje nuevo del cliente:\n\n' + '\n\n'.join(lines),
                             render_to_string('request_soc_email.html', {'rows': pending, 'origin': origin()}))
     except Exception:
@@ -177,9 +178,9 @@ def customer_list(request):
         now = timezone.now()
         manager = CustomerRequest.objects.filter(client=client)
         if manager.exclude(status='resolved').count() >= MAX_OPEN:
-            form.add_error(None, f'Tenéis {MAX_OPEN} solicitudes abiertas. Cerrad las que ya estén resueltas o escribid a noc@ibred.es.')
+            form.add_error(None, f'Tenéis {MAX_OPEN} solicitudes abiertas. Cerrad las que ya estén resueltas o escribid a {brand().support_email}.')
         elif manager.filter(created_at__gte=now - timedelta(days=1)).count() >= MAX_PER_DAY:
-            form.add_error(None, 'Se ha alcanzado el máximo de solicitudes nuevas por día. Escribid a noc@ibred.es si es urgente.')
+            form.add_error(None, f'Se ha alcanzado el máximo de solicitudes nuevas por día. Escribid a {brand().support_email} si es urgente.')
         elif form.is_valid() and not _files_error(form, request):
             data = form.cleaned_data
             with transaction.atomic():

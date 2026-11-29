@@ -22,6 +22,7 @@ from urllib import error, parse, request
 
 from django.utils import timezone
 
+from .branding import get as brand
 from .models import BlocklistFeed, UnifiBlocklistBinding, WorkerState
 from .unifi_cloud import UnifiCloudError, _NoRedirect, decrypt_api_key
 
@@ -257,7 +258,7 @@ def create_policies(binding):
             match = domain_match(desired(binding)) if binding.direction == DNS else {
                 'type': 'IP_ADDRESS', 'ipAddressFilter': {'type': 'TRAFFIC_MATCHING_LIST', 'matchOpposite': False,
                                                           'trafficMatchingListId': _uuid(binding.list_id)}}
-            body = {'enabled': False, 'name': name, 'description': 'Gestionada por el SOC de ib-red: no editar a mano.',
+            body = {'enabled': False, 'name': name, 'description': f'Gestionada por el SOC de {brand().short_name}: no editar a mano.',
                     'action': {'type': 'BLOCK'}, 'loggingEnabled': True, 'ipProtocolScope': scope,
                     'source': {'zoneId': zone_ids[source.lower()]}, 'destination': {'zoneId': zone_ids[destination.lower()]}}
             # La lista va en el extremo externo: origen al entrar, destino al salir.

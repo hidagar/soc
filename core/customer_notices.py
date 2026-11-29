@@ -16,9 +16,10 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from .branding import get as brand, logo_url
 from .models import CustomerNotice
 
-SUBJECTS = {'assigned': 'Nueva actuación en el Centro SOC', 'rework': 'Actuación pendiente de completar',
+SUBJECTS = {'assigned': 'Nueva actuación del SOC', 'rework': 'Actuación pendiente de completar',
             'accepted': 'Actuación validada por el SOC'}
 STATUS_FOR = {'assigned': 'pending', 'rework': 'rework', 'accepted': 'accepted'}
 
@@ -77,10 +78,9 @@ def send_pending(limit=5, now=None):
         if not CustomerNotice._base_manager.filter(pk=notice.pk, status='queued').update(status='sending', attempted_at=now):
             continue
         try:
-            from .invitations import origin
             context = {'client': notice.client, 'task': task, 'kind': notice.kind, 'url': portal_url(task),
-                       'logo_url': origin() + '/static/brand/ibred-empresas-color.png'}
-            provider = send_customer_email(notice.recipient, SUBJECTS[notice.kind] + ' · ib-red empresas',
+                       'logo_url': logo_url('light', absolute=True)}
+            provider = send_customer_email(notice.recipient, SUBJECTS[notice.kind] + ' · ' + brand().name,
                                            render_to_string('task_notice_email.txt', context),
                                            render_to_string('task_notice_email.html', context),
                                            delivery_context={'client': notice.client, 'kind': 'task'})

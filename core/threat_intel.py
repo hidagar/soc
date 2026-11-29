@@ -23,7 +23,6 @@ import base64
 import hashlib
 import ipaddress
 import json
-import os
 import re
 from collections import defaultdict
 from datetime import timedelta
@@ -42,6 +41,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from .integration_settings import value as integration_value
 from .models import (Client, Incident, IncidentUpdate, IpReputation, OperationalIssue, SecurityEvidence, ThreatIndicator,
                      ThreatIntelLookup, ThreatIntelMatch, ThreatIntelReview, WorkerState)
 from .security import audit
@@ -98,7 +98,7 @@ class _NoRedirect(urlrequest.HTTPRedirectHandler):
 
 
 def api_key():
-    return os.environ.get('SOC_PORTAL_QFEEDS_KEY', '').strip()
+    return integration_value('SOC_PORTAL_QFEEDS_KEY', '').strip()
 
 
 def key_id(key):
@@ -108,7 +108,7 @@ def key_id(key):
 
 def wanted_feeds():
     """Listas a descargar (`SOC_PORTAL_QFEEDS_FEEDS`, separadas por comas); por defecto IPs y dominios."""
-    names = [n.strip() for n in os.environ.get('SOC_PORTAL_QFEEDS_FEEDS', '').split(',') if FEED_NAME.match(n.strip())]
+    names = [n.strip() for n in integration_value('SOC_PORTAL_QFEEDS_FEEDS', '').split(',') if FEED_NAME.match(n.strip())]
     return tuple(names) or DEFAULT_FEEDS
 
 

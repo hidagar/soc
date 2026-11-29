@@ -1,8 +1,8 @@
-{% if kind == 'assigned' %}Tenéis una actuación pendiente en el Centro SOC de ib-red empresas.{% elif kind == 'rework' %}Una actuación del Centro SOC de ib-red empresas necesita más información.{% else %}Actuación validada por el Centro SOC de ib-red empresas.{% endif %}
+{% if kind == 'assigned' %}Tenéis una actuación pendiente en el {% brand 'product_name' %} de {% brand 'name' %}.{% elif kind == 'rework' %}Una actuación del {% brand 'product_name' %} de {% brand 'name' %} necesita más información.{% else %}Actuación validada por el {% brand 'product_name' %} de {% brand 'name' %}.{% endif %}
 
 {{ client.name }}:
 
-{% if kind == 'assigned' %}El equipo de seguridad de ib-red os ha asignado una actuación.{% elif kind == 'rework' %}Hemos revisado vuestra respuesta y necesitamos que completéis la actuación.{% else %}Hemos comprobado vuestra respuesta y damos la actuación por completada. Gracias.{% endif %}
+{% if kind == 'assigned' %}El equipo de seguridad de {% brand 'short_name' %} os ha asignado una actuación.{% elif kind == 'rework' %}Hemos revisado vuestra respuesta y necesitamos que completéis la actuación.{% else %}Hemos comprobado vuestra respuesta y damos la actuación por completada. Gracias.{% endif %}
 
 Actuación: {{ task.title }}{% if task.due_at and kind != 'accepted' %}
 Fecha acordada: {{ task.due_at|date:'d/m/Y' }}{% endif %}
@@ -14,4 +14,4 @@ Por seguridad, este correo no incluye instrucciones ni datos técnicos.
 Si no esperabais este aviso, respondednos antes de abrir el enlace.
 
 Atentamente,
-Equipo de seguridad · ib-red empresas
+Equipo de seguridad · {% brand 'name' %}

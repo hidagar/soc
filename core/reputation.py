@@ -28,6 +28,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 
+from .integration_settings import value as integration_value
 from .models import (ExportConfiguration, IpReputation, SecureLogChannel, SecurityEvidence, SourceOwnership,
                      WorkerState)
 
@@ -81,7 +82,7 @@ class _NoRedirect(urlrequest.HTTPRedirectHandler):
 
 def daily_limit():
     try:
-        return max(0, int(os.environ.get('SOC_PORTAL_CROWDSEC_DAILY_LIMIT', '30')))
+        return max(0, int(integration_value('SOC_PORTAL_CROWDSEC_DAILY_LIMIT', '30')))
     except ValueError:
         return 30
 
@@ -89,7 +90,7 @@ def daily_limit():
 def monthly_limit():
     """Cupo mensual del plan CTI; None si no se ha declarado."""
     try:
-        value = int(os.environ.get('SOC_PORTAL_CROWDSEC_MONTHLY_LIMIT', '0'))
+        value = int(integration_value('SOC_PORTAL_CROWDSEC_MONTHLY_LIMIT', '0'))
     except ValueError:
         return None
     return value if value > 0 else None
@@ -97,7 +98,7 @@ def monthly_limit():
 
 def lapi_url():
     """URL base del motor local. HTTP solo hacia el propio equipo: la clave no viaja en claro por la red."""
-    url = os.environ.get('SOC_PORTAL_CROWDSEC_LAPI_URL', '').strip().rstrip('/') or LAPI_DEFAULT
+    url = integration_value('SOC_PORTAL_CROWDSEC_LAPI_URL', '').strip().rstrip('/') or LAPI_DEFAULT
     parts = urlparse.urlsplit(url)
     if parts.scheme not in ('http', 'https') or not parts.hostname or parts.query or parts.fragment or parts.username:
         raise ValueError('SOC_PORTAL_CROWDSEC_LAPI_URL no es una URL válida')
@@ -392,7 +393,7 @@ def _refresh_lists(now, details, protected, errors):
 def cti_per_run():
     """Consultas CTI por ejecución (cada 15 min): pocas y espaciadas para no provocar el límite de ritmo."""
     try:
-        wanted = int(os.environ.get('SOC_PORTAL_CROWDSEC_CTI_PER_RUN', '2'))
+        wanted = int(integration_value('SOC_PORTAL_CROWDSEC_CTI_PER_RUN', '2'))
     except ValueError:
         wanted = 2
     # Si systemd corta el trabajo a medias se perdería el lote: que quepa con margen en su tiempo.

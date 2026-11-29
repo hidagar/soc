@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Centro SOC{% endblock %} · ib-red empresas</title>
-  <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=20261129-cumplimiento"><link rel="stylesheet" href="{% static 'css/ui.css' %}?v=20261129-whatsapp">
-</head>
+  <title>{% block title %}{% brand 'product_name' %}{% endblock %} · {% brand 'name' %}</title>
+  <link rel="stylesheet" href="{% static 'css/portal.css' %}?v=20261129-marca"><link rel="stylesheet" href="{% static 'css/ui.css' %}?v=20261129-marca">
+<style>{% brand_css_vars %}</style></head>
 <body>
 {% if user.is_authenticated %}
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 <div class="layout">
   <aside class="sidebar">
-    <a class="brand" href="{% url 'dashboard' %}"><img class="brand-logo" src="{% static 'brand/ibred-empresas-white.png' %}" alt="ib-red empresas"><span class="brand-caption">Centro SOC</span></a>
+    <a class="brand" href="{% url 'dashboard' %}"><img class="brand-logo" src="{% brand_logo 'dark' %}" alt="{% brand 'name' %}"><span class="brand-caption">{% brand 'product_name' %}</span></a>
     <button type="button" class="nav-toggle" aria-controls="main-nav" aria-expanded="false">Menú</button>
     {% if nav_search %}<form class="nav-search" method="get" action="{% url 'search' %}" role="search"><input type="search" name="q" maxlength="80" placeholder="Buscar…  ( / )" aria-label="Buscar en el SOC" autocomplete="off"></form>{% endif %}
     <nav id="main-nav" aria-label="Principal">

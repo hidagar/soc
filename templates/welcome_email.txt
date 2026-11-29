@@ -1,4 +1,4 @@
-Bienvenido al Centro SOC de ib-red empresas.
+Bienvenido al {% brand 'product_name' %} de {% brand 'name' %}.
 
 Hola, {{ username }}.
 
@@ -12,4 +12,4 @@ Al iniciar sesión tendrás que configurar tu autenticador de dos factores.
 Si no esperabas esta invitación, no utilices el enlace y responde a este correo.
 
 Atentamente,
-Equipo de seguridad · ib-red empresas
+Equipo de seguridad · {% brand 'name' %}

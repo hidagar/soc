@@ -13,7 +13,6 @@
    enlaza al portal. Se marca resuelta cuando el inventario muestra una versión corregida.
 """
 import json
-import os
 import re
 import time
 from collections import defaultdict
@@ -34,6 +33,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 
+from .branding import get as brand, logo_url
+from .integration_settings import value as integration_value
 from .models import Client, Device, DeviceExposure, OperationalIssue, VulnerabilityAdvisory, VulnerabilityRecord, WorkerState
 from .security import audit
 
@@ -142,7 +143,7 @@ def affects(record, version):
 # --- Catálogo NVD ----------------------------------------------------------------------------
 
 def _api_key():
-    return os.environ.get('SOC_PORTAL_NVD_KEY', '').strip()
+    return integration_value('SOC_PORTAL_NVD_KEY', '').strip()
 
 
 def _fetch(params):
@@ -459,9 +460,8 @@ def send_pending(limit=5, now=None):
         context = {'client': client, 'severity': SEVERITY_LABEL.get(record.severity, '').lower(), 'count': len(ready),
                    'kev': any(e.record.kev_added for e in rows), 'devices': len({e.device_id for e in rows}), 'url': portal_url()}
         try:
-            from .invitations import origin
-            context['logo_url'] = origin() + '/static/brand/ibred-empresas-color.png'
-            provider = send_customer_email(ready[0].notice_recipient, 'Aviso de vulnerabilidad · ib-red empresas',
+            context['logo_url'] = logo_url('light', absolute=True)
+            provider = send_customer_email(ready[0].notice_recipient, f'Aviso de vulnerabilidad · {brand().name}',
                                            render_to_string('vulnerability_email.txt', context),
                                            render_to_string('vulnerability_email.html', context),
                                            delivery_context={'client': client, 'kind': 'vulnerability'})

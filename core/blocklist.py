@@ -32,7 +32,6 @@ La lista preventiva (Q-Feeds entera, con su propia URL y regla) y los dominios p
 import hashlib
 import hmac
 import ipaddress
-import os
 import secrets
 from datetime import timedelta
 
@@ -48,6 +47,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .integration_settings import value as integration_value
 from .models import BlocklistFeed, ChangePlan, Client, Device, IpReputation, ManualBlock, SecurityEvidence, WorkerState
 from .qfeeds_distribution import PREVENTIVE_LIMIT as PREVENTIVE_LIMIT_VIEW, TEMPLATES as QFEEDS_TEMPLATES
 from .reputation import TTL, protected_addresses
@@ -267,7 +267,7 @@ def soc_detections(now):
     from urllib import error as urlerror, parse as urlparse, request as urlrequest
     state = WorkerState.objects.filter(name=SOC_STATE).first()
     previous = state.details if state else {}
-    key = os.environ.get('SOC_PORTAL_CROWDSEC_LAPI_KEY', '').strip()
+    key = integration_value('SOC_PORTAL_CROWDSEC_LAPI_KEY', '').strip()
     items, error = None, ''
     if not key:
         error = 'Falta SOC_PORTAL_CROWDSEC_LAPI_KEY: no se pueden leer las detecciones del motor del SOC.'

@@ -5,6 +5,7 @@ import os
 from urllib import error, request
 
 from cryptography.fernet import InvalidToken
+from .branding import get as brand
 from .models import MailSettings
 from .keyring import multifernet
 
@@ -57,7 +58,7 @@ def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", de
         raise MailConfigurationError("La región de SendGrid no es válida.")
     payload = {
         "personalizations": [{"to": [{"email": recipient}]}],
-        "from": {"email": config.from_email, "name": "ib-red empresas · Centro SOC"},
+        "from": {"email": config.from_email, "name": f"{brand().name} · {brand().product_name}"},
         "subject": subject,
         "content": [
             {"type": "text/plain", "value": plain},
@@ -102,9 +103,9 @@ def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", de
 
 def send_test_email(config, recipient):
     return send_via_sendgrid(
-        config, recipient, "Prueba de correo · Centro SOC",
-        "Esta es una prueba del envío de informes del Centro SOC. No contiene datos de clientes.",
-        "<p>Esta es una prueba del envío de informes del Centro SOC. No contiene datos de clientes.</p>",
+        config, recipient, f"Prueba de correo · {brand().product_name}",
+        f"Esta es una prueba del envío de informes del {brand().product_name}. No contiene datos de clientes.",
+        f"<p>Esta es una prueba del envío de informes del {brand().product_name}. No contiene datos de clientes.</p>",
     )
 
 

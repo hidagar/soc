@@ -8,7 +8,7 @@ Este repositorio contiene el Centro SOC de ib-red empresas. Antes de cambiar có
 - El checkout Git es la fuente para las nuevas entregas. No continuar a ciegas en una copia de trabajo antigua ni copiar una VM completa sobre el repositorio.
 - No hay despliegue automático desde GitHub. Una modificación de código o documentación no autoriza cambios en firewalls, envío de correo, migraciones o reinicios de producción por sí sola. Respetar la autorización concreta de la tarea y el procedimiento de [despliegue](docs/deployment.md).
 - Nunca añadir `.env`, claves SSH, certificados privados, bases, ZIP de relay, credenciales, logs o datos reales de clientes. Usar fixtures anonimizadas. No imprimir respuestas crudas de fabricantes o secretos en diagnóstico.
-- Mantener la marca `ib-red` en minúsculas y los logos de empresas existentes. Interfaz y documentación operativa en español.
+- La marca es configurable («Administración › Ajustes de la empresa», `core/branding.py`) y por defecto es `ib-red`, en minúsculas. No escribir nombres, logos, correos ni dominios de la marca en plantillas o código: usar `{% brand '…' %}`, `{% brand_logo '…' %}`, `{% soc_origin %}` o `branding.get()`. Mantener los logos de empresas existentes. Interfaz y documentación operativa en español.
 - Antes de terminar: explicar cambios, pruebas ejecutadas, límites y trabajo pendiente. No confundir implementación, prueba aislada, despliegue y validación en una sede.
 - En el mismo pull request, añadir la entrega a [docs/changelog.md](docs/changelog.md) y actualizar [docs/pending.md](docs/pending.md): quitar lo que se cierra y añadir lo que queda pendiente, separando lo que requiere al usuario de lo que es código. Cuando el usuario confirme un despliegue, cambiar su estado en el registro.
 

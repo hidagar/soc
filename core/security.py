@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from .branding import get as brand
 from .models import AuditEvent, AuthAttempt, MfaProfile, StaffAccess, WorkerState
 from .keyring import multifernet
 from .scope import actor_scope, customer_scope
@@ -222,7 +223,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'export_destination','site_delete','hillstone_api','gdms_cloud','client_chat_channels',
                    'customer_policy_decision',  # aprobar un cambio en el firewall: decisión del cliente con MFA reciente
                    'customer_exception_decision',  # aceptar un riesgo de configuración: también con MFA reciente
-                   'whatsapp_settings'}  # token del número de WhatsApp del servicio
+                   'whatsapp_settings',  # token del número de WhatsApp del servicio
+                   'company_settings'}  # marca y claves de los servicios de toda la instalación
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -283,7 +285,7 @@ class SocSecurityMiddleware:
             return None
         access = StaffAccess.objects.filter(user=request.user).first()
         if access and access.role=='customer':
-            allowed=request.path.startswith(('/cliente/','/security/mfa/','/reports/','/activate/')) or request.path in ('/login/','/logout/','/security/wazuh/enter/','/security/wazuh/check/')
+            allowed=request.path.startswith(('/cliente/','/security/mfa/','/reports/','/activate/','/marca/')) or request.path in ('/login/','/logout/','/security/wazuh/enter/','/security/wazuh/check/')
             if request.path in ('/','/gestion/') and request.method in ('GET','HEAD'):
                 return redirect('customer_home')
             if not allowed:
@@ -291,7 +293,8 @@ class SocSecurityMiddleware:
         global_views={'mail_settings','verify_public_reports','audit_log','audit_anchor_send','recovery','staff','staff_edit','mfa_reset','delivery_settings',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
             'client_new',  # un gestor limitado no vería el cliente que acaba de crear
-            'whatsapp_settings'}  # número emisor de WhatsApp de toda la instalación
+            'whatsapp_settings',  # número emisor de WhatsApp de toda la instalación
+            'company_settings'}  # marca y claves de toda la instalación
         if request.resolver_match and request.resolver_match.url_name in global_views and not (access and access.all_clients):
             return HttpResponseForbidden('Esta operación requiere acceso global al SOC.')
         if request.path.startswith('/admin/') and request.path not in ('/admin/login/','/admin/logout/'):
@@ -313,7 +316,7 @@ class SocSecurityMiddleware:
             return HttpResponseForbidden('Tu perfil no permite esta operación.')
 
     def __call__(self, request):
-        public = request.path.startswith(('/reports/','/activate/','/ingest/','/feeds/'))
+        public = request.path.startswith(('/reports/','/activate/','/ingest/','/feeds/','/marca/'))
         # A pre-existing session is not evidence that this login POST succeeded.
         request.soc_password_login_user = None
         if request.method == 'POST' and request.path in ('/login/', '/admin/login/'):
@@ -415,7 +418,8 @@ def mfa_setup(request):
     svg = ''
     if profile.encrypted_secret and time.time()-request.session.get('soc_enrol_at',0) < 600:
         secret = decrypt(profile.encrypted_secret)
-        uri = 'otpauth://totp/' + quote('Centro SOC:' + request.user.username, safe='') + '?secret=' + secret + '&issuer=Centro%20SOC&digits=6&period=30'
+        issuer = brand().product_name
+        uri = 'otpauth://totp/' + quote(issuer + ':' + request.user.username, safe='') + '?secret=' + secret + '&issuer=' + quote(issuer, safe='') + '&digits=6&period=30'
         from reportlab.graphics.barcode.qr import QrCodeWidget
         from reportlab.graphics.shapes import Drawing
         from reportlab.graphics import renderSVG

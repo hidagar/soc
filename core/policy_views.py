@@ -12,6 +12,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from .branding import get as brand, logo_url
 from .models import ChangePlan, Client, PolicyProposal
 from .security import audit
 
@@ -160,9 +161,9 @@ def send_pending(limit=5, now=None):
             continue
         reminder = all(p.reminded_at for p in ready)
         context = {'client': client, 'count': len(ready), 'url': origin() + reverse('customer_policies'), 'reminder': reminder,
-                   'logo_url': origin() + '/static/brand/ibred-empresas-color.png'}
-        subject = ('Recordatorio: cambios de seguridad pendientes de vuestra decisión · ib-red empresas' if reminder
-                   else 'Cambios de seguridad propuestos · ib-red empresas')
+                   'logo_url': logo_url('light', absolute=True)}
+        subject = (f'Recordatorio: cambios de seguridad pendientes de vuestra decisión · {brand().name}' if reminder
+                   else f'Cambios de seguridad propuestos · {brand().name}')
         try:
             provider = send_customer_email(ready[0].notice_recipient, subject,
                                            render_to_string('policy_notice_email.txt', context),
@@ -196,7 +197,7 @@ def notify_soc(now=None):
         return 0
     lines = [f'{r.reference} · {r.client.name} · {"APROBADA" if r.status == "approved" else "rechazada"}: {r.title}' for r in rows]
     try:
-        send_customer_email(cfg.operational_email, 'Centro SOC: decisiones de clientes sobre cambios propuestos',
+        send_customer_email(cfg.operational_email, f'{brand().product_name}: decisiones de clientes sobre cambios propuestos',
                             'Decisiones nuevas:\n\n' + '\n'.join(lines) + f'\n\n{origin()}{reverse("policies")}',
                             render_to_string('policy_soc_email.html', {'rows': rows, 'url': origin() + reverse('policies')}))
     except Exception:

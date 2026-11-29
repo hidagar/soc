@@ -1,4 +1,4 @@
-Cambios de seguridad propuestos por el Centro SOC de ib-red empresas.
+Cambios de seguridad propuestos por el {% brand 'product_name' %} de {% brand 'name' %}.
 
 {{ client.name }}:
 
@@ -11,4 +11,4 @@ Por seguridad, este correo no incluye detalles técnicos.
 Si no esperabais este aviso, respondednos antes de abrir el enlace.
 
 Atentamente,
-Equipo de seguridad · ib-red empresas
+Equipo de seguridad · {% brand 'name' %}

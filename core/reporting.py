@@ -16,6 +16,7 @@ from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from .branding import get as brand, logo_url
 from .findings import build_findings, inventories_for_sources
 from .mail_delivery import MailConfigurationError, send_report_email
 from .models import Client, Device, ExportConfiguration, WeeklyReport
@@ -322,7 +323,7 @@ def send_report(report):
         report.save(update_fields=['last_send_error']);return False
     from .service_development import customer_report_context
     context = customer_report_context(report)
-    subject = f"ib-red · Informe semanal de seguridad y disponibilidad · {client.name} · {report.week_start:%d/%m/%Y}"
+    subject = f"{brand().short_name} · Informe semanal de seguridad y disponibilidad · {client.name} · {report.week_start:%d/%m/%Y}"
     try:
         from .report_sharing import create_report_link
         from .models import MailSettings
@@ -330,7 +331,7 @@ def send_report(report):
         config = MailSettings.objects.order_by("pk").first()
         from urllib.parse import urlsplit
         public_origin = urlsplit(config.public_reports_url)
-        context["brand_logo_url"] = f"{public_origin.scheme}://{public_origin.netloc}/static/brand/ibred-empresas-color.png"
+        context["brand_logo_url"] = f"{public_origin.scheme}://{public_origin.netloc}" + logo_url("light")
         context["reply_address"] = config.reply_to_email or config.from_email
         context["link_expires_at"] = report.customer_share.expires_at
         plain = render_to_string("report_email.txt", context)
