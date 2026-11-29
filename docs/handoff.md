@@ -2,7 +2,15 @@
 
 **Fecha del registro: 20/10/2026.** Revalidar antes de operar producción.
 
-> **Estado actual (11/11/2026):** lo entregado desde entonces, con su PR, migración y estado de despliegue, está en el [registro de cambios](changelog.md). Todo lo que falta, separado entre acciones del usuario y desarrollo, está en [trabajo pendiente](pending.md). `main`: `aa78bb7` (#79). Último despliegue confirmado: `d3b3333` (#77, el 20/11); el script de Nginx de #79 también está aplicado. Este archivo conserva el contexto histórico del 20/10.
+> **Estado actual (29/11/2026):**
+> - **Qué funciona hoy, por áreas y con su estado:** [qué hace hoy el Centro SOC](capacidades.md).
+> - **Cada entrega** con su PR, migración y despliegue: [registro de cambios](changelog.md).
+> - **Lo que falta**, con lo primero arriba y separado entre usuario y código: [trabajo pendiente](pending.md).
+> - **Ramas:** `main` en GitHub está en `c4a96df` (#107), igual que producción (confirmado por el usuario el 29/11). #108 (excepciones de configuración, migración 0099) está en rama sin desplegar.
+> - **Push desde el servidor:** el `git push origin main` del servidor no llega a GitHub desde #92. Hasta arreglarlo, `main` se avanza desde fuera, con permiso del usuario, hasta lo desplegado. Comprobar siempre `git log origin/main` antes de crear una rama.
+> - **Desde el 23/11** el SOC vigila también los equipos de los clientes por el agente Wazuh: antivirus, vulnerabilidades, accesos fallidos, configuración segura, integridad de archivos y Linux. Añade además evidencias de cumplimiento NIS2/ENS. Casi todo está desplegado sin validar con un equipo real: las pruebas concretas están en pendientes.
+>
+> Este archivo conserva el contexto histórico del 20/10.
 
 ## Qué hay construido
 

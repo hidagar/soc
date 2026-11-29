@@ -1,17 +1,18 @@
 # Documentación del proyecto
 
-Guía técnica del código incluido en este repositorio. Estado de referencia: **20 de octubre de 2026**. Los datos de instalación y verificaciones de esa fecha no son una comprobación permanente del servicio.
+Guía técnica del código incluido en este repositorio. Estado funcional al **29 de noviembre de 2026**: [qué hace hoy el Centro SOC](capacidades.md). Los datos de instalación y verificaciones fechados no son una comprobación permanente del servicio.
 
 ## Empieza aquí
 
 | Perfil | Lectura recomendada |
 |---|---|
-| IA o nuevo desarrollador | [AGENTS.md](../AGENTS.md) → [traspaso](handoff.md) → [arquitectura](architecture.md) → [desarrollo](development.md) |
+| Visión general | [qué hace hoy el Centro SOC](capacidades.md) → [trabajo pendiente](pending.md) |
+| IA o nuevo desarrollador | [AGENTS.md](../AGENTS.md) → [traspaso](handoff.md) → [capacidades](capacidades.md) → [arquitectura](architecture.md) → [desarrollo](development.md) |
 | Backend | [modelo de datos](domain-model.md), [base de datos](database.md), [ingesta](ingestion.md), [seguridad](security.md), [pruebas](testing.md) |
 | Integraciones | [conectores](integrations.md), [configuración](configuration.md), [operación](operations.md) |
 | Frontend e informes | [interfaz y marca](frontend.md), [informes y correo](reports-and-mail.md) |
 | Operación / NOC | [operación](operations.md), [diagnóstico](troubleshooting.md), [despliegue](deployment.md), [recuperación](recovery.md) |
-| Planificación | [registro de cambios](changelog.md), [trabajo pendiente](pending.md), [estado y traspaso](handoff.md), [hoja de ruta](roadmap.md), [decisiones](decisions.md) |
+| Planificación | [capacidades](capacidades.md), [registro de cambios](changelog.md), [trabajo pendiente](pending.md), [estado y traspaso](handoff.md), [hoja de ruta](roadmap.md), [decisiones](decisions.md) |
 
 ## Referencias del código
 

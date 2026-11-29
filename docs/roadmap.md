@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Actualizada: 20 de octubre de 2026; secciones «Actualización» hasta el 11/11/2026. Lo entregado está en el [registro de cambios](changelog.md) y lo que falta, consolidado, en [trabajo pendiente](pending.md).
+Actualizada: 20 de octubre de 2026; secciones «Actualización» hasta el 29/11/2026. Lo que funciona hoy está en [qué hace hoy el Centro SOC](capacidades.md), lo entregado en el [registro de cambios](changelog.md) y lo que falta, consolidado, en [trabajo pendiente](pending.md).
 
 
 
@@ -23,6 +23,23 @@ Tamaño relativo: **S** cambio acotado; **M** varias capas y pruebas integradas;
 Las pruebas de autorización, navegador y concurrencia deben acompañar todas las entregas. La auditoría y la recuperación se preparan desde el primer bloque; su cierre depende de disponer del destino y laboratorio necesarios.
 
 
+
+## Actualización: equipos de los clientes y cumplimiento (23–29/11/2026)
+
+El SOC pasa de vigilar solo los firewalls a vigilar también los PC y servidores de los clientes con el agente Wazuh, sin depender del fabricante del firewall:
+- antivirus (Defender) con avisos urgentes;
+- vulnerabilidades del software;
+- accesos fallidos;
+- configuración segura (CIS), con excepciones aceptadas por el cliente;
+- integridad de archivos;
+- equipos Linux.
+
+Encima de todo ello, evidencias de cumplimiento NIS2/ENS por cliente, congeladas con huella y publicables en el portal. En el mismo periodo, el bloqueo se volvió independiente del fabricante: tabla de capacidades, DNS del SOC por la VPN, propagación automática y medición. Estado de cada pieza: [capacidades](capacidades.md).
+
+Pendiente:
+- validar cada pieza con un equipo y un cliente piloto reales;
+- revisar las referencias de cumplimiento con un auditor;
+- las mejoras listadas en [trabajo pendiente](pending.md#equipos-de-los-clientes).
 
 ## Actualización: políticas de firewall propuestas, fase 1 (11/11/2026)
 
@@ -119,7 +136,7 @@ Con esto el bloque 6 queda cubierto. Pendiente: mostrar al cliente el cumplimien
 
 Implementada la reputación propia del SOC: IPs que atacan a varios clientes, clasificadas en confirmada, propia o en observación, con frenos contra falsos positivos.
 
-La página mide si la lista habría protegido a otros clientes: cuántas IPs marcadas atacan después a un cliente nuevo. Detalle: [integraciones](integrations.md#reputación-propia-del-soc-observación).
+La página mide si la lista habría protegido a otros clientes: cuántas IPs marcadas atacan después a un cliente nuevo. Detalle: [integraciones](integrations.md#reputación-propia-del-soc).
 
 Pendiente: distribuirla como opción de la lista de bloqueo de cada cliente, cuando la medida preventiva lo justifique.
 
