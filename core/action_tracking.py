@@ -22,7 +22,7 @@ class ActionForm(ScopedModelForm):
     def __init__(self,*args,incident,**kwargs):
         self.incident=incident
         super().__init__(*args,**kwargs)
-        self.fields['owner'].queryset=get_user_model().objects.filter(is_active=True).filter(Q(is_superuser=True)|Q(soc_access__all_clients=True)|Q(soc_access__clients__pk=incident.client_id)).exclude(soc_access__role='customer').distinct()
+        self.fields['owner'].queryset=get_user_model().objects.filter(is_active=True).filter(Q(is_superuser=True)|Q(soc_access__tenant_id=incident.client.tenant_id,soc_access__all_clients=True)|Q(soc_access__clients__pk=incident.client_id)).exclude(soc_access__role='customer').distinct()
         for f in self.fields.values():f.widget.attrs['class']='input'
     def clean(self):
         values=super().clean()

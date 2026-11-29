@@ -153,6 +153,15 @@ Registrar versión, migración y manifiesto; copia/reversión; distinguir genera
 
 **Límite:** no garantiza la ausencia de riesgos. Mide lo que el SOC comprueba.
 
+## Empresas (multiempresa)
+
+«Administración › Empresas» (plataforma, `manage_security`; `core/tenant_views.py`) lista las empresas con sus clientes, usuarios del SOC y cuentas de portal, y permite darlas de alta y desactivarlas (la plataforma no). Para empezar con una empresa nueva:
+1. Crearla en «Empresas».
+2. En «Usuarios y permisos», crear su administrador eligiendo esa empresa y marcando «Todos los clientes».
+3. Ese administrador da de alta sus clientes (alta guiada) y su equipo, y solo ve lo suyo.
+
+Reglas y límites de esta fase: [seguridad](security.md#multiempresa).
+
 ## Evidencias de cumplimiento (NIS2 y ENS)
 
 `core/compliance.py`, modelo `ComplianceSnapshot` (migración 0098). En la ficha del cliente, «Cumplimiento» (permiso `manage_operations` y el cliente en el ámbito del usuario) muestra, para los últimos 30, 90 o 365 días, lo que el SOC puede acreditar con sus propios datos:

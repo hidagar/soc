@@ -1,4 +1,5 @@
 from django.conf import settings
+from .tenant_models import platform_tenant_id
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -12,6 +13,8 @@ class Client(models.Model):
     customer_lookup = 'pk'
     name = models.CharField("Nombre", max_length=180)
     code = models.SlugField("Código", max_length=50, unique=True)
+    tenant = models.ForeignKey('core.Tenant', on_delete=models.PROTECT, related_name='clients', verbose_name='Empresa',
+                               default=platform_tenant_id)
     contact_email = models.EmailField("Correo de contacto", blank=True)
     report_email = models.EmailField("Correo para informes semanales", blank=True)
     weekly_reports_enabled = models.BooleanField("Enviar informe semanal automáticamente", default=False)
@@ -485,5 +488,6 @@ from .endpoint_models import (EndpointAccessAlert, EndpointAccessEvent, Endpoint
 from .policy_models import PolicyProposal
 from .compliance_models import ComplianceSnapshot
 from .company_models import CompanySettings, IntegrationSetting
+from .tenant_models import Tenant
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

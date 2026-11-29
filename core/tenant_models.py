@@ -1,0 +1,33 @@
+"""Empresas (inquilinos) de una instalación multiempresa: cada una con sus clientes y sus usuarios."""
+from django.db import models
+from django.utils import timezone
+
+
+class Tenant(models.Model):
+    """Empresa que da el servicio SOC a sus clientes (un integrador o MSSP).
+
+    Cada cliente y cada usuario del SOC pertenecen a una. Un usuario con «todos los clientes» ve los de su empresa,
+    nunca los de otra. La empresa «plataforma» es la que opera la instalación (copias, correo, Wazuh general, CrowdSec,
+    salud): en una instalación con una sola empresa, esa es la plataforma y todo funciona como antes.
+    """
+    name = models.CharField('Nombre', max_length=120, unique=True)
+    slug = models.SlugField('Identificador', max_length=40, unique=True)
+    is_platform = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-is_platform', 'name']
+        constraints = [models.UniqueConstraint(fields=['is_platform'], condition=models.Q(is_platform=True),
+                                               name='single_platform_tenant')]
+
+    def __str__(self):
+        return self.name
+
+
+def platform_tenant_id():
+    """Empresa plataforma (la crea si aún no existe): valor por defecto de clientes y usuarios nuevos."""
+    tenant = Tenant.objects.filter(is_platform=True).only('pk').first()
+    if tenant is None:
+        tenant, _ = Tenant.objects.get_or_create(slug='ib-red', defaults={'name': 'ib-red empresas', 'is_platform': True})
+    return tenant.pk

@@ -68,6 +68,22 @@ class ClientForm(StyledModelForm):
         self.fields["contact_email"].help_text = ("Contacto general del cliente. Los servicios (portal, informes y avisos) "
                                                   "se activan después en la ficha del cliente, en «Servicios del cliente».")
 
+    def clean_code(self):
+        # El código es único en toda la instalación (grupos de Wazuh soc-CODIGO): se comprueba en todas las empresas,
+        # no solo en las del ámbito del usuario, que no vería los clientes de otra empresa.
+        code = self.cleaned_data.get("code")
+        if code and Client._base_manager.filter(code=code).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Ese identificador ya está en uso. Elige otro.")
+        return code
+
+    def validate_unique(self):
+        exclude = self._get_validation_exclusions()
+        exclude.add("code")  # comprobado en clean_code con todas las empresas
+        try:
+            self.instance.validate_unique(exclude=exclude)
+        except forms.ValidationError as exc:
+            self._update_errors(exc)
+
 
 class NewClientForm(ClientForm):
     """Primer paso del alta: el código es opcional y se genera a partir del nombre."""
@@ -87,7 +103,7 @@ class NewClientForm(ClientForm):
         if values.get("name") and not values.get("code"):
             base = (slugify(values["name"], allow_unicode=False) or "cliente")[:50]
             code, number = base, 2
-            while Client.objects.filter(code=code).exists():
+            while Client._base_manager.filter(code=code).exists():
                 ending = f"-{number}"
                 code, number = base[:50 - len(ending)] + ending, number + 1
             values["code"] = code
@@ -302,6 +318,8 @@ class IncidentForm(StyledModelForm):
         self.fields["device"].queryset = Device.objects.filter(site_id=site_id) if str(site_id).isdigit() else Device.objects.none()
         from django.contrib.auth import get_user_model
         from django.db.models import Q
+        # Responsables: de la empresa del cliente (con todos sus clientes o con este asignado), o superusuarios.
+        tenant_id = Client._base_manager.filter(pk=client_id).values_list('tenant_id', flat=True).first() if str(client_id).isdigit() else None
         self.fields['owner'].queryset=get_user_model().objects.filter(is_active=True).filter(
-            Q(is_superuser=True)|Q(soc_access__all_clients=True)|Q(soc_access__clients__pk=client_id)).exclude(
-            soc_access__role='customer').distinct() if str(client_id).isdigit() else get_user_model().objects.none()
+            Q(is_superuser=True)|Q(soc_access__tenant_id=tenant_id,soc_access__all_clients=True)|Q(soc_access__clients__pk=client_id)).exclude(
+            soc_access__role='customer').distinct() if tenant_id else get_user_model().objects.none()

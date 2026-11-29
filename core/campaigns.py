@@ -87,10 +87,10 @@ def pending_count(now=None):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def campaign_list(request):
-    from .blocklist import global_access
+    from .tenancy import platform_access
     from .reputation import lookup_many
     from .security import audit, mfa_fresh
-    can_block = request.user.has_perm('core.manage_operations') and global_access(request.user)
+    can_block = request.user.has_perm('core.manage_operations') and platform_access(request.user)
     if request.method == 'POST':
         if not can_block:
             return HttpResponseForbidden('Bloquear para todos los clientes requiere acceso global y permiso de operaciones.')

@@ -290,16 +290,24 @@ class SocSecurityMiddleware:
                 return redirect('customer_home')
             if not allowed:
                 return HttpResponseForbidden('Esta cuenta solo puede acceder al portal de su empresa.')
-        global_views={'mail_settings','verify_public_reports','audit_log','audit_anchor_send','recovery','staff','staff_edit','mfa_reset','delivery_settings',
+        # Toda la empresa: gestionar sus usuarios y crear clientes (un gestor limitado no vería el cliente creado).
+        tenant_views={'staff','staff_edit','mfa_reset','client_new'}
+        # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
+        platform_views={'mail_settings','verify_public_reports','audit_log','audit_anchor_send','recovery','delivery_settings',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
-            'client_new',  # un gestor limitado no vería el cliente que acaba de crear
             'whatsapp_settings',  # número emisor de WhatsApp de toda la instalación
-            'company_settings'}  # marca y claves de toda la instalación
-        if request.resolver_match and request.resolver_match.url_name in global_views and not (access and access.all_clients):
-            return HttpResponseForbidden('Esta operación requiere acceso global al SOC.')
+            'company_settings',  # marca y claves de toda la instalación
+            'tenants'}  # empresas de la instalación
+        name_now = request.resolver_match.url_name if request.resolver_match else ''
+        if name_now in tenant_views and not (access and access.all_clients):
+            return HttpResponseForbidden('Esta operación requiere acceso a todos los clientes.')
+        if name_now in platform_views:
+            from .tenancy import platform_access
+            if not platform_access(request.user):
+                return HttpResponseForbidden('Esta operación es de quien opera la plataforma.')
         if request.path.startswith('/admin/') and request.path not in ('/admin/login/','/admin/logout/'):
-            if not access or access.role != 'manager' or not access.all_clients:
-                return HttpResponseForbidden('Administración global requerida.')
+            if not access or access.role != 'manager' or not access.all_clients or not access.tenant.is_platform:
+                return HttpResponseForbidden('Administración de la plataforma requerida.')
         if request.method in ('GET','HEAD','OPTIONS'):
             return None
         permissions = {'client_new':'add_client','client_edit':'change_client',
@@ -330,8 +338,12 @@ class SocSecurityMiddleware:
                 ids=list(access.clients.values_list('pk',flat=True))
                 if len(ids)!=1 or access.all_clients or request.user.is_superuser:
                     return HttpResponseForbidden('Acceso de cliente no válido. Contacta con el SOC.')
-            elif not request.user.is_superuser and not (access and access.all_clients):
-                ids = list(access.clients.values_list('pk', flat=True)) if access else []
+            elif not request.user.is_superuser:
+                # Multiempresa: «todos los clientes» son los de su empresa; nunca los de otra (core/tenancy.py).
+                from .tenancy import scope_ids
+                ids = scope_ids(access)
+            if access and not access.tenant.active and not request.user.is_superuser:
+                return HttpResponseForbidden('La empresa de esta cuenta está desactivada. Contacta con quien opera la plataforma.')
             exempt = request.path.startswith('/security/mfa/') or request.path in ('/logout/','/login/','/admin/logout/','/security/wazuh/check/')
             if getattr(settings, 'SOC_MFA_REQUIRED', True) and not exempt:
                 profile = MfaProfile.objects.filter(user=request.user).first()
@@ -349,6 +361,10 @@ class SocSecurityMiddleware:
                 if role in ('reader','customer') and not customer_reply:
                     return HttpResponseForbidden('Tu perfil es de consulta. Solicita acceso de operador.')
         scope_token = customer_scope.set(ids if not public else None)
+        from .scope import platform_scope
+        from .tenancy import platform_access
+        platform_token = platform_scope.set(bool(ids is not None and not public and access and access.role != 'customer'
+                                                 and platform_access(request.user)))
         actor_token = actor_scope.set(request.user if request.user.is_authenticated else None)
         try:
             response = self.get_response(request)
@@ -374,6 +390,7 @@ class SocSecurityMiddleware:
             return response
         finally:
             actor_scope.reset(actor_token)
+            platform_scope.reset(platform_token)
             customer_scope.reset(scope_token)
 
 @login_required
@@ -490,6 +507,9 @@ def mfa_reset(request, pk):
     user = get_object_or_404(get_user_model(),pk=pk)
     if user.is_superuser and not request.user.is_superuser:
         return HttpResponseForbidden('No puedes restablecer este usuario.')
+    from .tenancy import platform_access, tenant_of
+    if not platform_access(request.user) and tenant_of(user) != tenant_of(request.user):
+        return HttpResponseForbidden('Ese usuario es de otra empresa.')
     if request.POST.get('username') != user.username:
         return HttpResponseForbidden('Confirma el nombre exacto del usuario.')
     profile,_ = MfaProfile.objects.get_or_create(user=user)

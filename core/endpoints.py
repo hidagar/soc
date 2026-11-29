@@ -347,8 +347,8 @@ def review_queue(client_id=None):
 
 
 def _global(user):
-    from .blocklist import global_access
-    return global_access(user)
+    from .tenancy import platform_access
+    return platform_access(user)
 
 
 @login_required
@@ -391,8 +391,13 @@ def overview(request):
 def _action(request, now):
     action = request.POST.get('action', '')
     if action in ('assign', 'retire'):
-        if not _global(request.user) or not request.user.has_perm('core.manage_connections'):
-            return HttpResponseForbidden('Asignar equipos a clientes requiere acceso global y permiso de conexiones.')
+        from .tenancy import tenant_wide
+        allowed = _global(request.user) if action == 'assign' else tenant_wide(request.user)
+        if not allowed or not request.user.has_perm('core.manage_connections'):
+            # Asignar: los agentes sin asignar no son aún de ningún cliente ni empresa (solo la plataforma).
+            # Retirar: equipos ya asignados, acotados por cliente (cada empresa los suyos).
+            return HttpResponseForbidden('Asignar equipos requiere el acceso de la plataforma; retirar, el de todos los clientes. '
+                                         'En ambos casos, permiso de conexiones.')
         ids = [int(v) for v in request.POST.getlist('agent') if v.isdigit()][:300]
         if action == 'assign':
             client = Client.objects.filter(pk=request.POST.get('client') or 0, active=True).first()

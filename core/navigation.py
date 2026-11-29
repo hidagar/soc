@@ -34,8 +34,9 @@ def _item(label, url_name, active=(), *, href=None, external=False, visible=True
 
 def _staff_groups(user, global_access):
     perm = user.has_perm
-    access = getattr(user, "soc_access", None)
-    wazuh_general = user.is_superuser or bool(getattr(access, "all_clients", False))
+    from .tenancy import platform_access
+    platform = platform_access(user)
+    wazuh_general = platform
     return [
         ("inicio", "", [
             _item("Resumen", "dashboard", ["dashboard_legacy"]),
@@ -95,13 +96,14 @@ def _staff_groups(user, global_access):
         ("admin", "Administración", [
             _item("Usuarios y permisos", "staff", ["staff_edit", "mfa_reset"],
                   visible=global_access and perm("core.manage_security")),
-            _item("Auditoría", "audit_log", visible=global_access and perm("core.manage_security")),
-            _item("Plazos de atención", "sla_settings", visible=global_access and perm("core.manage_operations")),
-            _item("Ajustes de la empresa", "company_settings", visible=global_access and perm("core.manage_connections")),
-            _item("WhatsApp del SOC", "whatsapp_settings", visible=global_access and perm("core.manage_connections")),
+            _item("Auditoría", "audit_log", visible=platform and perm("core.manage_security")),
+            _item("Plazos de atención", "sla_settings", visible=platform and perm("core.manage_operations")),
+            _item("Empresas", "tenants", visible=platform and perm("core.manage_security")),
+            _item("Ajustes de la empresa", "company_settings", visible=platform and perm("core.manage_connections")),
+            _item("WhatsApp del SOC", "whatsapp_settings", visible=platform and perm("core.manage_connections")),
             _item("Correo del SOC", "mail_settings", ["verify_public_reports"],
-                  visible=global_access and perm("core.manage_connections")),
-            _item("Copias y recuperación", "recovery", visible=global_access and perm("core.manage_recovery")),
+                  visible=platform and perm("core.manage_connections")),
+            _item("Copias y recuperación", "recovery", visible=platform and perm("core.manage_recovery")),
             _item("Administración técnica", "", href="/admin/", visible=user.is_superuser),
         ]),
     ]

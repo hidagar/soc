@@ -201,7 +201,7 @@ def invite(request, pk):
         user = User(username=email, email=email, is_active=True)
         user.set_unusable_password()
         user.save()
-        access = StaffAccess.objects.create(user=user, role='customer', all_clients=False)
+        access = StaffAccess.objects.create(user=user, role='customer', all_clients=False, tenant_id=client.tenant_id)
         access.clients.set([client])
         audit('staff.access', user, {'role': 'customer', 'clients': [client.pk], 'all_clients': False})
         queue(user)

@@ -64,8 +64,8 @@ class BrandForm(forms.ModelForm):
 @login_required
 @never_cache
 def view(request):
-    from .blocklist import global_access
-    if not global_access(request.user) or not request.user.has_perm('core.manage_connections'):
+    from .tenancy import platform_access
+    if not platform_access(request.user) or not request.user.has_perm('core.manage_connections'):
         return HttpResponseForbidden('Requiere acceso global y permiso de conexiones.')
     row = CompanySettings.objects.filter(pk=1).first() or CompanySettings(pk=1)
     form = BrandForm(instance=row)

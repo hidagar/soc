@@ -13,8 +13,8 @@ from .change_control import PROFILES,VERSION,preview
 from .security import mfa_redirect
 
 def global_permission(request,codename):
-    access=getattr(request.user,'soc_access',None)
-    return request.user.has_perm('core.'+codename) and (request.user.is_superuser or access and access.all_clients)
+    from .tenancy import platform_access
+    return request.user.has_perm('core.'+codename) and platform_access(request.user)  # copias y recuperación: plataforma
 
 class TemplateForm(forms.Form):
     device=forms.ModelChoiceField(label='Firewall',queryset=Device.objects.none())

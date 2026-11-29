@@ -296,11 +296,11 @@ def settings_view(request):
     from django.contrib import messages
     from django.http import HttpResponseForbidden
     from django.shortcuts import redirect, render
-    from .blocklist import global_access
+    from .tenancy import platform_access
     from .chat_alerts import ChatConfigurationError, ChatDeliveryError, encrypt_target
     from .models import WhatsAppSettings
     from .security import audit
-    if not global_access(request.user) or not request.user.has_perm('core.manage_connections'):
+    if not platform_access(request.user) or not request.user.has_perm('core.manage_connections'):
         return HttpResponseForbidden('Requiere acceso global y permiso de conexiones.')
     cfg = WhatsAppSettings.objects.filter(pk=1).first() or WhatsAppSettings(pk=1)
     Form = _settings_form()

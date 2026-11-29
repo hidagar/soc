@@ -166,6 +166,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `mail/` | `mail_settings` | `views.mail_settings` |
 | `whatsapp/` | `whatsapp_settings` | `chat_whatsapp.settings_view` |
 | `empresa/` | `company_settings` | `company_settings.view` |
+| `empresas/` | `tenants` | `tenant_views.tenants` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |
 | `clients/` | `client_list` | `views.client_list` |

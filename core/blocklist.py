@@ -978,6 +978,12 @@ def global_access(user):
     return user.is_superuser or bool(access and access.all_clients and access.role != 'customer')
 
 
+def platform_access(user):
+    """Bloqueos para todos los clientes de la instalación: solo quien opera la plataforma (multiempresa)."""
+    from .tenancy import platform_access as platform
+    return platform(user)
+
+
 def add_manual(request, client):
     """Crea un bloqueo manual desde el formulario. Devuelve un error legible o ''."""
     try:
@@ -991,7 +997,7 @@ def add_manual(request, client):
     if len(reason) < 5:
         return 'Indica el motivo del bloqueo (se mostrará en la lista y en la auditoría del SOC).'
     target = None if request.POST.get('scope') == 'all' else client
-    if target is None and not global_access(request.user):
+    if target is None and not platform_access(request.user):
         return 'Bloquear para todos los clientes requiere acceso global al SOC.'
     now = timezone.now()
     current = ManualBlock._base_manager.filter(client=target, revoked_at=None, expires_at__gt=now)
@@ -1014,7 +1020,7 @@ def add_manual(request, client):
 def revoke_manual(request, client):
     block = get_object_or_404(ManualBlock._base_manager.filter(Q(client=client) | Q(client=None), revoked_at=None),
                               pk=_posted_pk(request, 'block'))
-    if block.client_id is None and not global_access(request.user):
+    if block.client_id is None and not platform_access(request.user):
         return HttpResponseForbidden('Retirar un bloqueo de todos los clientes requiere acceso global al SOC.')
     ManualBlock._base_manager.filter(pk=block.pk, revoked_at=None).update(revoked_at=timezone.now(), revoked_by=request.user)
     audit('blocklist.manual_revoke', block, {'status': 'todos' if block.client_id is None else 'cliente'})
@@ -1255,7 +1261,7 @@ def detail(request, client_pk):
                  'outbound': len(q_out), 'outbound_here': sum(1 for e in q_out if e['here']),
                  'outbound_allowed': sum(e['here_allowed'] for e in q_out)}
     return render(request, 'blocklist_detail.html', {
-        'warnings': warnings, 'manual_blocks': manual, 'global_access': global_access(request.user),
+        'warnings': warnings, 'manual_blocks': manual, 'global_access': platform_access(request.user),
         'prefill_network': request.GET.get('network', '')[:64],
         'unifi_devices': unifi_devices, 'unifi_bindings': unifi_bindings, 'unifi_unlinked': unifi_unlinked,
         'unifi_candidates': getattr(request, 'unifi_candidates', None), 'unifi_device': getattr(request, 'unifi_device', None),

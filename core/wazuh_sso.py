@@ -19,12 +19,21 @@ def allowed(user):
     return access.role in ('manager','operator','reader') and (access.all_clients or access.clients.filter(active=True).exists())
 
 def global_access(user):
-    return user.is_superuser or StaffAccess.objects.filter(user=user,all_clients=True,role__in=['manager','operator','reader']).exists()
+    """Wazuh general (todos los índices): solo quien opera la plataforma. En multiempresa, un usuario con todos los
+    clientes de otra empresa entra como los limitados, por el panel de cada cliente de su empresa."""
+    from .tenancy import platform_access
+    access=StaffAccess.objects.filter(user=user).first()
+    return user.is_superuser or bool(access and access.role in ('manager','operator','reader') and platform_access(user))
+
+def visible_clients(access):
+    """Clientes activos que puede abrir en Wazuh: los de su empresa con «todos los clientes», o los asignados."""
+    from .tenancy import scope_ids
+    return Client._base_manager.filter(pk__in=scope_ids(access),active=True)
 
 def selected_scope(request):
     access=StaffAccess.objects.filter(user=request.user).first()
     if not access:return None
-    clients=access.clients.filter(active=True)
+    clients=visible_clients(access)
     wanted=request.session.get('soc_wazuh_client')
     if wanted is None and clients.count()==1:wanted=clients.first().pk
     return clients.filter(pk=wanted).first() if isinstance(wanted,int) and not isinstance(wanted,bool) else None
@@ -69,7 +78,7 @@ def enter(request):
     code=request.GET.get('client','')
     if not global_access(request.user):
         access=StaffAccess.objects.get(user=request.user)
-        clients=access.clients.filter(active=True)
+        clients=visible_clients(access)
         if not code and clients.count()!=1:return render(request,'wazuh_scope_choice.html',{'clients':clients})
         client=clients.filter(code=code).first() if code else clients.first()
         if not client:return HttpResponse(status=404)

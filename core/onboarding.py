@@ -169,6 +169,8 @@ def new_client(request):
     if request.method == 'POST' and form.is_valid() and not _nonce_error(request, nonce, form):
         if nonce.get('url'):
             return redirect(nonce['url'])
+        from .tenancy import tenant_of
+        form.instance.tenant = tenant_of(request.user) or form.instance.tenant  # en la empresa de quien lo crea
         client = form.save()
         url = reverse('site_new') + f'?client={client.pk}'
         _consume_nonce(request, key, url)

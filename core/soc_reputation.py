@@ -179,8 +179,8 @@ def describe(row):
 @never_cache
 @require_GET
 def overview(request):
-    from .blocklist import global_access
-    if not request.user.has_perm('core.manage_operations') or not global_access(request.user):
+    from .tenancy import platform_access
+    if not request.user.has_perm('core.manage_operations') or not platform_access(request.user):
         return HttpResponseForbidden('Requiere permiso de operaciones y acceso a todos los clientes.')
     from django.utils.dateparse import parse_datetime
     from .investigation import ip_url

@@ -756,6 +756,7 @@ Fuente: [core/models.py](../../core/models.py).
 |---|---|---|
 | `name` | CharField | max_length=180 |
 | `code` | SlugField | max_length=50; unique=True |
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.PROTECT |
 | `contact_email` | EmailField | blank=True |
 | `report_email` | EmailField | blank=True |
 | `weekly_reports_enabled` | BooleanField |  |
@@ -1251,6 +1252,7 @@ Fuente: [core/operations_models.py](../../core/operations_models.py).
 | `clients` | ManyToManyField | → 'core.Client'; blank=True |
 | `role` | CharField | max_length=16 |
 | `all_clients` | BooleanField |  |
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.PROTECT |
 ## MfaProfile
 
 Fuente: [core/operations_models.py](../../core/operations_models.py).
@@ -1718,6 +1720,17 @@ Fuente: [core/sla_models.py](../../core/sla_models.py).
 | `investigate_minutes` | PositiveIntegerField |  |
 | `resolve_minutes` | PositiveIntegerField |  |
 | `updated_at` | DateTimeField |  |
+## Tenant
+
+Fuente: [core/tenant_models.py](../../core/tenant_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `name` | CharField | max_length=120; unique=True |
+| `slug` | SlugField | max_length=40; unique=True |
+| `is_platform` | BooleanField |  |
+| `active` | BooleanField |  |
+| `created_at` | DateTimeField |  |
 ## ThreatIndicator
 
 Fuente: [core/threat_intel_models.py](../../core/threat_intel_models.py).

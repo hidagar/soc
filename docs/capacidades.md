@@ -23,7 +23,8 @@ Una capacidad probada en el repositorio no acredita que funcione en una sede: el
 | Registros de Nginx y gunicorn sin URL secretas | Falta ejecutar `configurar_registros.sh` | [Despliegue](deployment.md#registros-sin-secretos-de-url) |
 | Menú con contadores, buscador global, línea de tiempo por cliente, revisión de usabilidad de todas las páginas | En producción | [Registro de cambios](changelog.md) |
 | Acceso a los paneles de Wazuh por SSO mediado, también entrando por IP | En producción | [Seguridad](security.md#proxy-y-sso-wazuh) |
-| Ajustes de la empresa: marca (nombre, soporte, color, logos, pie legal) en todas las superficies y claves de servicios en el panel, cifradas, con respaldo del entorno | En rama (#111) | [Configuración](configuration.md#ajustes-de-la-empresa-marca-y-claves-de-servicios) |
+| Multiempresa (fase 1): cada empresa ve solo sus clientes, usuarios y datos; lo de toda la instalación, solo la plataforma; página «Empresas» | En rama (#112) | [Seguridad](security.md#multiempresa) |
+| Ajustes de la empresa: marca (nombre, soporte, color, logos, pie legal) en todas las superficies y claves de servicios en el panel, cifradas, con respaldo del entorno | Desplegado | [Configuración](configuration.md#ajustes-de-la-empresa-marca-y-claves-de-servicios) |
 
 ## 2. Recepción de registros
 

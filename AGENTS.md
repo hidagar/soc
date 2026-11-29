@@ -15,6 +15,7 @@ Este repositorio contiene el Centro SOC de ib-red empresas. Antes de cambiar có
 ## Invariantes que no se deben romper
 
 1. El ámbito de cliente vive en `scope.py`/`security.py`. `None` significa sin filtro, **no** sin acceso. Un contexto vacío deniega datos de clientes. Las vistas públicas deben autorizar y delimitar explícitamente sus datos.
+   - **Multiempresa** (`tenancy.py`): «todos los clientes» son los de la empresa del usuario. Lo que es de toda la instalación (modelos globales, filas sin cliente, Wazuh general, configuración) exige `tenancy.platform_access`, no el acceso global de una empresa. En una vista, no usar `_base_manager` sin filtrar por la empresa del usuario.
 2. La propiedad histórica de una fuente o evidencia no se deduce de la ficha actual del equipo. Mantener `SourceOwnership`, `client_scope_id` y las comprobaciones de ambigüedad.
 3. El cliente recibe una proyección explícita de datos publicables; usar `service_development.customer_report_context` en portal, enlace y PDF del cliente. No pasar notas internas, logs crudos o incidentes no publicados.
 4. Una API accesible no acredita logs recibidos; un log recibido no acredita detección; una detección permitida no prueba compromiso. Mantener acción `unknown` cuando falte evidencia. Centralizar interpretación en `operations.normalize` y `event_contract`.

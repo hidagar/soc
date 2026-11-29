@@ -22,8 +22,9 @@ REQUEST_FIELDS = ('request_response_minutes', 'request_resolve_minutes', 'reques
 
 
 def global_access(user):
-    access = getattr(user, 'soc_access', None)
-    return user.is_superuser or bool(access and access.all_clients and access.role != 'customer')
+    # Los plazos y el horario son de toda la instalación: solo quien opera la plataforma (multiempresa).
+    from .tenancy import platform_access
+    return platform_access(user)
 
 
 def read_table(post, allow_blank):

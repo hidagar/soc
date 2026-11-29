@@ -77,6 +77,27 @@ Vuelta tras el MFA: al pedir el código, la sesión guarda a dónde volver (la p
 
 Nginx consulta `/security/wazuh/check/` con un secreto interno. El backend comprueba sesión, MFA, permisos y ámbito listo; devuelve identidad/rol controlados. El proxy debe sustituir cabeceras de identidad del navegador y proteger la ruta interna. No es un token administrador reutilizable en el frontend. Las rutas de Nginx están en `/etc/nginx/snippets/soc-wazuh-rutas.conf` (root, 0600), incluidas en cada bloque del portal; en la VM el secreto está aparte, en `snippets/soc-wazuh-auth-key.conf`, incluido dentro de la comprobación interna. La plantilla sin secreto es `deploy/nginx/soc-wazuh-rutas.conf.example` y `deploy/configurar_wazuh_nginx.sh` las mueve allí en una VM existente ([despliegue](deployment.md#wazuh-del-soc-por-nombre-y-por-ip)).
 
+## Multiempresa
+
+Una instalación puede dar servicio a varias empresas (integradores o MSSP), cada una con sus clientes y sus usuarios (`Tenant`, `core/tenancy.py`, migración 0102). La empresa que ya operaba la instalación es la **plataforma**, y una instalación con una sola empresa funciona como antes.
+- **Ámbito:** el middleware calcula los clientes visibles con `tenancy.scope_ids`: con «todos los clientes», los de su empresa; si no, los asignados que sean de su empresa. Así los modelos acotados por cliente (`ScopedManager`) quedan aislados sin cambiar cada vista. Solo un superusuario no tiene ámbito.
+- **Filas sin cliente** (avisos de la plataforma, bloqueos para todos los clientes): solo las ve quien opera la plataforma (`platform_scope`), nunca otra empresa.
+- **Dos niveles:** `tenant_wide` (todos los clientes de su empresa: gestionar sus usuarios, crear clientes, dar acceso al portal) y `platform_access` (superusuario o gestor de todos los clientes de la empresa plataforma). Solo el segundo abre lo que es de toda la instalación:
+  - correo, copias y recuperación;
+  - auditoría y plazos de atención;
+  - eventos de entrega;
+  - marca, claves, WhatsApp y empresas;
+  - trabajos y versión en «Salud del SOC»;
+  - Wazuh general (rol de lectura de todos los índices);
+  - reputación propia del SOC y bloqueos para todos los clientes;
+  - suscripciones de CrowdSec y grupos del bot de Telegram;
+  - asignar agentes sin cliente y la administración técnica.
+- **Wazuh:** un usuario con todos los clientes de otra empresa entra por el panel de cada cliente de su empresa, como los usuarios limitados.
+- **Usuarios:** un gestor ve y edita solo los usuarios de su empresa; los que crea son de su empresa y solo puede asignarles clientes de ella. La plataforma elige la empresa al crear un usuario. Los responsables elegibles en incidencias y acciones son de la empresa del cliente.
+- **Clientes:** se crean en la empresa de quien los da de alta; el código se comprueba en todas las empresas, porque nombra los grupos de Wazuh de la instalación.
+- **Empresa desactivada:** sus usuarios y los portales de sus clientes reciben 403; los datos se conservan.
+- **Pendiente (fase 2):** marca, claves de servicios, correo, WhatsApp, Telegram, dominio y avisos operativos propios de cada empresa; hasta entonces son los de la plataforma, y los avisos internos (solicitudes, decisiones) van al correo de operaciones de la plataforma. La auditoría es de toda la instalación (solo plataforma).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso global, `manage_connections` y MFA reciente. Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/`, la única ruta pública nueva, que solo devuelve el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.

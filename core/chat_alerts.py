@@ -582,8 +582,8 @@ def configure(request, pk):
             audit('client.chat', client, {'fields': [kind], 'status': 'test_ok' if channel.last_test_ok else 'test_failed'})
             return target
         elif action == 'find' and kind == ChatChannel.Kind.TELEGRAM:
-            from .blocklist import global_access
-            if not global_access(request.user):
+            from .tenancy import platform_access
+            if not platform_access(request.user):
                 return HttpResponseForbidden('Ver los grupos del bot requiere acceso global: muestra los de todos los clientes.')
             try:
                 chats = recent_telegram_chats()
@@ -591,7 +591,7 @@ def configure(request, pk):
                 messages.error(request, str(exc))
                 return target
     from . import chat_whatsapp
-    from .blocklist import global_access
+    from .tenancy import platform_access
     numbers = []
     if whatsapp and whatsapp.encrypted_target:
         try:
@@ -606,8 +606,8 @@ def configure(request, pk):
         'telegram_ready': telegram_ready(), 'whatsapp_ready': chat_whatsapp.ready(), 'whatsapp_numbers': numbers,
         'webhook_secret': request.session.pop(SECRET_ONCE, None) if request.method == 'GET' else None,
         'chats': chats, 'notices': notices,
-        'can_change': request.user.has_perm('core.change_client'), 'can_find': global_access(request.user),
-        'can_whatsapp_settings': global_access(request.user) and request.user.has_perm('core.manage_connections'),
+        'can_change': request.user.has_perm('core.change_client'), 'can_find': platform_access(request.user),
+        'can_whatsapp_settings': platform_access(request.user) and request.user.has_perm('core.manage_connections'),
     })
 
 

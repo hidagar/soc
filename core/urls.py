@@ -10,6 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
+from . import tenant_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -210,6 +211,7 @@ urlpatterns = [
     path("mail/", views.mail_settings, name="mail_settings"),
     path("whatsapp/", chat_whatsapp.settings_view, name="whatsapp_settings"),
     path("empresa/", company_settings.view, name="company_settings"),
+    path("empresas/", tenant_views.tenants, name="tenants"),
     path("marca/logo/<str:kind>.png", branding.logo, name="brand_logo"),
     path("alerts/", views.urgent_alert_list, name="urgent_alert_list"),
     path("clients/", views.client_list, name="client_list"),

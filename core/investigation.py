@@ -97,9 +97,9 @@ def ip_detail(request):
     from .asn import lookup as asn_lookup
     from .reputation import lookup as reputation_lookup
     from .threat_intel import lookup as threat_lookup
-    from .blocklist import global_access
+    from .tenancy import platform_access
     from .soc_reputation import describe, lookup as own_lookup
-    own=own_lookup(address) if global_access(request.user) else None
+    own=own_lookup(address) if platform_access(request.user) else None
     # Acceso directo para bloquearla en la lista de cada cliente afectado (solo IPs públicas y con permiso).
     block_clients=[]
     if ipaddress.ip_address(address).is_global and request.user.has_perm('core.manage_operations'):

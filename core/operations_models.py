@@ -1,4 +1,5 @@
 from django.conf import settings
+from .tenant_models import platform_tenant_id
 from django.db import models
 from django.utils import timezone
 from .scope import ScopedManager
@@ -80,7 +81,8 @@ class StaffAccess(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='soc_access')
     clients = models.ManyToManyField('core.Client', blank=True, related_name='staff_grants')
     role = models.CharField(max_length=16, choices=[('reader','Consulta'),('operator','Operador'),('manager','Administrador SOC'),('customer','Cliente: portal privado')], default='reader')
-    all_clients = models.BooleanField(default=False)
+    all_clients = models.BooleanField(default=False)  # todos los clientes de su empresa, nunca de otra
+    tenant = models.ForeignKey('core.Tenant', on_delete=models.PROTECT, related_name='staff', default=platform_tenant_id)
 
 class MfaProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='soc_mfa')

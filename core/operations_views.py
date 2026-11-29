@@ -68,10 +68,19 @@ class StaffForm(forms.Form):
     all_clients=forms.BooleanField(label='Todos los clientes',required=False)
     clients=forms.ModelMultipleChoiceField(label='Clientes asignados',queryset=Client.objects.none(),required=False)
     active=forms.BooleanField(label='Cuenta activa',initial=True,required=False)
-    def __init__(self,*args,instance=None,**kwargs):
+    tenant=forms.ModelChoiceField(label='Empresa',queryset=None,required=False,
+                                  help_text='Solo quien opera la plataforma elige la empresa; «todos los clientes» son los de esa empresa.')
+    def __init__(self,*args,instance=None,platform=False,tenant=None,**kwargs):
+        from .models import Tenant
         self.instance=instance
+        self.platform,self.default_tenant=platform,tenant
         super().__init__(*args,**kwargs)
         self.fields['clients'].queryset=Client.objects.all()
+        if platform:
+            self.fields['tenant'].queryset=Tenant.objects.filter(active=True)
+            self.initial.setdefault('tenant',tenant)
+        else:
+            del self.fields['tenant']
         if instance:
             from .email_auth import LEGACY_USERNAMES
             if instance.username in LEGACY_USERNAMES and not instance.email:
@@ -79,7 +88,8 @@ class StaffForm(forms.Form):
                 self.fields['email'].help_text='Cuenta anterior: conserva el acceso por usuario mientras el correo esté vacío.'
             a=getattr(instance,'soc_access',None)
             self.initial.update({'username':instance.username,'email':instance.email,'active':instance.is_active,
-                'role':a.role if a else 'reader','all_clients':a.all_clients if a else False,'clients':list(a.clients.all()) if a else []})
+                'role':a.role if a else 'reader','all_clients':a.all_clients if a else False,'clients':list(a.clients.all()) if a else [],
+                'tenant':a.tenant if a else tenant})
     def clean(self):
         values=super().clean()
         User=get_user_model()
@@ -89,6 +99,10 @@ class StaffForm(forms.Form):
             self.add_error('clients','Selecciona al menos un cliente o Todos los clientes.')
         if values.get('role')=='customer' and (values.get('all_clients') or len(values.get('clients', []))!=1):
             self.add_error('clients','El portal del cliente exige exactamente un cliente y no permite acceso global.')
+        tenant=values.get('tenant') or self.default_tenant
+        values['tenant']=tenant
+        if tenant and any(c.tenant_id!=tenant.pk for c in values.get('clients') or []):
+            self.add_error('clients','Los clientes asignados deben ser de la empresa del usuario.')
         if self.instance and self.instance.is_superuser and values.get('role')=='customer':
             self.add_error('role','Un superusuario no puede convertirse en cuenta de cliente.')
         email=values.get('email','').strip().lower()
@@ -116,8 +130,8 @@ def health_list(request):
             'cursor':WorkerState.objects.filter(pk=f'source-reconciliation:{d.pk}').first()})
     state=WorkerState.objects.filter(name='operations').first()
     reconciliation=WorkerState.objects.filter(name='security-reconciliation').first()
-    access=getattr(request.user,'soc_access',None)
-    global_access=request.user.is_superuser or bool(access and access.all_clients and access.role!='customer')
+    from .tenancy import platform_access
+    global_access=platform_access(request.user)  # trabajos, versión y lectura de Wazuh: de toda la instalación
     from .background_jobs import JOBS
     workers=[]
     if global_access:
@@ -203,11 +217,15 @@ def staff(request,pk=None):
     access=getattr(request.user,'soc_access',None)
     if not permitted(request,'manage_security') or (not request.user.is_superuser and not (access and access.all_clients)):
         return HttpResponseForbidden('Se requiere administración global de seguridad.')
+    from .tenancy import platform_access, tenant_of
+    platform=platform_access(request.user)
+    own_tenant=tenant_of(request.user)
     User=get_user_model()
-    member=get_object_or_404(User,pk=pk) if pk else None
+    visible=User.objects.all() if platform else User.objects.filter(soc_access__tenant=own_tenant)
+    member=get_object_or_404(visible,pk=pk) if pk else None  # un usuario de otra empresa no existe para este gestor
     if member and member.is_superuser and not request.user.is_superuser:
         return HttpResponseForbidden('Una cuenta SOC no puede modificar a un superusuario.')
-    form=StaffForm(request.POST or None,instance=member)
+    form=StaffForm(request.POST or None,instance=member,platform=platform,tenant=own_tenant)
     if request.method=='POST':
         if not mfa_fresh(request): return mfa_redirect(request)
         if request.POST.get('action')=='invite' and member:
@@ -230,8 +248,9 @@ def staff(request,pk=None):
                     member.is_staff=v['role']=='manager'
                     if created:member.set_unusable_password()
                     member.save()
-                    a,_=StaffAccess.objects.get_or_create(user=member)
+                    a,_=StaffAccess.objects.get_or_create(user=member,defaults={'tenant':v['tenant'] or own_tenant})
                     a.role,a.all_clients=v['role'],v['all_clients']
+                    if platform and v['tenant']:a.tenant=v['tenant']
                     a.save(); a.clients.set(v['clients'])
                     names=['SOC Consulta','SOC Operador','SOC Administrador']
                     member.groups.remove(*Group.objects.filter(name__in=names))
@@ -251,7 +270,8 @@ def staff(request,pk=None):
                         queue(member)
                 messages.success(request,'Usuario y permisos guardados. Las nuevas cuentas reciben un enlace para elegir su contraseña y después configurar su autenticador.')
                 return redirect('staff')
-    return render(request,'operations_staff.html',{'members':User.objects.select_related('soc_access').order_by('username'),'form':form,'editing':member})
+    return render(request,'operations_staff.html',{'members':visible.select_related('soc_access__tenant').order_by('username'),'form':form,
+                                                   'editing':member,'platform':platform})
 
 @login_required
 def audit_log(request):

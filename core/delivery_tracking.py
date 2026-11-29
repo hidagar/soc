@@ -91,8 +91,8 @@ class DeliveryForm(ScopedModelForm):
 @login_required
 @require_http_methods(['GET','POST'])
 def delivery_settings(request):
-    access=getattr(request.user,'soc_access',None)
-    if not request.user.has_perm('core.manage_connections') or not (request.user.is_superuser or access and access.all_clients):return HttpResponseForbidden()
+    from .tenancy import platform_access
+    if not request.user.has_perm('core.manage_connections') or not platform_access(request.user):return HttpResponseForbidden()
     config=DeliverySettings.objects.filter(pk=1).first() or DeliverySettings(pk=1)
     form=DeliveryForm(request.POST or None,instance=config)
     if request.method=='POST':
