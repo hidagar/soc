@@ -1,4 +1,4 @@
-"""Avisos urgentes por Microsoft Teams y Telegram, además del correo.
+"""Avisos urgentes por Microsoft Teams, Telegram, WhatsApp y webhook, además del correo.
 
 Garantías, las mismas que el correo urgente (AGENTS.md, invariante 6):
 
@@ -7,7 +7,9 @@ Garantías, las mismas que el correo urgente (AGENTS.md, invariante 6):
 - Si la respuesta no llega (corte de red, tiempo agotado, error 5xx), el estado queda «Entrega por
   comprobar» y no se reintenta solo: podría haberse publicado.
 - Teams (Workflows) responde 202: el flujo aceptó la petición, no se confirma la publicación en el
-  canal. Telegram devuelve el identificador del mensaje publicado en el grupo.
+  canal. Telegram devuelve el identificador del mensaje publicado en el grupo. WhatsApp devuelve el del
+  mensaje aceptado (no entregado) y el webhook, un 2xx del receptor: los tres quedan «aceptado».
+- WhatsApp (`chat_whatsapp`) y webhook (`chat_webhook`) tienen su propio módulo.
 - Solo salen avisos creados después de activar el canal y dentro del plazo de envío inmediato.
 
 La URL de Teams lleva su firma: se guarda cifrada (clave del correo) y nunca se muestra ni registra.
@@ -264,13 +266,25 @@ def _telegram_error(exc):
     return result
 
 
-def send(channel, alert):
+def send(channel, alert, notice=None):
     if channel.kind == ChatChannel.Kind.TEAMS:
         return send_teams(channel, teams_payload(alert))
+    if channel.kind == ChatChannel.Kind.WHATSAPP:
+        from . import chat_whatsapp
+        return chat_whatsapp.send_alert(channel, alert, notice)
+    if channel.kind == ChatChannel.Kind.WEBHOOK:
+        from . import chat_webhook
+        return chat_webhook.send_alert(channel, alert)
     return send_telegram(channel, telegram_text(alert))
 
 
 def send_test(channel):
+    if channel.kind == ChatChannel.Kind.WHATSAPP:
+        from . import chat_whatsapp
+        return chat_whatsapp.send_test(channel)
+    if channel.kind == ChatChannel.Kind.WEBHOOK:
+        from . import chat_webhook
+        return chat_webhook.send_test(channel)
     if channel.kind == ChatChannel.Kind.TEAMS:
         return send_teams(channel, _card([
             {'type': 'TextBlock', 'text': 'Centro SOC · ib-red', 'weight': 'Bolder', 'size': 'Medium'},
@@ -342,7 +356,7 @@ def queue_new(now):
 
 
 def deliver_pending(now=None):
-    """Publica los avisos pendientes. Devuelve cuántos aceptó Teams o publicó Telegram."""
+    """Publica los avisos pendientes. Devuelve cuántos aceptaron Teams, WhatsApp o el webhook, o publicó Telegram."""
     from .urgent_alerts import COOLDOWN
     now = now or timezone.now()
     ChatNotice._base_manager.filter(status=ChatNotice.Status.SENDING, last_attempt_at__lt=now - STALE_SENDING).update(
@@ -374,7 +388,7 @@ def deliver_pending(now=None):
         notice.refresh_from_db()
         fields = {'last_error': '', 'next_retry_at': None}
         try:
-            provider_id = send(channel, alert)
+            provider_id = send(channel, alert, notice)
         except ChatConfigurationError as exc:
             fields.update(status=ChatNotice.Status.FAILED, last_error=str(exc)[:250], next_retry_at=now + timedelta(minutes=15))
         except ChatDeliveryError as exc:
@@ -384,9 +398,10 @@ def deliver_pending(now=None):
                 wait = timedelta(seconds=exc.retry_after) if exc.retry_after else timedelta(minutes=5 * notice.attempts)
                 fields.update(status=ChatNotice.Status.FAILED, last_error=str(exc)[:250], next_retry_at=now + wait)
         else:
-            fields.update(status=ChatNotice.Status.ACCEPTED if channel.kind == ChatChannel.Kind.TEAMS else ChatNotice.Status.DELIVERED,
+            fields.update(status=ChatNotice.Status.DELIVERED if channel.kind == ChatChannel.Kind.TELEGRAM else ChatNotice.Status.ACCEPTED,
                           sent_at=now, provider_id=provider_id)
             sent += 1
+        fields['delivered_to'] = notice.delivered_to  # WhatsApp: los números que ya lo aceptaron, también si hubo error
         ChatNotice._base_manager.filter(pk=notice.pk, status=ChatNotice.Status.SENDING).update(**fields)
     return sent
 
@@ -433,6 +448,54 @@ class TelegramForm(forms.Form):
             raise forms.ValidationError(str(exc)) from None
 
 
+class WhatsAppForm(forms.Form):
+    numbers = forms.CharField(label='Números de WhatsApp', required=False, max_length=400,
+                              widget=forms.Textarea(attrs={'class': 'input', 'rows': 2, 'autocomplete': 'off',
+                                                           'placeholder': '+34 600 111 222, +34 611 222 333'}))
+    consent = forms.BooleanField(label='Las personas de estos números han aceptado recibir avisos del SOC por WhatsApp',
+                                 required=False)
+    label = forms.CharField(label='Nombre', required=False, max_length=120,
+                            widget=forms.TextInput(attrs={'class': 'input', 'placeholder': 'Gerencia e informática'}))
+
+    def clean(self):
+        from . import chat_whatsapp
+        data = super().clean()
+        numbers = (data.get('numbers') or '').strip()
+        if numbers:
+            try:
+                data['numbers'] = chat_whatsapp.parse_recipients(numbers)
+            except ChatConfigurationError as exc:
+                self.add_error('numbers', str(exc))
+            if not data.get('consent'):
+                self.add_error('consent', 'WhatsApp exige que el destinatario haya aceptado recibir estos mensajes.')
+        else:
+            data['numbers'] = []
+        return data
+
+
+class WebhookForm(forms.Form):
+    url = forms.CharField(label='URL del webhook', required=False, max_length=2048,
+                          widget=forms.PasswordInput(attrs={'class': 'input', 'autocomplete': 'off',
+                                                            'placeholder': 'https://…'}))
+    label = forms.CharField(label='Nombre', required=False, max_length=120,
+                            widget=forms.TextInput(attrs={'class': 'input', 'placeholder': 'SIEM del cliente, n8n…'}))
+
+    def clean_url(self):
+        from . import chat_webhook
+        value = self.cleaned_data['url'].strip()
+        if value:
+            try:
+                chat_webhook.validate_url(value)
+            except ChatConfigurationError as exc:
+                raise forms.ValidationError(str(exc)) from None
+        return value
+
+
+FORMS = {ChatChannel.Kind.TEAMS: TeamsForm, ChatChannel.Kind.TELEGRAM: TelegramForm,
+         ChatChannel.Kind.WHATSAPP: WhatsAppForm, ChatChannel.Kind.WEBHOOK: WebhookForm}
+SECRET_ONCE = 'soc_webhook_secret_once'
+
+
 def _channel(client, kind):
     return ChatChannel.objects.get_or_create(client=client, kind=kind)[0]
 
@@ -440,12 +503,18 @@ def _channel(client, kind):
 @login_required
 @never_cache
 def configure(request, pk):
-    """Teams y Telegram de un cliente. Cambiar o probar exige permiso sobre clientes y MFA reciente."""
+    """Teams, Telegram, WhatsApp y webhook de un cliente. Cambiar o probar exige permiso sobre clientes y MFA reciente."""
     client = get_object_or_404(Client, pk=pk)
-    teams = ChatChannel.objects.filter(client=client, kind=ChatChannel.Kind.TEAMS).first()
-    telegram = ChatChannel.objects.filter(client=client, kind=ChatChannel.Kind.TELEGRAM).first()
-    teams_form = TeamsForm(initial={'label': teams.label if teams else ''})
-    telegram_form = TelegramForm(initial={'chat_id': telegram.chat_id if telegram else '', 'label': telegram.label if telegram else ''})
+    channels = {c.kind: c for c in ChatChannel.objects.filter(client=client)}
+    teams, telegram = channels.get(ChatChannel.Kind.TEAMS), channels.get(ChatChannel.Kind.TELEGRAM)
+    whatsapp, webhook = channels.get(ChatChannel.Kind.WHATSAPP), channels.get(ChatChannel.Kind.WEBHOOK)
+    forms_by_kind = {
+        ChatChannel.Kind.TEAMS: TeamsForm(initial={'label': teams.label if teams else ''}, auto_id='teams_%s'),
+        ChatChannel.Kind.TELEGRAM: TelegramForm(initial={'chat_id': telegram.chat_id if telegram else '',
+                                                         'label': telegram.label if telegram else ''}, auto_id='telegram_%s'),
+        ChatChannel.Kind.WHATSAPP: WhatsAppForm(initial={'label': whatsapp.label if whatsapp else ''}, auto_id='whatsapp_%s'),
+        ChatChannel.Kind.WEBHOOK: WebhookForm(initial={'label': webhook.label if webhook else ''}, auto_id='webhook_%s'),
+    }
     chats = None
     if request.method == 'POST':
         if not request.user.has_perm('core.change_client'):
@@ -461,38 +530,24 @@ def configure(request, pk):
             messages.success(request, 'Canal desactivado: no se enviarán más avisos por él.')
             return target
         if action == 'save':
-            form = TeamsForm(request.POST) if kind == ChatChannel.Kind.TEAMS else TelegramForm(request.POST)
+            form = FORMS[kind](request.POST, auto_id=f'{kind}_%s')
             if not form.is_valid():
-                teams_form, telegram_form = (form, telegram_form) if kind == ChatChannel.Kind.TEAMS else (teams_form, form)
+                forms_by_kind[kind] = form
             else:
-                channel = _channel(client, kind)
-                fields = ['label']
-                channel.label = form.cleaned_data['label'].strip()
-                if kind == ChatChannel.Kind.TEAMS:
-                    if form.cleaned_data['url']:
-                        try:
-                            channel.encrypted_target = encrypt_target(form.cleaned_data['url'])
-                        except ChatConfigurationError as exc:
-                            messages.error(request, str(exc))
-                            return target
-                        fields.append('encrypted_target')
-                        channel.last_test_ok = None
-                    elif not channel.encrypted_target:
-                        messages.error(request, 'Pega la URL del flujo de Teams.')
-                        return target
-                elif channel.chat_id != form.cleaned_data['chat_id']:
-                    channel.chat_id = form.cleaned_data['chat_id']
-                    channel.last_test_ok = None
-                    fields.append('chat_id')
-                retarget = 'encrypted_target' in fields or 'chat_id' in fields
-                was_enabled = channel.enabled
-                if retarget:
-                    channel.enabled = False  # un destino nuevo se prueba y se activa de nuevo
-                channel.save()
-                audit('client.chat', client, {'fields': [f'{kind}.{f}' for f in fields], 'status': 'saved'})
-                messages.success(request, 'Canal guardado. ' + ('El destino cambió y el canal queda desactivado: ' if retarget and was_enabled else '')
-                                 + 'Envía un mensaje de prueba y actívalo.')
+                return _save(request, client, kind, form) or target
+        elif action == 'rotate_secret' and kind == ChatChannel.Kind.WEBHOOK:
+            channel = ChatChannel.objects.filter(client=client, kind=kind).first()
+            if not channel or not channel.encrypted_target:
+                messages.error(request, 'Guarda primero la URL del webhook.')
                 return target
+            secret = _new_webhook_secret(request, channel)
+            if secret:
+                channel.enabled, channel.last_test_ok = False, None
+                channel.save(update_fields=['encrypted_secret', 'enabled', 'last_test_ok', 'updated_at'])
+                audit('client.chat', client, {'fields': ['webhook.secret'], 'status': 'rotated'})
+                messages.success(request, 'Secreto nuevo generado. El canal queda desactivado hasta que lo configures en el '
+                                          'receptor, envíes una prueba y lo actives.')
+            return target
         elif action in ('test', 'enable'):
             channel = ChatChannel.objects.filter(client=client, kind=kind).first()
             if not channel or not channel.configured:
@@ -519,7 +574,7 @@ def configure(request, pk):
                 messages.error(request, f'La prueba no ha salido: {exc}')
             else:
                 channel.last_test_ok, channel.last_test_error = True, ''
-                messages.success(request, 'Mensaje de prueba enviado. Comprueba que ha llegado al chat y activa el canal.')
+                messages.success(request, 'Mensaje de prueba enviado. Comprueba que ha llegado y activa el canal.')
             channel.save(update_fields=['last_test_at', 'last_test_ok', 'last_test_error', 'updated_at'])
             audit('client.chat', client, {'fields': [kind], 'status': 'test_ok' if channel.last_test_ok else 'test_failed'})
             return target
@@ -532,10 +587,83 @@ def configure(request, pk):
             except (ChatConfigurationError, ChatDeliveryError) as exc:
                 messages.error(request, str(exc))
                 return target
+    from . import chat_whatsapp
     from .blocklist import global_access
+    numbers = []
+    if whatsapp and whatsapp.encrypted_target:
+        try:
+            numbers = [chat_whatsapp.mask(n) for n in chat_whatsapp.recipients(whatsapp)]
+        except ChatConfigurationError:
+            numbers = []
     notices = ChatNotice.objects.filter(channel__client=client).select_related('alert', 'channel')[:20]
     return render(request, 'chat_channels.html', {
-        'client': client, 'teams': teams, 'telegram': telegram, 'teams_form': teams_form, 'telegram_form': telegram_form,
-        'telegram_ready': telegram_ready(), 'chats': chats, 'notices': notices,
+        'client': client, 'teams': teams, 'telegram': telegram, 'whatsapp': whatsapp, 'webhook': webhook,
+        'teams_form': forms_by_kind[ChatChannel.Kind.TEAMS], 'telegram_form': forms_by_kind[ChatChannel.Kind.TELEGRAM],
+        'whatsapp_form': forms_by_kind[ChatChannel.Kind.WHATSAPP], 'webhook_form': forms_by_kind[ChatChannel.Kind.WEBHOOK],
+        'telegram_ready': telegram_ready(), 'whatsapp_ready': chat_whatsapp.ready(), 'whatsapp_numbers': numbers,
+        'webhook_secret': request.session.pop(SECRET_ONCE, None) if request.method == 'GET' else None,
+        'chats': chats, 'notices': notices,
         'can_change': request.user.has_perm('core.change_client'), 'can_find': global_access(request.user),
+        'can_whatsapp_settings': global_access(request.user) and request.user.has_perm('core.manage_connections'),
     })
+
+
+def _new_webhook_secret(request, channel):
+    """Genera, cifra y deja el secreto para mostrarlo una sola vez en la siguiente página."""
+    from . import chat_webhook
+    secret = chat_webhook.new_secret()
+    try:
+        channel.encrypted_secret = encrypt_target(secret)
+    except ChatConfigurationError as exc:
+        messages.error(request, str(exc))
+        return None
+    request.session[SECRET_ONCE] = secret
+    return secret
+
+
+def _save(request, client, kind, form):
+    """Guarda el destino del canal. Un destino nuevo deja el canal desactivado hasta probarlo de nuevo."""
+    target = redirect('client_chat_channels', pk=client.pk)
+    channel = _channel(client, kind)
+    fields = ['label']
+    channel.label = form.cleaned_data['label'].strip()
+    try:
+        if kind == ChatChannel.Kind.TEAMS:
+            if form.cleaned_data['url']:
+                channel.encrypted_target = encrypt_target(form.cleaned_data['url'])
+                fields.append('encrypted_target')
+            elif not channel.encrypted_target:
+                messages.error(request, 'Pega la URL del flujo de Teams.')
+                return target
+        elif kind == ChatChannel.Kind.TELEGRAM:
+            if channel.chat_id != form.cleaned_data['chat_id']:
+                channel.chat_id = form.cleaned_data['chat_id']
+                fields.append('chat_id')
+        elif kind == ChatChannel.Kind.WHATSAPP:
+            if form.cleaned_data['numbers']:
+                channel.encrypted_target = encrypt_target(json.dumps(form.cleaned_data['numbers']))
+                fields.append('encrypted_target')
+            elif not channel.encrypted_target:
+                messages.error(request, 'Escribe al menos un número de WhatsApp.')
+                return target
+        else:
+            if form.cleaned_data['url']:
+                channel.encrypted_target = encrypt_target(form.cleaned_data['url'])
+                fields.append('encrypted_target')
+                if not channel.encrypted_secret and not _new_webhook_secret(request, channel):
+                    return target
+            elif not channel.encrypted_target:
+                messages.error(request, 'Pega la URL del webhook.')
+                return target
+    except ChatConfigurationError as exc:
+        messages.error(request, str(exc))
+        return target
+    retarget = 'encrypted_target' in fields or 'chat_id' in fields
+    was_enabled = channel.enabled
+    if retarget:
+        channel.enabled, channel.last_test_ok = False, None  # un destino nuevo se prueba y se activa de nuevo
+    channel.save()
+    audit('client.chat', client, {'fields': [f'{kind}.{f}' for f in fields], 'status': 'saved'})
+    messages.success(request, 'Canal guardado. ' + ('El destino cambió y el canal queda desactivado: ' if retarget and was_enabled else '')
+                     + 'Envía un mensaje de prueba y actívalo.')
+    return target

@@ -239,7 +239,7 @@ class ChatPageTests(_Env, TestCase):
 
     def test_full_flow_save_test_enable_and_url_never_shown(self):
         page = self.client.get(self.url)
-        self.assertContains(page, 'Avisos por Teams y Telegram')
+        self.assertContains(page, 'Avisos por chat y webhook')
         self.client.post(self.url, {'kind': 'teams', 'action': 'save', 'url': TEAMS_URL, 'label': 'IT › Alertas'})
         channel = ChatChannel.objects.get(kind='teams')
         self.assertNotIn('SECRETO', channel.encrypted_target)
@@ -259,7 +259,7 @@ class ChatPageTests(_Env, TestCase):
         self.assertEqual(events.count(), 3)
         self.assertNotIn('SECRETO', json.dumps(list(events.values_list('details', flat=True))))
         services = self.client.get(reverse('client_detail', args=[self.company.pk]))
-        self.assertContains(services, 'Avisos urgentes por Teams o Telegram')
+        self.assertContains(services, 'Avisos urgentes por chat o webhook')
         self.assertContains(services, 'Microsoft Teams')
 
     def test_new_destination_disables_the_channel_until_tested_again(self):

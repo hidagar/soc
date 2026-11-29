@@ -77,6 +77,15 @@ Vuelta tras el MFA: al pedir el código, la sesión guarda a dónde volver (la p
 
 Nginx consulta `/security/wazuh/check/` con un secreto interno. El backend comprueba sesión, MFA, permisos y ámbito listo; devuelve identidad/rol controlados. El proxy debe sustituir cabeceras de identidad del navegador y proteger la ruta interna. No es un token administrador reutilizable en el frontend. Las rutas de Nginx están en `/etc/nginx/snippets/soc-wazuh-rutas.conf` (root, 0600), incluidas en cada bloque del portal; en la VM el secreto está aparte, en `snippets/soc-wazuh-auth-key.conf`, incluido dentro de la comprobación interna. La plantilla sin secreto es `deploy/nginx/soc-wazuh-rutas.conf.example` y `deploy/configurar_wazuh_nginx.sh` las mueve allí en una VM existente ([despliegue](deployment.md#wazuh-del-soc-por-nombre-y-por-ip)).
 
+## Llamadas a direcciones de clientes (webhook)
+
+El canal webhook es la única función en la que el portal llama a una URL que escribe un usuario (`core/chat_webhook.py`). Para que no sirva de puerta hacia la red interna (SSRF):
+- solo `https`, a los puertos 443 u 8443, sin usuario ni contraseña en la URL y sin seguir redirecciones;
+- se resuelve el nombre y se rechaza si alguna dirección no es pública (privadas, *loopback*, *link-local* como 169.254.169.254, reservadas);
+- la conexión se hace a la IP ya comprobada, con el nombre solo para el SNI y la verificación del certificado, que nunca se desactiva.
+
+Teams solo admite dominios de Microsoft; WhatsApp y Telegram llaman a direcciones fijas de Meta y Telegram.
+
 ## Secretos en URL y registros
 
 Tres rutas llevan el secreto en la propia URL, porque quien la abre no puede enviar cabeceras: los enlaces de informes del cliente (`/reports/<token>/`, 90 días sin login), la lista que descarga cada firewall (`/feeds/bloqueo/<cliente>/<token>/`) y la invitación (`/activate/<usuario>/<token>/`, con la que se pone la contraseña de una cuenta nueva). No deben quedar en los registros:

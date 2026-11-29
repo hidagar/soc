@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #108** (excepciones de configuración, migración 0099) con el comando habitual sobre `origin/equipos/excepciones`.
+2. **Desplegar #110** (WhatsApp y webhook, migración 0100), que incluye #108 (excepciones, 0099) y #109 (documentación), con el comando habitual sobre `origin/avisos/whatsapp-webhook`.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -79,7 +79,9 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 | Activar los plazos de atención (SLA) y los de las solicitudes | Bloque 5, 30/10; 13/11 | Desactivados hasta activarlos en «Plazos de atención». Revisar antes los valores de las solicitudes (8 h y 5 días; urgentes, 1 h y 1 día). |
 | Configurar el horario laboral | 13/11 | Jornada, días y festivos de Baleares del año; decidir si se aplica a urgentes y a incidencias medias y bajas. |
 | Decidir si se activa la pausa de las incidencias | 13/11 | Casilla en «Plazos de atención», desactivada por defecto. |
-| Bot de Telegram del SOC (`SOC_PORTAL_TELEGRAM_BOT_TOKEN`) y primer cliente con Teams | Avisos por chat, 06/11 | [Guía](reports-and-mail.md#avisos-urgentes-por-teams-y-telegram). |
+| Preparar WhatsApp Business en Meta para el servicio | WhatsApp, 29/11 | Empresa verificada en Meta Business, aplicación con WhatsApp, número dedicado (no puede estar en la aplicación del móvil), usuario del sistema con token sin caducidad y la plantilla `aviso_urgente_soc` aprobada (texto en [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook)). Después, «Administración › WhatsApp del SOC» y «Comprobar con Meta». Probar con un número propio antes que con clientes. Meta cobra por conversación. |
+| Probar el webhook con un receptor real | Webhook, 29/11 | Por ejemplo, un flujo de n8n o un canal de Slack con *Incoming Webhook* detrás de un receptor que compruebe la firma. Enviar la prueba y activar. |
+| Bot de Telegram del SOC (`SOC_PORTAL_TELEGRAM_BOT_TOKEN`) y primer cliente con Teams | Avisos por chat, 06/11 | [Guía](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook). |
 | `SOC_PORTAL_NVD_KEY` (opcional) y activar «Avisos de vulnerabilidad» por cliente | Vulnerabilidades, 06/11 | Revisar la primera tanda en «Vulnerabilidades». |
 | Revisar los valores del índice de seguridad con clientes reales | Índice, 06/11 | Ajustar `WEIGHTS` si algún factor no refleja la realidad. |
 
@@ -130,6 +132,8 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 - Q-Feeds: TAXII 2.1 (hashes) si se contrata Enterprise.
 
 ### Solicitudes, avisos y plazos
+- WhatsApp: integrar el webhook de estados de Meta para pasar de «aceptado» a «entregado» y «leído».
+- Webhook: formatos listos para Slack y Microsoft Teams sin receptor intermedio, si se piden.
 - Plazos propios por cliente en las solicitudes.
 - Avisos de actuaciones o del informe mensual por Teams o Telegram, si se piden.
 - Mostrar al cliente el cumplimiento de los plazos de atención (decidir qué se publica de los casos internos).

@@ -221,7 +221,8 @@ def mark_mfa(request, profile):
 FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsense_api','ssh_connection',
                    'export_destination','site_delete','hillstone_api','gdms_cloud','client_chat_channels',
                    'customer_policy_decision',  # aprobar un cambio en el firewall: decisión del cliente con MFA reciente
-                   'customer_exception_decision'}  # aceptar un riesgo de configuración: también con MFA reciente
+                   'customer_exception_decision',  # aceptar un riesgo de configuración: también con MFA reciente
+                   'whatsapp_settings'}  # token del número de WhatsApp del servicio
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -289,7 +290,8 @@ class SocSecurityMiddleware:
                 return HttpResponseForbidden('Esta cuenta solo puede acceder al portal de su empresa.')
         global_views={'mail_settings','verify_public_reports','audit_log','audit_anchor_send','recovery','staff','staff_edit','mfa_reset','delivery_settings',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
-            'client_new'}  # un gestor limitado no vería el cliente que acaba de crear
+            'client_new',  # un gestor limitado no vería el cliente que acaba de crear
+            'whatsapp_settings'}  # número emisor de WhatsApp de toda la instalación
         if request.resolver_match and request.resolver_match.url_name in global_views and not (access and access.all_clients):
             return HttpResponseForbidden('Esta operación requiere acceso global al SOC.')
         if request.path.startswith('/admin/') and request.path not in ('/admin/login/','/admin/logout/'):

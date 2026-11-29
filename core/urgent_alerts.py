@@ -227,7 +227,7 @@ def scan_events(now=None,pages=MAX_PAGES):
 
 
 def content(alert):
-    """Lo que cuenta un aviso urgente, igual en correo, Teams y Telegram: solo datos del propio aviso."""
+    """Lo que cuenta un aviso urgente, igual en correo, Teams, Telegram, WhatsApp y webhook: solo datos del propio aviso."""
     client = alert.client
     if alert.kind == UrgentAlert.Kind.SECURITY_ALLOWED:
         headline = "Detección de seguridad no bloqueada"

@@ -48,15 +48,39 @@ Tipo «Malware en un equipo» (`endpoint_malware`). Se crea al llegar el evento 
 - **Qué lleva:** equipo, sede, hora, amenaza, gravedad de Defender y resultado del antivirus, con pasos para el cliente. **No** lleva la ruta del archivo, el proceso ni el usuario, que siguen siendo datos internos del SOC.
 - **Cuántos:** como mucho uno por detección. Las detecciones contenidas (cuarentena, eliminación) no generan aviso; se revisan en la cola del SOC.
 
-### Avisos urgentes por Teams y Telegram
+### Avisos urgentes por Teams, Telegram, WhatsApp y webhook
 
-Los avisos urgentes pueden llegar también a un canal de Microsoft Teams o a un grupo de Telegram del cliente (`core/chat_alerts.py`). El correo sigue saliendo igual; el chat es una copia con el mismo contenido (`urgent_alerts.content`): qué ha pasado, equipo, origen, acción del firewall y qué hacer. Las URL del registro se desactivan (`hxxp://`) y los corchetes se cambian para que no haya enlaces pulsables.
+Los avisos urgentes pueden llegar también a un canal de Microsoft Teams, a un grupo de Telegram, a hasta cinco números de WhatsApp o a un webhook del cliente (`core/chat_alerts.py`, `core/chat_whatsapp.py`, `core/chat_webhook.py`). El correo sigue saliendo igual; el chat es una copia con el mismo contenido (`urgent_alerts.content`): qué ha pasado, equipo, origen, acción del firewall y qué hacer. Las URL del registro se desactivan (`hxxp://`) y los corchetes se cambian para que no haya enlaces pulsables.
 
-- **Dónde:** ficha del cliente › «Servicios del cliente» › «Avisos urgentes por Teams o Telegram» › «Configurar». Guardar, probar o activar exige `change_client` y MFA reciente; desactivar no espera al MFA. Todo queda auditado sin el destino.
+- **Dónde:** ficha del cliente › «Servicios del cliente» › «Avisos urgentes por chat o webhook» › «Configurar». Guardar, probar o activar exige `change_client` y MFA reciente; desactivar no espera al MFA. Todo queda auditado sin el destino.
 - **Orden:** guardar el destino, «Enviar mensaje de prueba», comprobar que ha llegado y «Activar». Cambiar el destino desactiva el canal hasta repetir la prueba. Solo salen los avisos creados después de activar, dentro del plazo de envío inmediato (2 h); los ya revisados por el SOC, los de caídas de Internet sin esa opción y los repetidos de la última hora no salen.
 - **Teams:** en el canal, «⋯ › Workflows» y la plantilla «Publicar en un canal cuando se recibe una solicitud de webhook». Solo se aceptan URL HTTPS de flujos de Microsoft (`*.logic.azure.com`, `*.powerplatform.com`, `*.webhook.office.com`), sin seguir redirecciones. La URL lleva su firma: se guarda cifrada con `SOC_PORTAL_MAIL_KEY` y no se vuelve a mostrar. Teams responde 202: «Aceptado por Teams» indica que el flujo aceptó la tarjeta, no que se publicara.
 - **Telegram:** un bot único del SOC (`SOC_PORTAL_TELEGRAM_BOT_TOKEN`, ver [configuración](configuration.md)). El cliente añade el bot a su grupo; «Buscar grupos del bot» (acceso global, porque muestra los grupos de todos los clientes) lista los grupos de las últimas 24 h con su identificador. «Publicado en Telegram» se confirma con el identificador del mensaje.
 - **Entrega:** un registro por aviso y canal (`ChatNotice`, restricción única), reservado antes de llamar a la API. Un rechazo se reintenta hasta 3 veces (Telegram 429: lo que pida esperar). Un corte de conexión, un tiempo agotado o un 5xx quedan «Entrega por comprobar» y **no se reintentan**: podría haberse publicado. Lo envía `poll_urgent_alerts` cada minuto, después del correo; un fallo del chat no retrasa el correo.
+- **WhatsApp** (API oficial de Meta, WhatsApp Business Cloud API):
+  - **Número emisor:** es de la empresa que da el servicio. Se configura una vez en «Administración › WhatsApp del SOC» (acceso global, `manage_connections` y MFA reciente): identificador del número (*Phone number ID*), token de un usuario del sistema (cifrado, no se vuelve a mostrar), plantilla, idioma, versión de la API Graph (por defecto `v23.0`) y nombre del servicio. «Comprobar con Meta» lee el número visible y su nombre verificado sin enviar nada.
+  - **Plantilla:** Meta exige una plantilla aprobada para escribir primero. Crear en WhatsApp Manager la plantilla `aviso_urgente_soc`, categoría *Utilidad*, idioma español, con este cuerpo:
+
+    ```
+    ⚠️ Aviso urgente de {{1}} para {{2}}: {{3}}. Equipo: {{4}}. Detectado el {{5}} (hora de Madrid). Qué hacer ahora: {{6}} El detalle completo os llega por correo.
+    ```
+
+    Variables: nombre del servicio, cliente y sede, qué ha pasado, equipo, fecha y hora, y la primera acción recomendada. Van sin saltos de línea ni espacios repetidos, con las URL desactivadas y hasta 200 caracteres cada una. El mensaje de prueba usa la misma plantilla, así que también la comprueba.
+  - **Destinatarios:** hasta 5 números por cliente. Un móvil o fijo español de 9 cifras recibe el `+34`. Se guardan cifrados, se muestran en parte (`+34 6•• ••• 222`) y hay que confirmar que han aceptado recibir avisos por WhatsApp.
+  - **Envío:** un mensaje por número. Los números que ya lo aceptaron se anotan por su huella (`ChatNotice.delivered_to`) y un reintento no les vuelve a escribir. Meta devuelve el identificador del mensaje: «Aceptado por el servicio», no entregado (no se integra el webhook de estados de Meta).
+  - **Errores:** se explican con texto propio según el código, sin el mensaje de Meta: token caducado, plantilla no aprobada o con otras variables, número sin WhatsApp o fuera de la lista de prueba, límite de envío (se reintenta) y cortes (por comprobar).
+  - **Coste:** Meta cobra cada conversación iniciada por la empresa.
+- **Webhook:**
+  - **Envío:** un `POST` JSON a una URL HTTPS del cliente (Slack, n8n, PagerDuty, su SIEM…). Cuerpo: `version`, `type` (`urgent_alert` o `test`), `id`, `kind`, `headline`, `client`, `site`, `observed_at`, `priority`, `facts` (pares etiqueta/valor), `meaning` y `actions`. Es el mismo contenido del correo.
+  - **Cabeceras:** `X-SOC-Event`, `X-SOC-Delivery` (igual en los reintentos de un aviso, para descartar repetidos), `X-SOC-Timestamp` y `X-SOC-Signature: sha256=<hex>`.
+  - **Firma:** es el HMAC-SHA256, con el secreto del cliente, de `"<X-SOC-Timestamp>." + cuerpo`. El secreto lo genera el SOC al guardar la URL, se muestra una sola vez y se puede cambiar («Generar un secreto nuevo» desactiva el canal hasta probarlo). Comprobación en el receptor (Python):
+
+    ```python
+    expected = 'sha256=' + hmac.new(secret.encode(), f'{timestamp}.'.encode() + body, hashlib.sha256).hexdigest()
+    ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
+    ```
+  - **Seguridad (SSRF):** solo `https`, puertos 443 u 8443, sin usuario en la URL y sin redirecciones. El nombre se resuelve, se rechaza si alguna de sus direcciones no es pública, y la conexión va a la IP comprobada verificando el certificado con el nombre. Así un DNS que cambie entre medias no cuela una dirección interna.
+  - **Respuestas:** 2xx es «Aceptado por el servicio»; 429 se reintenta (respeta `Retry-After`); 5xx, 408 o un corte quedan «por comprobar»; las redirecciones y otros 4xx son error.
 - **Límites:** el chat no sustituye al correo (los avisos urgentes siguen necesitando su correo activado); no hay confirmación de lectura; el token del bot va en la ruta de la API de Telegram, así que los errores se describen con texto propio, sin URL ni respuesta del fabricante.
 
 Revisar HTML, texto, PDF, logo y pruebas de scope al cambiar comunicaciones. Véase [frontend](frontend.md) e [inventario de pruebas](reference/verification.md).

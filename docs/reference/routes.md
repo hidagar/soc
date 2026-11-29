@@ -164,6 +164,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `connections/` | `api_connections` | `views.api_connections` |
 | `help/connect-firewall/` | `connection_guide` | `connection_guide` |
 | `mail/` | `mail_settings` | `views.mail_settings` |
+| `whatsapp/` | `whatsapp_settings` | `chat_whatsapp.settings_view` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |
 | `clients/` | `client_list` | `views.client_list` |
 | `clients/new/` | `client_new` | `views.client_form` |

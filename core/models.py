@@ -477,7 +477,7 @@ from .monthly_models import MonthlyReport, MonthlyReportShare, MonthlyReportVers
 from .audit_models import AuditAnchor
 from .score_models import SecurityScore
 from .connectivity_models import ConnectivityEvent
-from .chat_models import ChatChannel, ChatNotice
+from .chat_models import ChatChannel, ChatNotice, WhatsAppSettings
 from .vulnerability_models import DeviceExposure, VulnerabilityAdvisory, VulnerabilityRecord
 from .request_models import CustomerRequest, CustomerRequestAttachment, CustomerRequestEntry
 from .endpoint_models import (EndpointAccessAlert, EndpointAccessEvent, EndpointAgent, EndpointDetection, EndpointPolicy,

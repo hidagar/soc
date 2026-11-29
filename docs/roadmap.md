@@ -87,7 +87,7 @@ Pendiente:
 
 ## Actualización: avisos urgentes por Teams y Telegram (06/11/2026)
 
-Los avisos urgentes llegan también a un canal de Teams (flujo de Workflows) o a un grupo de Telegram (bot del SOC), con el mismo contenido que el correo, prueba antes de activar y una sola publicación por aviso y canal. Detalle: [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-y-telegram).
+Los avisos urgentes llegan también a un canal de Teams (flujo de Workflows) o a un grupo de Telegram (bot del SOC), con el mismo contenido que el correo, prueba antes de activar y una sola publicación por aviso y canal. Detalle: [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook).
 
 Pendiente: crear el bot del SOC y probarlo con un cliente real; avisos de actuaciones o del informe mensual por chat si se piden.
 

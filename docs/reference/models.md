@@ -112,6 +112,7 @@ Fuente: [core/chat_models.py](../../core/chat_models.py).
 | `enabled` | BooleanField |  |
 | `enabled_at` | DateTimeField | null=True; blank=True |
 | `encrypted_target` | TextField | blank=True |
+| `encrypted_secret` | TextField | blank=True |
 | `chat_id` | CharField | max_length=64; blank=True |
 | `label` | CharField | max_length=120; blank=True |
 | `last_test_at` | DateTimeField | null=True; blank=True |
@@ -134,8 +135,27 @@ Fuente: [core/chat_models.py](../../core/chat_models.py).
 | `last_attempt_at` | DateTimeField | null=True; blank=True |
 | `sent_at` | DateTimeField | null=True; blank=True |
 | `provider_id` | CharField | max_length=64; blank=True |
+| `delivered_to` | JSONField | blank=True |
 | `last_error` | CharField | max_length=250; blank=True |
 | `created_at` | DateTimeField |  |
+## WhatsAppSettings
+
+Fuente: [core/chat_models.py](../../core/chat_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `phone_number_id` | CharField | max_length=20; blank=True |
+| `encrypted_token` | TextField | blank=True |
+| `template_name` | CharField | max_length=100 |
+| `language` | CharField | max_length=8 |
+| `api_version` | CharField | max_length=8 |
+| `service_name` | CharField | max_length=80 |
+| `display_number` | CharField | max_length=40; blank=True |
+| `verified_name` | CharField | max_length=120; blank=True |
+| `last_check_at` | DateTimeField | null=True; blank=True |
+| `last_check_ok` | BooleanField | null=True |
+| `last_check_error` | CharField | max_length=250; blank=True |
+| `updated_at` | DateTimeField |  |
 ## ComplianceSnapshot
 
 Fuente: [core/compliance_models.py](../../core/compliance_models.py).

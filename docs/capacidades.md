@@ -102,7 +102,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | «Ver como cliente» en solo lectura para el SOC, auditado | En producción | [Guía de uso](user-guide.md) |
 | Informe semanal con versiones publicadas inmutables, PDF y rectificación | En producción | [Informes y correo](reports-and-mail.md#versiones-publicadas-inmutables) |
 | Informe mensual para dirección (valoración, vulnerabilidades, solicitudes, cambios, bloqueo, conexión) | En producción | [Informes y correo](reports-and-mail.md#informe-mensual-para-dirección) |
-| Avisos urgentes por correo, Teams y Telegram (firewall permitido, caída de Internet, malware, acceso tras fallos) | Correo en producción; Teams y Telegram por configurar | [Informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-y-telegram) |
+| Avisos urgentes por correo, Teams, Telegram, WhatsApp y webhook firmado (firewall permitido, caída de Internet, malware, acceso tras fallos) | Correo en producción; Teams y Telegram por configurar; WhatsApp y webhook en rama (#110) | [Informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook) |
 | Índice de seguridad de 0 a 100 con 8 factores y plan de mejora | En producción; valores por revisar con clientes | [Operación](operations.md#índice-de-seguridad-del-cliente) |
 | Conexión a Internet por sede (caídas notificadas por UniFi) | En producción | [Operación](operations.md#conexión-a-internet-por-sede) |
 | Evidencias de cumplimiento NIS2 y ENS: once medidas con referencias, congeladas con huella SHA-256 y publicables en el portal | Desplegado, por revisar con un cliente piloto | [Operación](operations.md#evidencias-de-cumplimiento-nis2-y-ens) |
