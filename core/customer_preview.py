@@ -126,6 +126,15 @@ def endpoints(request, pk):
 @login_required
 @never_cache
 @require_GET
+def compliance(request, pk):
+    from .compliance import customer_list_context
+    client = preview_client(request, pk, 'cumplimiento')
+    return _render(request, 'customer_compliance.html', customer_list_context(client, preview=True))
+
+
+@login_required
+@never_cache
+@require_GET
 def detections(request, pk):
     client = preview_client(request, pk, 'detecciones')
     if not client.customer_portal_detail_enabled:

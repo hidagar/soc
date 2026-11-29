@@ -153,6 +153,29 @@ Registrar versión, migración y manifiesto; copia/reversión; distinguir genera
 
 **Límite:** no garantiza la ausencia de riesgos. Mide lo que el SOC comprueba.
 
+## Evidencias de cumplimiento (NIS2 y ENS)
+
+`core/compliance.py`, modelo `ComplianceSnapshot` (migración 0098). En la ficha del cliente, «Cumplimiento» (permiso `manage_operations` y el cliente en el ámbito del usuario) muestra, para los últimos 30, 90 o 365 días, lo que el SOC puede acreditar con sus propios datos:
+
+| Medida | Qué cuenta | NIS2 | ENS |
+|---|---|---|---|
+| Inventario de activos vigilados | firewalls activos y equipos con agente, por sistema | 21.2.i | op.exp.1 |
+| Registro y vigilancia de la actividad | firewalls con registros en 24 h y equipos que informan en 72 h | 21.2.b, 21.2.f | op.exp.8, op.mon.3 |
+| Detección de intrusiones en el perímetro | detecciones del periodo, bloqueadas y permitidas | 21.2.b | op.mon.1, mp.com.1 |
+| Bloqueo preventivo | lista de bloqueo del SOC publicada y sus entradas | 21.2.e | mp.com.1 |
+| Protección frente a código dañino | Windows protegidos, detecciones, contenidas y sin contener | 21.2.g | op.exp.6 |
+| Vulnerabilidades y actualizaciones | críticas y altas abiertas, corregidas en el periodo, firewalls avisados | 21.2.e | op.exp.4 |
+| Configuración segura | equipos evaluados, cumplimiento medio, por debajo del 50 % | 21.2.g | op.exp.2, op.exp.3 |
+| Control de cambios | cambios sensibles, revisados y pendientes de más de 7 días | 21.2.e | op.exp.5, op.exp.3 |
+| Control de acceso | equipos con registros de acceso, ráfagas, desde Internet, accesos tras fallos | 21.2.i, 21.2.j | op.acc.6 |
+| Gestión de incidentes | incidencias **comunicadas** al cliente, resueltas, mediana hasta su atención | 21.2.b, 23 | op.exp.7, op.exp.9 |
+| Medidas que dependen de la entidad | copias, políticas, formación, cifrado y MFA, proveedores, notificación a la autoridad | 21.2.a, c, d, g, h, j; 23 | org, op.cont, mp.per, mp.info.6 |
+
+- **Estados:** «Evidencia disponible», «Evidencia parcial», «Requiere acción» (con qué hacer), «Sin datos» y «Fuera del alcance del SOC». Las referencias son orientativas; no es una certificación ni una auditoría.
+- **Proyección (invariante 3):** solo cifras agregadas y textos publicables: sin IP, cuentas, rutas, identificadores ni nombres de equipo, y solo incidencias publicadas al cliente. El SOC ve lo mismo que verá el cliente.
+- **Congelar:** «Congelar evidencia del periodo» guarda la proyección con su SHA-256 canónico. La página de cada evidencia muestra la huella e indica si sigue coincidiendo con el contenido guardado. Se publica y se retira del portal desde la misma página, sin borrarla, y cada paso queda en la auditoría (`compliance.snapshot`, `compliance.publish`, `compliance.withdraw`).
+- **Cliente:** con alguna evidencia publicada, el portal muestra «Cumplimiento» con la lista y cada evidencia imprimible o en PDF desde el navegador. «Ver como cliente» incluye la lista.
+
 ## Conexión a Internet por sede
 
 `core/connectivity.py`.

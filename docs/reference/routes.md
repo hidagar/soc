@@ -43,6 +43,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `cliente/mapa/` | `customer_map` | `service.customer_map` |
 | `cliente/firewalls/` | `customer_firewalls` | `customer_portal.firewalls` |
 | `cliente/equipos/` | `customer_endpoints` | `endpoints.customer_view` |
+| `cliente/cumplimiento/` | `customer_compliance` | `compliance.customer_list` |
+| `cliente/cumplimiento/<int:snapshot>/` | `customer_compliance_snapshot` | `compliance.customer_snapshot` |
 | `cliente/ayuda/` | `customer_help` | `service.customer_help` |
 | `cliente/informes/` | `customer_reports` | `service.customer_reports` |
 | `cliente/actuaciones/` | `customer_tasks` | `service.customer_tasks` |
@@ -60,6 +62,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `operations/policies/` | `policies` | `policy_views.overview` |
 | `search/` | `search` | `global_search.results` |
 | `clients/<int:pk>/actividad/` | `client_timeline` | `client_timeline.timeline` |
+| `clients/<int:pk>/cumplimiento/` | `compliance` | `compliance.client_view` |
+| `clients/<int:pk>/cumplimiento/<int:snapshot>/` | `compliance_snapshot` | `compliance.snapshot_view` |
 | `cliente/cambios/` | `customer_policies` | `policy_views.customer_list` |
 | `cliente/cambios/<int:pk>/` | `customer_policy_decision` | `policy_views.customer_decision` |
 | `operations/requests/<int:pk>/` | `request_detail` | `customer_requests.soc_detail` |
@@ -68,6 +72,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `clients/<int:pk>/customer-view/` | `customer_preview` | `customer_preview.home` |
 | `clients/<int:pk>/customer-view/firewalls/` | `customer_preview_firewalls` | `customer_preview.firewalls` |
 | `clients/<int:pk>/customer-view/equipos/` | `customer_preview_endpoints` | `customer_preview.endpoints` |
+| `clients/<int:pk>/customer-view/cumplimiento/` | `customer_preview_compliance` | `customer_preview.compliance` |
 | `clients/<int:pk>/customer-view/ayuda/` | `customer_preview_help` | `customer_preview.help_page` |
 | `clients/<int:pk>/customer-view/detections/` | `customer_preview_detections` | `customer_preview.detections` |
 | `clients/<int:pk>/customer-view/map/` | `customer_preview_map` | `customer_preview.threat_map` |

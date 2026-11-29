@@ -8,6 +8,7 @@ from . import chat_alerts
 from . import vulnerabilities
 from . import customer_requests
 from . import endpoints
+from . import compliance
 from . import request_attachments
 from . import policy_views
 from . import global_search
@@ -83,6 +84,8 @@ urlpatterns = [
     path('cliente/mapa/',service.customer_map,name='customer_map'),
     path('cliente/firewalls/',customer_portal.firewalls,name='customer_firewalls'),
     path('cliente/equipos/',endpoints.customer_view,name='customer_endpoints'),
+    path('cliente/cumplimiento/',compliance.customer_list,name='customer_compliance'),
+    path('cliente/cumplimiento/<int:snapshot>/',compliance.customer_snapshot,name='customer_compliance_snapshot'),
     path('cliente/ayuda/',service.customer_help,name='customer_help'),
     path('cliente/informes/',service.customer_reports,name='customer_reports'),
     path('cliente/actuaciones/',service.customer_tasks,name='customer_tasks'),
@@ -100,6 +103,8 @@ urlpatterns = [
     path('operations/policies/',policy_views.overview,name='policies'),
     path('search/',global_search.results,name='search'),
     path('clients/<int:pk>/actividad/',client_timeline.timeline,name='client_timeline'),
+    path('clients/<int:pk>/cumplimiento/',compliance.client_view,name='compliance'),
+    path('clients/<int:pk>/cumplimiento/<int:snapshot>/',compliance.snapshot_view,name='compliance_snapshot'),
     path('cliente/cambios/',policy_views.customer_list,name='customer_policies'),
     path('cliente/cambios/<int:pk>/',policy_views.customer_decision,name='customer_policy_decision'),
     path('operations/requests/<int:pk>/',customer_requests.soc_detail,name='request_detail'),
@@ -108,6 +113,7 @@ urlpatterns = [
     path('clients/<int:pk>/customer-view/',customer_preview.home,name='customer_preview'),
     path('clients/<int:pk>/customer-view/firewalls/',customer_preview.firewalls,name='customer_preview_firewalls'),
     path('clients/<int:pk>/customer-view/equipos/',customer_preview.endpoints,name='customer_preview_endpoints'),
+    path('clients/<int:pk>/customer-view/cumplimiento/',customer_preview.compliance,name='customer_preview_compliance'),
     path('clients/<int:pk>/customer-view/ayuda/',customer_preview.help_page,name='customer_preview_help'),
     path('clients/<int:pk>/customer-view/detections/',customer_preview.detections,name='customer_preview_detections'),
     path('clients/<int:pk>/customer-view/map/',customer_preview.threat_map,name='customer_preview_map'),

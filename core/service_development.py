@@ -156,11 +156,12 @@ def portal_tasks(client,preview=False):
 
 def _portal_base(client,preview,section):
     from .customer_portal import portal_links,wazuh_ready
-    from .models import VulnerabilityAdvisory
+    from .models import ComplianceSnapshot, VulnerabilityAdvisory
     from .policy_views import has_policies
     return {'client':client,'portal_section':section,'portal':portal_links(client,preview),'wazuh_ready':wazuh_ready(client),
             'has_vulnerabilities':VulnerabilityAdvisory.objects.filter(client=client).exists(),
-            'has_policies':has_policies(client)}
+            'has_policies':has_policies(client),
+            'has_compliance':ComplianceSnapshot.objects.filter(client=client,published_at__isnull=False).exists()}
 
 def customer_home_context(client,preview=False):
     """Inicio del portal del cliente; la vista previa del SOC usa el mismo contenido sin enlaces de respuesta."""

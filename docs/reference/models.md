@@ -136,6 +136,22 @@ Fuente: [core/chat_models.py](../../core/chat_models.py).
 | `provider_id` | CharField | max_length=64; blank=True |
 | `last_error` | CharField | max_length=250; blank=True |
 | `created_at` | DateTimeField |  |
+## ComplianceSnapshot
+
+Fuente: [core/compliance_models.py](../../core/compliance_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `period_start` | DateTimeField |  |
+| `period_end` | DateTimeField |  |
+| `created_at` | DateTimeField |  |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `data` | JSONField |  |
+| `digest` | CharField | max_length=64 |
+| `published_at` | DateTimeField | null=True; blank=True |
 ## ConnectivityEvent
 
 Fuente: [core/connectivity_models.py](../../core/connectivity_models.py).
