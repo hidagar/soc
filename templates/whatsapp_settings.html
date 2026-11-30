@@ -12,7 +12,7 @@
 <li>En <strong>Meta Business</strong>, con la empresa verificada, crea una aplicación con el producto <strong>WhatsApp</strong> y añade el número (no puede estar en uso en la aplicación de WhatsApp del móvil).</li>
 <li>Crea un <strong>usuario del sistema</strong> con permiso <code>whatsapp_business_messaging</code> sobre esa cuenta y genera un token sin caducidad. Pégalo aquí: se guarda cifrado y no se vuelve a mostrar.</li>
 <li>En <strong>WhatsApp Manager › Plantillas</strong> crea la plantilla <code>{{ cfg.template_name|default:'aviso_urgente_soc' }}</code>, categoría <em>Utilidad</em>, idioma español, con este cuerpo y espera a que Meta la apruebe:
-<pre class="code-block">⚠️ Aviso urgente de {{ '{{' }}1}} para {{ '{{' }}2}}: {{ '{{' }}3}}. Equipo: {{ '{{' }}4}}. Detectado el {{ '{{' }}5}} (hora de Madrid). Qué hacer ahora: {{ '{{' }}6}} El detalle completo os llega por correo.</pre></li>
+<pre class="code-block">⚠️ Aviso urgente de {{ '{{' }}1}} para {{ '{{' }}2}}: {{ '{{' }}3}}. Equipo: {{ '{{' }}4}}. Detectado el {{ '{{' }}5}}. Qué hacer ahora: {{ '{{' }}6}} El detalle completo os llega por correo.</pre></li>
 <li>Copia el <strong>Phone number ID</strong> (no el número de teléfono) desde la configuración de la API de WhatsApp y pulsa «Comprobar con Meta».</li>
 <li>En cada cliente, escribe sus números, envía la prueba y activa el canal.</li></ol>
 <p class="source-note">Meta cobra cada conversación iniciada por la empresa según su tarifa. «Aceptado por el servicio» significa que Meta aceptó el mensaje; la entrega en el móvil no se confirma. Los destinatarios deben haber aceptado recibir avisos por WhatsApp.</p></section>

@@ -80,10 +80,14 @@ def current():
 
 @contextmanager
 def using(tenant):
-    """Prepara correos, avisos, PDF y enlaces con la marca, el correo y el dominio de `tenant` (p. ej. el del cliente)."""
+    """Prepara correos, avisos, PDF y enlaces con la marca, el correo, el dominio y la zona horaria de `tenant`
+    (p. ej. el del cliente)."""
+    from django.utils import timezone
+    from .regional import zone_for
     token = active_tenant.set(tenant)
     try:
-        yield tenant
+        with timezone.override(zone_for(tenant)):
+            yield tenant
     finally:
         active_tenant.reset(token)
 

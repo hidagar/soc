@@ -1,7 +1,7 @@
 AVISO URGENTE · CENTRO SOC
 {{ headline }} · {{ client.name }}{% if alert.site_name %} · {{ alert.site_name }}{% endif %}
 
-Detectado el {{ alert.observed_at|date:'d/m/Y' }} a las {{ alert.observed_at|date:'H:i' }} (hora de Madrid).
+Detectado el {{ alert.observed_at|date:'d/m/Y' }} a las {{ alert.observed_at|date:'H:i' }} ({% soc_hour_phrase %}).
 
 QUÉ HA PASADO
 {{ meaning }}

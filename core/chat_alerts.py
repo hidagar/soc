@@ -130,12 +130,13 @@ def _defang(text):
 
 
 def facts(alert, info):
+    from .regional import hour_phrase
     when = timezone.localtime(alert.observed_at)
     asset = alert.asset_name or 'Equipo sin identificar'
     if alert.destination_ip:
         asset += f' ({alert.destination_ip}' + (f':{alert.destination_port}' if alert.destination_port else '') + ')'
     rows = [('Cliente', alert.client.name + (f' · {alert.site_name}' if alert.site_name else '')),
-            ('Detectado', f'{when:%d/%m/%Y} a las {when:%H:%M} (hora de Madrid)'),
+            ('Detectado', f'{when:%d/%m/%Y} a las {when:%H:%M} ({hour_phrase()})'),
             ('Equipo', asset)]
     if alert.external_ip:
         rows.append(('Origen observado', alert.external_ip))

@@ -112,7 +112,7 @@ def timeline(request, pk):
     shown = rows[:LIMIT]
     for row in shown:
         row['category_label'] = labels[row['category']]
-        row['day'] = timezone.localdate(row['at'])  # el día es el de Madrid, no el de UTC
+        row['day'] = timezone.localdate(row['at'])  # el día de la zona horaria de la empresa, no el de UTC
     return render(request, 'client_timeline.html', {
         'client': client, 'rows': shown, 'total': len(rows), 'limit': LIMIT, 'days': days, 'category': category,
         'categories': CATEGORIES, 'periods': PERIODS,

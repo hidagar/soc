@@ -20,7 +20,7 @@ Para una VM nueva (Ubuntu 22.04 o 24.04, Debian 12), `deploy/instalar_soc.sh` en
 sudo deploy/instalar_soc.sh --plan --direccion 10.0.0.5 --dominio soc.empresa.es --wazuh --crowdsec --antivirus
 ```
 
-Muestra los pasos y lo que impide instalar (sistema no probado, memoria —8 GB con Wazuh—, disco —50 GB con Wazuh—, checkout con cambios o un portal ya instalado). Después, lo mismo con `--instalar`:
+`--zona` fija la zona horaria de la instalación (por defecto `Europe/Madrid`; también se elige en el asistente de primer arranque). Muestra los pasos y lo que impide instalar (sistema no probado, memoria —8 GB con Wazuh—, disco —50 GB con Wazuh—, checkout con cambios o un portal ya instalado). Después, lo mismo con `--instalar`:
 
 1. **Wazuh** (`--wazuh`): descarga el asistente oficial de la versión fijada (`SOC_WAZUH_VERSION`, por defecto 4.12) desde packages.wazuh.com, muestra su huella SHA-256 y pide confirmarla antes de ejecutarlo (`-a`: gestor, indexador y panel en esta VM, el panel en el 443). Las contraseñas que genera quedan en `/root/wazuh-install-files.tar` (solo root) y no se muestran. Después, las reglas del SOC (`configurar_defender.sh --reglas`). Si Wazuh ya está, no lo reinstala.
 2. **Portal**: `deploy/install.sh` con la IP, el puerto (8443 por defecto) y el nombre público. Con Wazuh presente instala también los trabajos que dependen de él.

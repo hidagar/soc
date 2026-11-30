@@ -77,7 +77,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_hillstone_security.py](../../core/test_hillstone_security.py) | 8 |
 | [core/test_improvements.py](../../core/test_improvements.py) | 24 |
 | [core/test_indexer_tls.py](../../core/test_indexer_tls.py) | 4 |
-| [core/test_installer.py](../../core/test_installer.py) | 11 |
+| [core/test_installer.py](../../core/test_installer.py) | 12 |
 | [core/test_interface.py](../../core/test_interface.py) | 6 |
 | [core/test_interface_topology.py](../../core/test_interface_topology.py) | 12 |
 | [core/test_investigation.py](../../core/test_investigation.py) | 11 |
@@ -109,6 +109,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_receiver_transition.py](../../core/test_receiver_transition.py) | 3 |
 | [core/test_recovery_coverage.py](../../core/test_recovery_coverage.py) | 14 |
 | [core/test_recovery_postgresql.py](../../core/test_recovery_postgresql.py) | 3 |
+| [core/test_regional.py](../../core/test_regional.py) | 6 |
 | [core/test_release_and_receiver.py](../../core/test_release_and_receiver.py) | 5 |
 | [core/test_report_freshness.py](../../core/test_report_freshness.py) | 4 |
 | [core/test_report_sharing.py](../../core/test_report_sharing.py) | 8 |
@@ -264,3 +265,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0104_multiempresa_fase3.py](../../core/migrations/0104_multiempresa_fase3.py)
 - [core/migrations/0105_licencia.py](../../core/migrations/0105_licencia.py)
 - [core/migrations/0106_panel_central.py](../../core/migrations/0106_panel_central.py)
+- [core/migrations/0107_datos_regionales.py](../../core/migrations/0107_datos_regionales.py)

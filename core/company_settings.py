@@ -61,6 +61,13 @@ class BrandForm(forms.ModelForm):
         return data
 
 
+def _regional(tenant):
+    from . import regional
+    zone = regional.zone_for(tenant)
+    return {'zone': zone, 'choices': regional.zone_choices(zone), 'phrase': regional.hour_phrase(zone),
+            'countries': ', '.join(sorted(regional.home_countries(tenant))), 'own_countries': bool(getattr(tenant, 'home_countries', ''))}
+
+
 @login_required
 @never_cache
 def view(request):
@@ -93,6 +100,24 @@ def view(request):
                 messages.success(request, 'Marca guardada. Se aplica en el panel, el portal, los informes y los correos '
                                           '(en el resto de procesos, en menos de un minuto).')
                 return redirect('company_settings')
+        elif action == 'regional' and tenant is not None:
+            from . import regional
+            zone = request.POST.get('time_zone', '').strip()
+            if zone and not regional.valid_zone(zone):
+                messages.error(request, 'Zona horaria no válida.')
+                return redirect('company_settings')
+            try:
+                countries = regional.parse_countries(request.POST.get('home_countries', ''))
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect('company_settings')
+            tenant.time_zone = '' if zone == regional.default_zone() and tenant.is_platform else zone
+            tenant.home_countries = ','.join(countries)
+            tenant.save(update_fields=['time_zone', 'home_countries'])
+            audit('tenant.settings', tenant, {'fields': ['time_zone', 'home_countries']})
+            messages.success(request, 'Datos regionales guardados: la hora del panel, del portal y de los avisos usa '
+                                      f'{regional.hour_phrase(regional.zone_for(tenant))}.')
+            return redirect('company_settings')
         elif action == 'operational' and not platform:
             from django.core.exceptions import ValidationError
             from django.core.validators import validate_email
@@ -137,4 +162,4 @@ def view(request):
             return HttpResponseForbidden('Acción no válida.')
     return render(request, 'company_settings.html', {'form': form, 'row': row, 'brand_now': branding.get(),
                                                      'groups': integration_settings.rows(), 'is_platform': platform,
-                                                     'tenant': tenant})
+                                                     'tenant': tenant, 'regional': _regional(tenant)})

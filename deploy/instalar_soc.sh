@@ -8,6 +8,7 @@
 #   --direccion IP     IP de la VM en la que escucha el portal (obligatoria)
 #   --dominio NOMBRE   nombre público del portal (certificado, enlaces y ALLOWED_HOSTS); sin él, la IP
 #   --puerto N         puerto HTTPS del portal (por defecto 8443; el 443 lo usa el panel de Wazuh)
+#   --zona ZONA        zona horaria de la instalación (IANA, por defecto Europe/Madrid; cada empresa puede cambiarla)
 #   --wazuh            instala Wazuh (gestor, indexador y panel) con su asistente oficial, las reglas del SOC
 #                      y el usuario de lectura del portal
 #   --crowdsec         instala CrowdSec desde su repositorio oficial, sin compartir señales
@@ -31,7 +32,7 @@ MEMINFO=${SOC_MEMINFO:-/proc/meminfo}
 WAZUH_VERSION=${SOC_WAZUH_VERSION:-4.12}
 LOG=${SOC_INSTALL_LOG:-/var/log/soc-instalador.log}
 
-MODE='' ADDRESS='' DOMAIN='' PORT=8443 WAZUH=0 CROWDSEC=0 DNS=0 ANTIVIRUS=0 DEMO=0 ASSUME_YES=0
+MODE='' ADDRESS='' DOMAIN='' PORT=8443 ZONE=Europe/Madrid WAZUH=0 CROWDSEC=0 DNS=0 ANTIVIRUS=0 DEMO=0 ASSUME_YES=0
 PROBLEMS=() STEPS=()
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -50,6 +51,7 @@ parse_args() {
       --direccion) ADDRESS=${2:-}; shift ;;
       --dominio) DOMAIN=${2:-}; shift ;;
       --puerto) PORT=${2:-}; shift ;;
+      --zona) ZONE=${2:-}; shift ;;
       --wazuh) WAZUH=1 ;;
       --crowdsec) CROWDSEC=1 ;;
       --dns) DNS=1 ;;
@@ -66,6 +68,8 @@ parse_args() {
   [[ -z "$DOMAIN" || "$DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] \
     || die "--dominio debe ser un nombre DNS en minúsculas (p. ej. soc.empresa.es)."
   [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1 && PORT <= 65535 )) || die "--puerto debe ser un puerto TCP."
+  python3 -I -c 'import sys, zoneinfo; sys.exit(sys.argv[1] not in zoneinfo.available_timezones())' "$ZONE" 2>/dev/null \
+    || die "--zona debe ser una zona horaria IANA (p. ej. Europe/Madrid, Atlantic/Canary, America/Bogota)."
   (( WAZUH == 0 || PORT != 443 )) || die "Con --wazuh, el 443 es del panel de Wazuh: usa otro --puerto (8443)."
 }
 
@@ -100,7 +104,7 @@ plan() {
   STEPS=("Comprobar sistema, memoria, disco y checkout")
   ((WAZUH)) && STEPS+=("Wazuh $WAZUH_VERSION: descargar su asistente oficial (packages.wazuh.com), mostrar su huella SHA-256 y ejecutarlo (-a: gestor, indexador y panel)"
                        "Reglas del SOC en el gestor: deploy/wazuh/configurar_defender.sh --reglas")
-  STEPS+=("Portal: deploy/install.sh (Nginx en $ADDRESS:$PORT${DOMAIN:+, nombre $DOMAIN}, venv, entorno con claves nuevas, base de datos, servicios y código de primer arranque)")
+  STEPS+=("Portal: deploy/install.sh (Nginx en $ADDRESS:$PORT${DOMAIN:+, nombre $DOMAIN}, zona $ZONE, venv, entorno con claves nuevas, base de datos, servicios y código de primer arranque)")
   ((WAZUH)) && STEPS+=("Lector del indexador para el portal: deploy/wazuh/crear_lector_indexador.sh --aplicar")
   ((CROWDSEC)) && STEPS+=("CrowdSec: repositorio oficial (install.crowdsec.net, con su huella), paquete crowdsec y deploy/configurar_crowdsec_privado.sh --aplicar")
   ((DNS)) && STEPS+=("DNS del SOC: deploy/configurar_dns_soc.sh --instalar (Unbound solo en la VPN de sedes)")
@@ -152,7 +156,7 @@ run() {
   install -m 0600 /dev/null "$LOG" 2>/dev/null || true
   confirm "Se instalará el Centro SOC en esta VM (${#STEPS[@]} pasos). ¿Continuar?"
   ((WAZUH)) && install_wazuh
-  SOC_INSTALL_ADDRESS="$ADDRESS" SOC_INSTALL_PORT="$PORT" SOC_INSTALL_DOMAIN="$DOMAIN" SOC_INSTALL_DEMO="$DEMO" \
+  SOC_INSTALL_ADDRESS="$ADDRESS" SOC_INSTALL_PORT="$PORT" SOC_INSTALL_DOMAIN="$DOMAIN" SOC_INSTALL_DEMO="$DEMO" SOC_INSTALL_TIME_ZONE="$ZONE" \
     SOC_INSTALL_PYTHON_PACKAGE="${SOC_INSTALL_PYTHON_PACKAGE:-python3-venv}" "$HERE/install.sh" "$ROOT"
   ((WAZUH)) && "$HERE/wazuh/crear_lector_indexador.sh" --aplicar --yes
   ((CROWDSEC)) && install_crowdsec

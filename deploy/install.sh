@@ -18,6 +18,10 @@ PORTAL_ADDRESS="${SOC_INSTALL_ADDRESS:-172.20.10.20}"
 PORTAL_PORT="${SOC_INSTALL_PORT:-8443}"
 # Nombre público (opcional): certificado, server_name, ALLOWED_HOSTS y SOC_PUBLIC_ORIGIN. Sin él, la IP.
 PORTAL_DOMAIN="${SOC_INSTALL_DOMAIN:-}"
+# Zona horaria de la instalación (core/regional.py); cada empresa puede tener la suya en el panel.
+TIME_ZONE_NAME="${SOC_INSTALL_TIME_ZONE:-Europe/Madrid}"
+python3 -c 'import sys, zoneinfo; sys.exit(sys.argv[1] not in zoneinfo.available_timezones())' "$TIME_ZONE_NAME" 2>/dev/null \
+  || { echo "SOC_INSTALL_TIME_ZONE must be an IANA time zone (e.g. Europe/Madrid)" >&2; exit 1; }
 # Instalación de demostración (core/demo.py): datos ficticios, nada sale hacia fuera y sin exigir licencia.
 DEMO="${SOC_INSTALL_DEMO:-0}"
 if [[ "$DEMO" == 1 ]]; then LICENSE_LINE='SOC_PORTAL_DEMO=1'; else LICENSE_LINE='SOC_PORTAL_LICENSE_REQUIRED=1'; fi
@@ -71,6 +75,7 @@ SOC_PORTAL_SECRET_KEY=$portal_secret
 SOC_PORTAL_ALLOWED_HOSTS=$PORTAL_ADDRESS${PORTAL_DOMAIN:+,$PORTAL_DOMAIN}
 SOC_PORTAL_CSRF_ORIGINS=$PUBLIC_ORIGIN
 SOC_PUBLIC_ORIGIN=$PUBLIC_ORIGIN
+SOC_PORTAL_TIME_ZONE=$TIME_ZONE_NAME
 $LICENSE_LINE
 EOF
   chown root:socportal /etc/soc-portal/portal.env

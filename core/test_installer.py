@@ -54,6 +54,10 @@ class FirstRunTests(TestCase):
         self.assertContains(response, 'Demasiados intentos')
         self.assertFalse(get_user_model().objects.exists())
 
+    def test_the_wizard_sets_the_time_zone(self):
+        self.client.post(reverse('first_run'), wizard_data(time_zone='Atlantic/Canary'))
+        self.assertEqual(Tenant.objects.get(is_platform=True).time_zone, 'Atlantic/Canary')
+
     def test_weak_passwords_are_refused(self):
         response = self.client.post(reverse('first_run'), wizard_data(password1='corta', password2='corta'))
         self.assertEqual(response.status_code, 200)
@@ -72,6 +76,7 @@ class FirstRunTests(TestCase):
         brand = CompanySettings.objects.get(tenant=platform)
         self.assertEqual((brand.name, brand.short_name, brand.primary_color), ('Acme Ciberseguridad', 'Acme', '#5B2A86'))
         self.assertEqual(branding.get().product_name, 'SOC Acme')
+        self.assertEqual(platform.time_zone, '')  # la de la instalación
         self.assertTrue(AuditEvent.objects.filter(action='setup.completed').exists())
         # Terminado: la página ya no existe y el código no sirve para otra cuenta.
         self.assertEqual(self.client.get(reverse('first_run')).status_code, 404)
@@ -130,7 +135,7 @@ class InstallerScriptTests(SimpleTestCase):
         self.assertIn('se necesitan al menos 8 GB con Wazuh', result.stdout)
 
     def test_bad_arguments_are_refused(self):
-        for args in (('--direccion', 'no-es-ip'), ('--direccion', '10.0.0.5', '--dominio', 'Mal Nombre'),
+        for args in (('--direccion', '10.0.0.5', '--zona', 'Marte/Olimpo'), ('--direccion', 'no-es-ip'), ('--direccion', '10.0.0.5', '--dominio', 'Mal Nombre'),
                      ('--direccion', '10.0.0.5', '--puerto', '70000'), ('--direccion', '10.0.0.5', '--wazuh', '--puerto', '443'),
                      ('--direccion', '10.0.0.5', '--otra')):
             with self.subTest(args=args):

@@ -23,6 +23,7 @@ Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo 
 | SOC_PORTAL_VENDOR_KEY_FILE | Ruta privada | Clave Ed25519 del fabricante para firmar licencias desde el panel. Opcional: sin ella se firman fuera. |
 | SOC_PORTAL_CENTRAL_URL | URL HTTPS | En una instalación vendida: dirección del informe diario al panel central. |
 | SOC_PORTAL_CENTRAL_TOKEN | Secreto | Token de esa instalación (lo crea el panel central y se muestra una vez). |
+| SOC_PORTAL_TIME_ZONE | Zona IANA | Zona horaria de la instalación (por defecto `Europe/Madrid`; `instalar_soc.sh --zona`). Cada empresa puede tener la suya. |
 | SOC_PORTAL_SETUP_TOKEN_HASH | SHA-256 hexadecimal | Huella del código de primer arranque (lo escribe `install.sh`). Sin usuarios, activa `/primer-arranque/`; después no tiene efecto. |
 | SOC_PORTAL_MFA_REQUIRED | `1` normal; `0` únicamente en pruebas aisladas | No modificar en producción para arreglar un login. |
 | SOC_PORTAL_VAULT_KEYS | Claves Fernet «nueva,anterior» de la bóveda operativa | Opcional. Vacío: solo la clave derivada de SECRET_KEY (comportamiento previo). Ver rotación en [seguridad](security.md). |
@@ -85,6 +86,17 @@ La [referencia generada](reference/environment.md) enlaza cada variable a sus le
   - La auditoría (`company.brand`, `company.integration`) guarda los nombres de los campos, nunca los valores.
 - **Direcciones:** las que antes eran fijas (`soc.ibred.es` en la VPN, el webhook de SendGrid, el envío a Zenarmor, el correo de incidencias y los paneles de Wazuh) salen ahora de `SOC_PUBLIC_ORIGIN`.
 - **Correo de operaciones** (empresas que no son la plataforma): avisos internos de solicitudes, decisiones de clientes e incidencias críticas de sus equipos. La plataforma usa el de «Copias y recuperación».
+
+### Datos regionales
+
+En «Ajustes de la empresa › Datos regionales» cada empresa (también la plataforma) fija (`core/regional.py`):
+- **Zona horaria:**
+  - Es la del panel y el portal de sus usuarios y clientes, y la de los correos, avisos (correo, Teams, Telegram, WhatsApp, webhook), informes y PDF de sus clientes.
+  - Los avisos dicen la hora con su zona: «hora de Madrid», «hora de Canarias», «hora de Bogotá».
+  - Vacía: la de la instalación (`SOC_PORTAL_TIME_ZONE`).
+- **Países habituales de los clientes:** códigos ISO de dos letras que las políticas propuestas no cuentan como extranjeros. Vacío: `SOC_PORTAL_POLICY_HOME_COUNTRIES` o ES.
+
+Los festivos y el horario laboral son de cada empresa en «Plazos de atención». Los trabajos programados del servidor (por ejemplo, el informe semanal de los lunes a las 09:00) siguen la hora del servidor.
 
 ### Empresas: dominio propio y correo de operaciones
 

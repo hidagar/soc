@@ -25,6 +25,9 @@ class Tenant(models.Model):
     max_staff = models.PositiveIntegerField('Máximo de usuarios del SOC activos', default=0)
     # Módulos de la licencia que puede usar (core/licensing.py). Vacío (None): todos los de la licencia.
     modules = models.JSONField('Módulos', null=True, blank=True)
+    # Datos regionales (core/regional.py). Vacíos: los de la instalación.
+    time_zone = models.CharField('Zona horaria', max_length=64, blank=True)
+    home_countries = models.CharField('Países habituales de los clientes', max_length=80, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

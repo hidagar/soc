@@ -19,6 +19,7 @@ from django.db import transaction
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils import timezone as dj_timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -391,7 +392,10 @@ class SocSecurityMiddleware:
                                                  and platform_access(request.user)))
         actor_token = actor_scope.set(request.user if request.user.is_authenticated else None)
         from .tenancy import active_tenant, request_tenant
-        tenant_token = active_tenant.set(request_tenant(request))
+        tenant_now = request_tenant(request)
+        tenant_token = active_tenant.set(tenant_now)
+        from .regional import zone_for
+        dj_timezone.activate(zone_for(tenant_now))  # la hora de la empresa del usuario (o del dominio)
         try:
             response = self.get_response(request)
             if request.method == 'POST' and request.path in ('/login/','/admin/login/'):
@@ -417,6 +421,7 @@ class SocSecurityMiddleware:
         finally:
             actor_scope.reset(actor_token)
             active_tenant.reset(tenant_token)
+            dj_timezone.deactivate()
             platform_scope.reset(platform_token)
             customer_scope.reset(scope_token)
 

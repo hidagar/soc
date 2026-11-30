@@ -34,6 +34,19 @@ def soc_host(installation=False):
 
 
 @register.simple_tag
+def soc_hour_phrase():
+    """«hora de Madrid», «hora de Canarias»…: la zona horaria activa (la de la empresa)."""
+    from core.regional import hour_phrase
+    return hour_phrase()
+
+
+@register.simple_tag
+def soc_time_zone():
+    from django.utils import timezone
+    return timezone.get_current_timezone_name()
+
+
+@register.simple_tag
 def brand_css_vars():
     """Regla `:root{…}` con las variables CSS de la marca (solo colores #RRGGBB validados)."""
     from django.utils.safestring import mark_safe

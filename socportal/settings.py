@@ -114,7 +114,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 LANGUAGE_CODE = "es"
-TIME_ZONE = "Europe/Madrid"
+# Zona horaria de la instalación; cada empresa puede tener la suya (core/regional.py).
+TIME_ZONE = os.environ.get("SOC_PORTAL_TIME_ZONE", "Europe/Madrid")
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"

@@ -1790,6 +1790,8 @@ Fuente: [core/tenant_models.py](../../core/tenant_models.py).
 | `max_clients` | PositiveIntegerField |  |
 | `max_staff` | PositiveIntegerField |  |
 | `modules` | JSONField | null=True; blank=True |
+| `time_zone` | CharField | max_length=64; blank=True |
+| `home_countries` | CharField | max_length=80; blank=True |
 | `created_at` | DateTimeField |  |
 ## ThreatIndicator
 

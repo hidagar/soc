@@ -206,7 +206,7 @@ def detection_summary(qs, days, now=None):
     totals = qs.aggregate(total=Count('uid'), blocked=Count('uid', filter=Q(action='blocked')),
                           allowed=Count('uid', filter=Q(action='allowed')), last=Max('observed_at'))
     totals['unknown'] = totals['total'] - totals['blocked'] - totals['allowed']
-    # TruncDate usa la zona horaria activa (Europe/Madrid), igual que timezone.localtime.
+    # TruncDate usa la zona horaria activa (la de la empresa), igual que timezone.localtime.
     days_count = {row['day']: row['n'] for row in qs.annotate(day=TruncDate('observed_at')).values('day').annotate(n=Count('uid'))}
     families = Counter()
     for row in qs.values('category', 'signature', 'engine', kind=KT('interpretation__event_family')).annotate(n=Count('uid')):

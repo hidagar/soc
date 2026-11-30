@@ -41,7 +41,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_PORTAL_MAP_HOME` | [core/threat_map.py](../../core/threat_map.py) |
 | `SOC_PORTAL_MFA_REQUIRED` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_OPNSENSE_KEY` | [core/opnsense_api.py](../../core/opnsense_api.py) |
-| `SOC_PORTAL_POLICY_HOME_COUNTRIES` | [core/policy_proposals.py](../../core/policy_proposals.py) |
+| `SOC_PORTAL_POLICY_HOME_COUNTRIES` | [core/regional.py](../../core/regional.py) |
 | `SOC_PORTAL_PUBLIC_SYSLOG_IP` | [core/provisioning.py](../../core/provisioning.py) |
 | `SOC_PORTAL_RECEIVER_IP` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_RECEIVER_PORT` | [socportal/settings.py](../../socportal/settings.py) |
@@ -49,6 +49,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_PORTAL_SETUP_TOKEN_HASH` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_SQLITE_PATH` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_SSH_KEY` | [core/ssh_connection.py](../../core/ssh_connection.py) |
+| `SOC_PORTAL_TIME_ZONE` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_TRUSTED_PROXIES` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_UNIFI_KEY` | [core/unifi_cloud.py](../../core/unifi_cloud.py) |
 | `SOC_PORTAL_UPDATE_URL` | [socportal/settings.py](../../socportal/settings.py) |

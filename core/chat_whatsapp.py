@@ -132,18 +132,21 @@ def _param(text):
 
 
 def alert_params(cfg, alert):
+    from .regional import hour_phrase
     from .urgent_alerts import content
     info = content(alert)
     when = timezone.localtime(alert.observed_at)
     client = alert.client.name + (f' · {alert.site_name}' if alert.site_name else '')
     return [_param(v) for v in (cfg.service_name, client, info['headline'], alert.asset_name or 'Equipo sin identificar',
-                                f'{when:%d/%m/%Y} a las {when:%H:%M}', info['actions'][0] if info['actions'] else 'Revisar el correo.')]
+                                f'{when:%d/%m/%Y} a las {when:%H:%M} ({hour_phrase()})',
+                                info['actions'][0] if info['actions'] else 'Revisar el correo.')]
 
 
 def test_params(cfg, client):
+    from .regional import hour_phrase
     when = timezone.localtime()
     return [_param(v) for v in (cfg.service_name, client.name, 'Mensaje de prueba: los avisos urgentes llegarán a este número',
-                                'prueba', f'{when:%d/%m/%Y} a las {when:%H:%M}', 'No hace falta hacer nada.')]
+                                'prueba', f'{when:%d/%m/%Y} a las {when:%H:%M} ({hour_phrase()})', 'No hace falta hacer nada.')]
 
 
 def message(cfg, number, params):

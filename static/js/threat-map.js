@@ -14,7 +14,7 @@ function refreshDelay(){const minimum=Number($('threat-console').dataset.minRefr
 function eventAge(event){const t=Date.parse(event.observed_at);return Number.isFinite(t)?Math.max(0,serverTime+Date.now()-lastSuccess-t):null;}
 function ageText(ms){if(ms===null)return 'Hora sin confirmar';if(ms<60000)return 'hace menos de 1 min';if(ms<3600000)return `hace ${Math.floor(ms/60000)} min`;return `hace ${Math.floor(ms/3600000)} h`;}
 function updateWatchClock(){
- $('noc-clock').textContent=new Date().toLocaleTimeString('es-ES',{hour12:false,timeZone:'Europe/Madrid'});
+ $('noc-clock').textContent=new Date().toLocaleTimeString('es-ES',{hour12:false,timeZone:$('noc-clock').dataset.zone||'Europe/Madrid'});
  const seconds=Math.floor((Date.now()-lastSuccess)/1000),stale=networkFailed||seconds>refreshDelay()/1000*3;
  const watch=payload.watch||{};
  $('map-panel').classList.toggle('noc-stale',stale);

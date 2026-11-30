@@ -62,13 +62,17 @@ class SetupForm(forms.Form):
     support_email = forms.EmailField(label='Correo de soporte para los clientes')
     primary_color = forms.CharField(label='Color principal', max_length=7, initial='#1F4E79',
                                     widget=forms.TextInput(attrs={'type': 'color'}))
+    time_zone = forms.ChoiceField(label='Zona horaria', required=False)
     username = forms.CharField(label='Usuario del administrador', max_length=150)
     email = forms.EmailField(label='Correo del administrador', help_text='Se entra al portal con este correo.')
     password1 = forms.CharField(label='Contraseña', widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
     password2 = forms.CharField(label='Repite la contraseña', widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
 
     def __init__(self, *args, **kwargs):
+        from . import regional
         super().__init__(*args, **kwargs)
+        self.fields['time_zone'].choices = regional.zone_choices(regional.default_zone())
+        self.fields['time_zone'].initial = regional.default_zone()
         for field in self.fields.values():
             field.widget.attrs.setdefault('class', 'input')
 
@@ -145,7 +149,10 @@ def _create(data):
             platform.name = data['company']
             if not Tenant.objects.exclude(pk=platform.pk).filter(slug=_slug(data['company'])).exists():
                 platform.slug = _slug(data['company'])
-            platform.save(update_fields=['name', 'slug'])
+            from .regional import default_zone, valid_zone
+            zone = data.get('time_zone') or ''
+            platform.time_zone = zone if valid_zone(zone) and zone != default_zone() else ''
+            platform.save(update_fields=['name', 'slug', 'time_zone'])
         StaffAccess.objects.create(user=user, role='manager', all_clients=True, tenant=platform)
         from django.contrib.auth.models import Group
         group = Group.objects.filter(name='SOC Administrador').first()

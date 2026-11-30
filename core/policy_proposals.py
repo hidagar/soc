@@ -6,7 +6,8 @@ Fase 1 (reducción de exposición y endurecimiento). El trabajo `policy_proposal
    - `restrict_service`: un servicio publicado en Internet a cualquier origen (control de exposición),
      con los ataques que recibe ese puerto.
    - `geo_filter`: alternativa cuando casi todos los ataques a ese servicio llegan de fuera de los
-     países habituales del cliente (`SOC_PORTAL_POLICY_HOME_COUNTRIES`, por defecto ES).
+     países habituales de la empresa del cliente («Ajustes de la empresa › Datos regionales»; si no,
+     `SOC_PORTAL_POLICY_HOME_COUNTRIES` o ES).
    - `ips_block`: IPS en modo detección con detecciones permitidas.
    - `outbound_c2`: equipos que conectan con destinos de malware o control remoto (Q-Feeds) sin la
      lista de salida del SOC activada.
@@ -20,7 +21,6 @@ congela al ofrecérselo y solo contiene cifras, el servicio y el firewall (invar
 no prueba un compromiso y una regla nueva no garantiza el bloqueo: por eso se verifica después.
 """
 import ipaddress
-import os
 from collections import Counter
 from datetime import timedelta
 
@@ -42,9 +42,11 @@ SERVICES = {'21': 'FTP', '22': 'SSH', '23': 'Telnet', '25': 'correo (SMTP)', '80
 EXPOSURE_KINDS = ('publication', 'wan_permission', 'management')
 
 
-def home_countries():
-    value = os.environ.get('SOC_PORTAL_POLICY_HOME_COUNTRIES', 'ES')
-    return {c.strip().upper() for c in value.split(',') if len(c.strip()) == 2} or {'ES'}
+def home_countries(client=None):
+    """Países habituales: los de la empresa del cliente, los del entorno o ES (core/regional.py)."""
+    from .regional import home_countries as regional_home
+    from .tenancy import client_tenant
+    return regional_home(client_tenant(client) if client is not None else None)
 
 
 def _public(ip):
@@ -91,7 +93,7 @@ def attacks(client, device, since, ports=None, now=None):
     if ports:
         rows = rows.filter(destination_port__in=list(ports))
     stats = {'total': 0, 'allowed': 0, 'blocked': 0, 'sources': set(), 'countries': Counter(), 'foreign': 0}
-    home = home_countries()
+    home = home_countries(client)
     for source, action, geography in rows.values_list('source_ip', 'action', 'geography')[:20000]:
         if not _public(source):
             continue
