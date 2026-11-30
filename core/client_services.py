@@ -81,7 +81,13 @@ def status(client):
     users = StaffAccess.objects.filter(role='customer', clients=client).count()
     from .customer_portal import wazuh_ready
     from .chat_alerts import status as chat_status
+    from .models import M365Connection
+    m365 = M365Connection.objects.filter(client=client).first()
+    m365_state = (('paused', 'Sin conectar') if m365 is None or not m365.ms_tenant_id else
+                  ('ok', 'Recogiendo') if m365.status == 'active' else ('pending', 'En pausa') if m365.status == 'paused'
+                  else ('attention', 'Con error'))
     return {
+        'm365': m365_state,
         'chat': chat_status(client), 'blocklist': blocklist, 'sla': plazos, 'portal_users': users, 'wazuh': wazuh_ready(client),
         'monthly': ('ok', 'Último publicado: ' + month_label(latest.month)) if latest else ('paused', 'Ninguno publicado'),
     }

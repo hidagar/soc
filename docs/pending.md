@@ -193,7 +193,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 ### Mejoras del servicio (análisis de Arctic Wolf, 30/11)
 
 Por orden; detalle y criterios de cierre en la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
-1. **M1 · Microsoft 365 y Entra ID:** inicio de sesión, auditoría y correo por cliente (en curso desde el 30/11). Requiere del usuario un tenant de prueba con su consentimiento y el registro de la aplicación en Entra ID.
+1. **M1 · Microsoft 365 y Entra ID:** entregado en rama (#121). Falta del usuario: registrar la aplicación multiinquilino en el Entra ID de ib-red, guardarla en «Administración › Aplicación de Microsoft 365» y conectar primero un inquilino propio o de prueba. Siguiente, en código: avisos urgentes para las detecciones de gravedad alta, apartado en el portal del cliente y en el informe mensual, y registros de SharePoint y OneDrive si se piden.
 2. **M2 · Barrido retrospectivo de indicadores** en 90 días de evidencias de todos los clientes.
 3. **M3 · Plan de seguridad por cliente y analista asignado**, con revisiones periódicas.
 4. **M4 · Plan de respuesta a incidentes y ejercicios**, con los plazos de notificación NIS2.

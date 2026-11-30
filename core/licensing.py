@@ -32,6 +32,7 @@ MODULES = {
     'informe_mensual': 'Informe mensual',
     'listas_bloqueo': 'Listas de bloqueo, Q-Feeds y CrowdSec',
     'vulnerabilidades': 'Vulnerabilidades de los firewalls',
+    'microsoft365': 'Microsoft 365 y Entra ID (inicios de sesión, administradores, aplicaciones y correo)',
 }
 # Páginas de cada módulo. Las rutas públicas que sirven listas a firewalls y los informes ya enviados no están aquí.
 VIEW_MODULES = {
@@ -45,6 +46,7 @@ VIEW_MODULES = {
     **dict.fromkeys(('blocklists', 'blocklist_detail', 'blocklist_qfeeds', 'crowdsec_lists', 'crowdsec_list_action'),
                     'listas_bloqueo'),
     **dict.fromkeys(('vulnerabilities', 'customer_vulnerabilities', 'customer_preview_vulnerabilities'), 'vulnerabilidades'),
+    **dict.fromkeys(('m365_settings', 'client_m365', 'm365_detections'), 'microsoft365'),
 }
 EVALUATION_CLIENTS = 2
 HEADER, FOOTER = '-----BEGIN SOC LICENSE-----', '-----END SOC LICENSE-----'

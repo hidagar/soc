@@ -492,6 +492,7 @@ from .compliance_models import ComplianceSnapshot
 from .company_models import CompanySettings, IntegrationSetting
 from .license_models import LicenseState  # noqa: E402
 from .central_models import Installation, IssuedLicense  # noqa: E402
+from .m365_models import M365App, M365Connection, M365Detection  # noqa: E402
 from .tenant_models import Tenant
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

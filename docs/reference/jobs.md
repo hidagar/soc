@@ -61,6 +61,7 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | `policy_proposals` | 21600 | Políticas propuestas |
 | `update_check` | 3600 | Comprobación de versiones |
 | `central_report` | 3600 | Informe al panel central |
+| `m365` | 300 | Microsoft 365 |
 
 ## Unidades incluidas
 

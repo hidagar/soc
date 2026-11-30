@@ -796,6 +796,60 @@ Fuente: [core/license_models.py](../../core/license_models.py).
 | `license_text` | TextField | blank=True |
 | `uploaded_at` | DateTimeField | null=True; blank=True |
 | `uploaded_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## M365App
+
+Fuente: [core/m365_models.py](../../core/m365_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE |
+| `client_id` | CharField | max_length=36 |
+| `encrypted_secret` | TextField | blank=True |
+| `secret_expires` | DateField | null=True; blank=True |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## M365Connection
+
+Fuente: [core/m365_models.py](../../core/m365_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | OneToOneField | → 'core.Client'; on_delete=models.CASCADE |
+| `ms_tenant_id` | UUIDField | null=True; blank=True; unique=True |
+| `status` | CharField | max_length=10 |
+| `consent_nonce` | CharField | max_length=40; blank=True |
+| `assigned_at` | DateTimeField | null=True; blank=True |
+| `subscribed_at` | DateTimeField | null=True; blank=True |
+| `cursors` | JSONField | blank=True |
+| `state` | JSONField | blank=True |
+| `last_ok_at` | DateTimeField | null=True; blank=True |
+| `last_error` | CharField | max_length=240; blank=True |
+| `created_at` | DateTimeField |  |
+## M365Detection
+
+Fuente: [core/m365_models.py](../../core/m365_models.py).
+
+Ámbito declarado: `'client_scope_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `connection` | ForeignKey | → M365Connection; on_delete=models.CASCADE |
+| `client_scope_id` | PositiveBigIntegerField | db_index=True |
+| `detection_key` | CharField | max_length=120 |
+| `kind` | CharField | max_length=20 |
+| `severity` | CharField | max_length=8 |
+| `observed_at` | DateTimeField | db_index=True |
+| `user` | CharField | max_length=254; blank=True |
+| `ip` | GenericIPAddressField | null=True; blank=True |
+| `country` | CharField | max_length=2; blank=True |
+| `details` | JSONField | blank=True |
+| `review` | CharField | max_length=10; db_index=True |
+| `reviewed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `reviewed_at` | DateTimeField | null=True; blank=True |
+| `incident` | ForeignKey | → 'core.Incident'; on_delete=models.SET_NULL; null=True; blank=True |
+| `created_at` | DateTimeField |  |
 ## Client
 
 Fuente: [core/models.py](../../core/models.py).

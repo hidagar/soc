@@ -237,7 +237,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'whatsapp_settings',  # token del número de WhatsApp del servicio
                    'company_settings',  # marca y claves de los servicios de toda la instalación
                    'license',  # licencia de la instalación
-                   'central_detail'}  # firmar licencias y crear tokens en el panel central
+                   'central_detail',  # firmar licencias y crear tokens en el panel central
+                   'm365_settings','client_m365'}  # secreto de la aplicación de Microsoft 365 y alta de inquilinos
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -314,7 +315,7 @@ class SocSecurityMiddleware:
         # Fase 2: también los ajustes propios de cada empresa (marca, su bot de Telegram, su SendGrid, su WhatsApp y su
         # auditoría); cada vista resuelve la fila de la empresa activa y nunca la de otra.
         tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
-            'whatsapp_settings','audit_log','sla_settings','delivery_settings'}
+            'whatsapp_settings','audit_log','sla_settings','delivery_settings','m365_settings'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
         platform_views={'audit_anchor_send','recovery','license','updates','central','central_detail','central_license',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
@@ -349,7 +350,7 @@ class SocSecurityMiddleware:
             from .first_run import pending
             if pending():  # instalación nueva sin usuarios: primero el asistente
                 return redirect('first_run')
-        public = request.path.startswith(('/reports/','/activate/','/ingest/','/feeds/','/marca/'))
+        public = request.path.startswith(('/reports/','/activate/','/ingest/','/feeds/','/marca/','/m365/consentimiento/'))
         # A pre-existing session is not evidence that this login POST succeeded.
         request.soc_password_login_user = None
         if request.method == 'POST' and request.path in ('/login/', '/admin/login/'):

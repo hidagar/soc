@@ -176,6 +176,10 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `central/<int:pk>/` | `central_detail` | `central.installation_detail` |
 | `central/<int:pk>/licencias/<int:license_pk>/` | `central_license` | `central.license_download` |
 | `central/informe/` | `central_report` | `central.report` |
+| `microsoft365/` | `m365_settings` | `m365_views.settings_view` |
+| `clients/<int:pk>/microsoft365/` | `client_m365` | `m365_views.client_view` |
+| `m365/consentimiento/` | `m365_consent` | `m365_views.consent_callback` |
+| `operations/microsoft365/` | `m365_detections` | `m365_views.detections_view` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `marca/<slug:tenant>/logo/<str:kind>.png` | `tenant_brand_logo` | `branding.logo` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |

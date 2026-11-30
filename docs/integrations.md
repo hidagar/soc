@@ -511,3 +511,45 @@ Todo lo que se basa en los registros (detecciones, incidencias, avisos, informes
 6. Wizard, guía, matriz y validación. Leer después de escribir; comprobar llegada e interpretación separadamente.
 
 No aplicar políticas de protección nuevas como efecto secundario de un alta ni extender una configuración piloto a todos los clientes.
+
+## Microsoft 365 y Entra ID (30/11/2026)
+
+Registros de auditoría de Microsoft 365 de cada cliente y detecciones para revisar (`core/m365.py`, `core/m365_views.py`, módulo de licencia `microsoft365`). Es la mejora M1 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Aplicación de la empresa.** «Administración › Aplicación de Microsoft 365» (acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente). Cada empresa registra una vez en su Entra ID una aplicación:
+- **multiinquilino**, con la URI de redirección que muestra la página;
+- con un único permiso de aplicación, `ActivityFeed.Read` de «Office 365 Management APIs».
+
+Se guardan su identificador y su secreto, cifrado y sin volver a mostrarse. Si se indica la caducidad del secreto, la página avisa 30 días antes. Cada empresa usa su aplicación, nunca la de otra.
+
+**Alta de un cliente.** En su ficha, «Servicios del cliente › Microsoft 365»:
+- «Crear el enlace de consentimiento» da un enlace de un solo uso y siete días para un administrador global del cliente.
+- Al aprobarlo en Microsoft, vuelve a `/m365/consentimiento/` con el identificador de su inquilino.
+- Ese identificador queda ligado al cliente **desde ese momento**: lo anterior no se le atribuye.
+- Un inquilino solo puede ser de un cliente.
+- También se puede escribir el identificador a mano si el cliente ya aprobó la aplicación.
+- «Pausar» y «Retirar» paran la lectura; las detecciones se conservan.
+
+**Recogida** (trabajo `m365`, cada 5 minutos):
+- Lee `Audit.AzureActiveDirectory` (inicios de sesión y cambios de usuarios, roles y aplicaciones) y `Audit.Exchange` (reglas y permisos de buzón) de la Office 365 Management Activity API, por ventanas de una hora y hasta 12 por pasada.
+- El cursor de cada contenido solo avanza cuando la ventana se ha leído entera, todas sus páginas y contenidos incluidos. Si algo falla, la conexión queda «Con error» y se repite.
+- Solo se descarga de `manage.office.com`: las direcciones que devuelve la API se comprueban.
+- La conexión usa HTTPS verificado, sin redirecciones y con 20 MB como máximo.
+- No se guardan los eventos: solo las detecciones, con la operación y los datos mínimos.
+- La API conserva siete días: un cliente parado más tiempo pierde lo anterior.
+
+**Detecciones** («Cobertura y salud › Microsoft 365», con revisión y «Abrir incidencia»). Ninguna demuestra por sí sola una cuenta comprometida:
+
+| Detección | Cuándo | Gravedad |
+|---|---|---|
+| Acceso desde un país no habitual | Primer inicio correcto de un usuario desde un país que no está entre los habituales de la empresa ([datos regionales](configuration.md#datos-regionales)) | Media |
+| Viaje imposible | Dos inicios correctos del mismo usuario desde países distintos en menos de 2 horas | Alta |
+| Muchos inicios fallidos | 20 o más fallos del mismo usuario en una hora | Media |
+| MFA desactivado o métodos borrados | `Disable Strong Authentication.`, métodos de verificación borrados o el requisito de MFA vaciado | Alta |
+| Nuevo administrador | Alta en un rol cuyo nombre contiene «Administrator» | Alta |
+| Consentimiento a una aplicación | `Consent to application.` | Media |
+| Reenvío o redirección del correo | Regla con `ForwardTo`, `ForwardAsAttachmentTo` o `RedirectTo`, o `Set-Mailbox` con reenvío | Alta |
+| Acceso total a un buzón ajeno | `Add-MailboxPermission` con `FullAccess` | Media |
+
+El país sale de la base GeoIP local; sin ella no se aplican las reglas de país. Las pruebas usan eventos con el formato de la API, pero la recogida no se ha probado contra un inquilino real.
+

@@ -126,6 +126,10 @@ La licencia de la instalación se comprueba con Ed25519 contra las claves públi
 
 Solo con `SOC_PORTAL_VENDOR=1`; sin él, sus páginas y `/central/informe/` devuelven 404. Los tokens de informe se guardan como huella SHA-256, se muestran una vez y quedan ligados al primer identificador que informa. El punto de recepción limita los intentos fallidos, acota el tamaño (8 KB) y solo acepta recuentos y versiones con formato. Lo que envía una instalación no incluye datos de sus clientes. Una licencia recibida del panel se comprueba igual que una subida a mano. Detalle en [licencias](licensing.md#panel-central-de-instalaciones).
 
+## Microsoft 365
+
+La aplicación de cada empresa solo tiene `ActivityFeed.Read`: lee la auditoría y no cambia nada en los inquilinos de sus clientes. Su secreto se guarda cifrado y no se muestra. El enlace de consentimiento lleva un estado firmado, de un solo uso y siete días. La vuelta pública `/m365/consentimiento/` solo liga un inquilino si ese estado es válido, y nunca un inquilino que ya es de otro cliente. Los eventos se atribuyen desde el alta (invariante 2). La recogida solo descarga de `manage.office.com`, sin redirecciones, y su cursor no avanza con lecturas incompletas (invariante 5). No se guardan eventos crudos. Detalle en [integraciones](integrations.md#microsoft-365-y-entra-id-30112026).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.
