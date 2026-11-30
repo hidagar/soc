@@ -190,6 +190,19 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
   - copias y restauración de una sola empresa (hoy de toda la instalación);
   - avisos de MFA fallidos de un usuario de otra empresa: hoy los ve la plataforma (sin datos de clientes).
 
+### Mejoras del servicio (análisis de Arctic Wolf, 30/11)
+
+Por orden; detalle y criterios de cierre en la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+1. **M1 · Microsoft 365 y Entra ID:** inicio de sesión, auditoría y correo por cliente (en curso desde el 30/11). Requiere del usuario un tenant de prueba con su consentimiento y el registro de la aplicación en Entra ID.
+2. **M2 · Barrido retrospectivo de indicadores** en 90 días de evidencias de todos los clientes.
+3. **M3 · Plan de seguridad por cliente y analista asignado**, con revisiones periódicas.
+4. **M4 · Plan de respuesta a incidentes y ejercicios**, con los plazos de notificación NIS2.
+5. **M5 · Superficie de ataque externa** de IP y dominios autorizados por el cliente.
+6. **M6 · Asistente de IA para analistas** (borradores aprobados por una persona), tras decidir qué datos salen al proveedor del modelo.
+7. **M7 · Métricas de servicio** (tiempos medios) en el informe al cliente.
+
+Descartado por ahora: respuesta autónoma en los equipos, integración con Jira o ServiceNow, formación antiphishing propia, garantía económica y aplicación móvil.
+
 ### Ideas propuestas sin empezar
 - Aviso de equipos nuevos en la red.
 - Credenciales filtradas del dominio del cliente.

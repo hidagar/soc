@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Actualizada: 20 de octubre de 2026; secciones «Actualización» hasta el 29/11/2026. Lo que funciona hoy está en [qué hace hoy el Centro SOC](capacidades.md), lo entregado en el [registro de cambios](changelog.md) y lo que falta, consolidado, en [trabajo pendiente](pending.md).
+Actualizada: 20 de octubre de 2026; secciones «Actualización» hasta el 30/11/2026. Lo que funciona hoy está en [qué hace hoy el Centro SOC](capacidades.md), lo entregado en el [registro de cambios](changelog.md) y lo que falta, consolidado, en [trabajo pendiente](pending.md).
 
 
 
@@ -23,6 +23,47 @@ Tamaño relativo: **S** cambio acotado; **M** varias capas y pruebas integradas;
 Las pruebas de autorización, navegador y concurrencia deben acompañar todas las entregas. La auditoría y la recuperación se preparan desde el primer bloque; su cierre depende de disponer del destino y laboratorio necesarios.
 
 
+
+## Actualización: mejoras del servicio a partir del análisis de Arctic Wolf (30/11/2026)
+
+Se revisó la oferta Aurora SOC de Arctic Wolf (páginas de Aurora SOC, MDR, plataforma Aurora, modelo «Concierge», Exposure Management e Incident Response, leídas el 30/11/2026) para ver qué servicio dan que nosotros no. Sus cifras son de marketing y no se toman como referencia; sí lo que hace el servicio.
+
+**Lo que ya tenemos equivalente:**
+- vigilancia y triage con prioridad, bandeja, plazos y avisos urgentes por correo, chat y WhatsApp;
+- su «Concierge» y sus revisiones de postura: índice de seguridad, informe mensual, políticas propuestas y evidencias NIS2/ENS;
+- parte de su gestión de exposición: vulnerabilidades de firewalls y equipos, control de exposición, inventario;
+- parte de su inteligencia y caza: Q-Feeds, CrowdSec, reputación propia y ataques a varios clientes;
+- respuesta con aprobación humana: listas de bloqueo y cambios aprobados por el cliente con MFA.
+
+**Mejoras, por orden** (tamaños como en la tabla superior):
+
+| Orden | Entrega | Qué recibe el equipo y el cliente | Tamaño | Criterio para cerrarla |
+|---|---|---|---|---|
+| **M1** | **Microsoft 365 y Entra ID** (identidad y correo) | Registros de inicio de sesión, auditoría y correo de M365 por cliente a través de Wazuh: accesos desde países no habituales y viajes imposibles, MFA desactivado, reglas de reenvío del buzón, consentimientos a aplicaciones, cambios de administradores. Detecciones, casos y avisos como el resto. | M | Un tenant de prueba con su consentimiento: cada detección reproducida con un evento real anonimizado, atribución al cliente sin ambigüedad y sin credenciales en registros ni pantallas. |
+| **M2** | **Barrido retrospectivo de indicadores** | Al llegar un indicador nuevo (Q-Feeds, CrowdSec o un boletín), búsqueda en los últimos 90 días de evidencias de todos los clientes y caso donde aparezca. | S/M | Un indicador añadido encuentra sus apariciones pasadas una sola vez y sin cruzar clientes; el barrido se puede repetir sin duplicar casos. |
+| **M3** | **Plan de seguridad por cliente y analista asignado** | Hoja de ruta de mejoras por cliente (responsable, fecha, estado) con revisión periódica registrada, visible en el portal y en el informe mensual; analista asignado visible para el cliente. | S | Plan y revisiones con historial; el cliente solo ve lo publicado; enlace con las evidencias NIS2/ENS. |
+| **M4** | **Plan de respuesta a incidentes y ejercicios** | En el portal: contactos de crisis, activos críticos, escalado, plazos de notificación NIS2 (aviso temprano 24 h, informe 72 h) y registro de simulacros. | S/M | Plan por cliente con versión, recordatorio de revisión y evidencia exportable; plazos NIS2 calculados desde la detección. |
+| **M5** | **Superficie de ataque externa** | Revisión programada, con autorización del cliente, de sus IP y dominios públicos: servicios expuestos, certificados por caducar, SPF/DMARC y comprobación de lo corregido. | M | Solo objetivos declarados y autorizados; frecuencia y alcance acotados; resultados por cliente sin falsos «sin riesgo». |
+| **M6** | **Asistente de IA para analistas** | Resumen de un caso, siguientes pasos propuestos y borrador de la comunicación al cliente, siempre aprobados por una persona; ninguna acción automática. | M | Decisión previa sobre qué datos salen al proveedor del modelo, contrato de tratamiento y aceptación del cliente; sin secretos ni datos de otros clientes en el contexto. |
+| **M7** | **Métricas de servicio en el informe al cliente** | Tiempos medios de acuse, diagnóstico y resolución, a partir de los plazos ya registrados. | S | Cifras reproducibles desde los casos del periodo, con lo que no aplica marcado como tal. |
+
+**No se copia por ahora:**
+- **Respuesta autónoma en los equipos** (aislar, deshabilitar cuentas): más adelante, como acciones cerradas de Wazuh con doble aprobación (invariante 8).
+- **Integración con Jira o ServiceNow:** basta el webhook.
+- **Formación y simulación de phishing:** mejor con un socio especializado.
+- **Garantía económica y respuesta forense:** son contratos y servicios, no software.
+- **Aplicación móvil:** el portal ya funciona en el móvil.
+
+## Actualización: producto vendible (29–30/11/2026)
+
+Se entregó todo lo necesario para vender la solución a integradores y MSSP, instalada en su servidor o como servicio multiempresa (#108 a #120; detalle en el [registro de cambios](changelog.md)):
+- **Marca blanca y claves de servicios** en el panel.
+- **Multiempresa en tres fases:** aislamiento; empresas independientes con su marca, correo, canales, dominio y auditoría; plazos, entregas, agentes y cuotas por empresa.
+- **Instalación y arranque:** instalador completo con asistente de primer arranque, y modo demostración.
+- **Licencias y versiones:** licencia firmada con módulos, versiones firmadas con aviso de actualización y panel central de instalaciones.
+- **Datos regionales por empresa.**
+
+Pendiente: la clave del fabricante, la web de descargas y los ensayos en una VM limpia ([trabajo pendiente](pending.md#lo-primero)).
 
 ## Actualización: equipos de los clientes y cumplimiento (23–29/11/2026)
 
