@@ -271,7 +271,10 @@ def _telegram_error(exc):
 
 
 def send(channel, alert, notice=None):
+    from .demo import outgoing_blocked
     from .tenancy import for_client
+    if outgoing_blocked():
+        raise ChatConfigurationError('Instalación de demostración: no se envían avisos.')
     with for_client(channel.client):  # marca, bot de Telegram y WhatsApp de la empresa del cliente
         return _send(channel, alert, notice)
 
@@ -289,7 +292,10 @@ def _send(channel, alert, notice=None):
 
 
 def send_test(channel):
+    from .demo import outgoing_blocked
     from .tenancy import for_client
+    if outgoing_blocked():
+        raise ChatConfigurationError('Instalación de demostración: no se envían avisos.')
     with for_client(channel.client):
         return _send_test(channel)
 

@@ -18,6 +18,9 @@ PORTAL_ADDRESS="${SOC_INSTALL_ADDRESS:-172.20.10.20}"
 PORTAL_PORT="${SOC_INSTALL_PORT:-8443}"
 # Nombre público (opcional): certificado, server_name, ALLOWED_HOSTS y SOC_PUBLIC_ORIGIN. Sin él, la IP.
 PORTAL_DOMAIN="${SOC_INSTALL_DOMAIN:-}"
+# Instalación de demostración (core/demo.py): datos ficticios, nada sale hacia fuera y sin exigir licencia.
+DEMO="${SOC_INSTALL_DEMO:-0}"
+if [[ "$DEMO" == 1 ]]; then LICENSE_LINE='SOC_PORTAL_DEMO=1'; else LICENSE_LINE='SOC_PORTAL_LICENSE_REQUIRED=1'; fi
 PYTHON_PACKAGE="${SOC_INSTALL_PYTHON_PACKAGE:-python3.14-venv}"
 python3 -c 'import ipaddress,sys; ipaddress.ip_address(sys.argv[1])' "$PORTAL_ADDRESS" 2>/dev/null \
   || { echo "SOC_INSTALL_ADDRESS must be an IP address" >&2; exit 1; }
@@ -67,7 +70,7 @@ SOC_PORTAL_SECRET_KEY=$portal_secret
 SOC_PORTAL_ALLOWED_HOSTS=$PORTAL_ADDRESS${PORTAL_DOMAIN:+,$PORTAL_DOMAIN}
 SOC_PORTAL_CSRF_ORIGINS=$PUBLIC_ORIGIN
 SOC_PUBLIC_ORIGIN=$PUBLIC_ORIGIN
-SOC_PORTAL_LICENSE_REQUIRED=1
+$LICENSE_LINE
 EOF
   chown root:socportal /etc/soc-portal/portal.env
   chmod 0640 /etc/soc-portal/portal.env

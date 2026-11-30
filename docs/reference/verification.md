@@ -47,6 +47,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_database_concurrency.py](../../core/test_database_concurrency.py) | 3 |
 | [core/test_database_engine.py](../../core/test_database_engine.py) | 5 |
 | [core/test_database_transfer.py](../../core/test_database_transfer.py) | 5 |
+| [core/test_demo.py](../../core/test_demo.py) | 6 |
 | [core/test_deploy_envfile.py](../../core/test_deploy_envfile.py) | 2 |
 | [core/test_device_inventory.py](../../core/test_device_inventory.py) | 13 |
 | [core/test_device_mac.py](../../core/test_device_mac.py) | 7 |

@@ -50,6 +50,9 @@ def decrypt_sendgrid_key(value):
 
 
 def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", delivery_context=None, reply_to=None):
+    from .demo import outgoing_blocked
+    if outgoing_blocked():
+        raise MailConfigurationError("Instalación de demostración: no se envían correos.")
     base = {
         MailSettings.Region.GLOBAL: "https://api.sendgrid.com",
         MailSettings.Region.EU: "https://api.eu.sendgrid.com",

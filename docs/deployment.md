@@ -33,6 +33,25 @@ Al terminar, abrir `https://<nombre o IP>:8443/primer-arranque/` con el código 
 
 No hace: certificado válido (el del portal es autofirmado), el motor HTTPS de Wazuh (`install_https_engine.sh`), el proxy SSO de Wazuh por nombre (`configurar_wazuh_nginx.sh`), la VPN de sedes, ni restaurar datos. Probado con `--plan` y pruebas de los scripts; la instalación real en una VM limpia está pendiente de ensayo.
 
+## Instalación de demostración
+
+Para enseñar el producto sin datos reales: una VM aparte, nunca la de producción.
+
+```sh
+sudo deploy/instalar_soc.sh --instalar --direccion 10.0.0.9 --demo
+```
+
+- `--demo` escribe `SOC_PORTAL_DEMO=1` en el entorno (y no exige licencia). El panel, el portal del cliente y la página de acceso muestran «Demostración: datos ficticios». No sale nada: el correo y los avisos por Teams, Telegram, WhatsApp y webhook fallan con «Instalación de demostración» (`core/demo.py`).
+- Tras el primer arranque, `manage.py demo_datos --crear` (el resumen del instalador muestra el comando completo) crea:
+  - cuatro clientes ficticios de la plataforma y una segunda empresa («Seguridad Demo MSSP») con su cliente;
+  - firewalls OPNsense, UniFi y Hillstone, con entre 40 y 90 detecciones cada uno repartidas en los últimos días (`--dias`, 14 por defecto) e IPs de documentación (RFC 5737);
+  - incidencias abiertas y resueltas, solicitudes, avisos urgentes y cuatro equipos con antivirus y una detección contenida;
+  - las cuentas `demo-analista`, `demo-cliente`, `demo-mssp` y `demo-mssp-cliente` (`@demo.test`). Sus contraseñas se muestran una sola vez y entran con MFA como cualquier cuenta.
+- `demo_datos --borrar` quita solo lo que creó (y cualquier cliente con código `demo-…`); `--ver` lo resume.
+- Sin `SOC_PORTAL_DEMO=1`, `demo_datos` se niega: no mezcla datos ficticios con los de una instalación real.
+
+Los informes semanales necesitan el indexador y no se generan con estos datos.
+
 ## Instalación base
 
 El script root cambia el host: leerlo completo y no usarlo para actualizar (para eso, `update.sh`). Ya no crea un administrador con nombre fijo: deja el código de primer arranque en `/etc/soc-portal/setup-token` (solo root) y su huella en `SOC_PORTAL_SETUP_TOKEN_HASH`; el administrador se crea en `/primer-arranque/` ([seguridad](security.md#primer-arranque)).

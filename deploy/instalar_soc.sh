@@ -13,6 +13,8 @@
 #   --crowdsec         instala CrowdSec desde su repositorio oficial, sin compartir señales
 #   --dns              instala Unbound para el DNS del SOC por la VPN de sedes
 #   --antivirus        instala ClamAV para analizar los adjuntos de los clientes
+#   --demo             instalación de demostración: datos ficticios (manage.py demo_datos --crear), nada sale hacia
+#                      fuera (correo ni avisos) y sin exigir licencia. No usar para dar servicio.
 #   --yes              no pide confirmación (los scripts descargados se comprueban igual)
 #
 # Orden: comprobaciones, Wazuh, portal (deploy/install.sh), lector del indexador, CrowdSec, DNS y antivirus. Cada
@@ -29,7 +31,7 @@ MEMINFO=${SOC_MEMINFO:-/proc/meminfo}
 WAZUH_VERSION=${SOC_WAZUH_VERSION:-4.12}
 LOG=${SOC_INSTALL_LOG:-/var/log/soc-instalador.log}
 
-MODE='' ADDRESS='' DOMAIN='' PORT=8443 WAZUH=0 CROWDSEC=0 DNS=0 ANTIVIRUS=0 ASSUME_YES=0
+MODE='' ADDRESS='' DOMAIN='' PORT=8443 WAZUH=0 CROWDSEC=0 DNS=0 ANTIVIRUS=0 DEMO=0 ASSUME_YES=0
 PROBLEMS=() STEPS=()
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -52,6 +54,7 @@ parse_args() {
       --crowdsec) CROWDSEC=1 ;;
       --dns) DNS=1 ;;
       --antivirus) ANTIVIRUS=1 ;;
+      --demo) DEMO=1 ;;
       --yes) ASSUME_YES=1 ;;
       *) die "Opción desconocida: $1 (ver la cabecera de $0)" ;;
     esac
@@ -102,6 +105,7 @@ plan() {
   ((CROWDSEC)) && STEPS+=("CrowdSec: repositorio oficial (install.crowdsec.net, con su huella), paquete crowdsec y deploy/configurar_crowdsec_privado.sh --aplicar")
   ((DNS)) && STEPS+=("DNS del SOC: deploy/configurar_dns_soc.sh --instalar (Unbound solo en la VPN de sedes)")
   ((ANTIVIRUS)) && STEPS+=("Antivirus de adjuntos: deploy/configurar_antivirus.sh (ClamAV)")
+  ((DEMO)) && STEPS+=("Demostración: SOC_PORTAL_DEMO=1 (nada sale hacia fuera) y datos ficticios con manage.py demo_datos --crear tras el primer arranque")
   STEPS+=("Resumen: dirección del portal, dónde está el código de primer arranque y qué queda en «Primeros pasos»")
 }
 
@@ -148,7 +152,7 @@ run() {
   install -m 0600 /dev/null "$LOG" 2>/dev/null || true
   confirm "Se instalará el Centro SOC en esta VM (${#STEPS[@]} pasos). ¿Continuar?"
   ((WAZUH)) && install_wazuh
-  SOC_INSTALL_ADDRESS="$ADDRESS" SOC_INSTALL_PORT="$PORT" SOC_INSTALL_DOMAIN="$DOMAIN" \
+  SOC_INSTALL_ADDRESS="$ADDRESS" SOC_INSTALL_PORT="$PORT" SOC_INSTALL_DOMAIN="$DOMAIN" SOC_INSTALL_DEMO="$DEMO" \
     SOC_INSTALL_PYTHON_PACKAGE="${SOC_INSTALL_PYTHON_PACKAGE:-python3-venv}" "$HERE/install.sh" "$ROOT"
   ((WAZUH)) && "$HERE/wazuh/crear_lector_indexador.sh" --aplicar --yes
   ((CROWDSEC)) && install_crowdsec
@@ -170,6 +174,10 @@ Instalación terminada.
   3. El certificado del portal es autofirmado: sustitúyelo por uno válido para ${DOMAIN:-la IP} antes de dar servicio.
 RESUMEN
   ((WAZUH)) && echo "  4. Panel de Wazuh en https://$ADDRESS/ (usuario admin; contraseña en /root/wazuh-install-files.tar)."
+  ((DEMO)) && cat <<DEMO
+  Demostración: después del primer arranque, carga los datos ficticios (muestra las cuentas de demostración):
+     sudo runuser -u socportal -- sh -c 'set -a; . /etc/soc-portal/portal.env; set +a; /opt/soc-portal-venv/bin/python /srv/soc-portal/manage.py demo_datos --crear'
+DEMO
   return 0
 }
 

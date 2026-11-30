@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Acceso{% endblock %}
 {% block guest %}
-<main class="login-wrap"><div class="login-card"><img class="login-logo" src="{% brand_logo 'light' %}" alt="{% brand 'name' %}"><p class="eyebrow">Acceso del equipo</p><h1>{% brand 'product_name' %}</h1><p class="muted">Clientes, sedes, equipos e incidencias en un solo lugar.</p>
+<main class="login-wrap"><div class="login-card"><img class="login-logo" src="{% brand_logo 'light' %}" alt="{% brand 'name' %}"><p class="eyebrow">Acceso del equipo</p><h1>{% brand 'product_name' %}</h1><p class="muted">Clientes, sedes, equipos e incidencias en un solo lugar.</p>{% if soc_demo %}<p class="notice demo-notice"><strong>Demostración:</strong> datos ficticios.</p>{% endif %}
   <form method="post">{% csrf_token %}
     {% if form.errors %}<p class="form-error">Correo o contraseña incorrectos.</p>{% endif %}
     <label for="id_username">Correo electrónico</label><input class="input" type="text" inputmode="email" name="username" id="id_username" value="{{ form.username.value|default_if_none:'' }}" autocomplete="username" required autofocus>
