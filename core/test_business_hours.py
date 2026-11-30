@@ -102,7 +102,7 @@ class BusinessSlaTests(TestCase):
         data = {'action': 'hours', 'business_hours_enabled': 'on', 'business_days': ['0', '1', '2', '3'], 'business_start': '09:00',
                 'business_end': '14:00', 'business_holidays': '25/12/2026', 'business_minor_incidents': 'on'}
         self.client.post(reverse('sla_settings'), data)
-        config = SlaSettings.objects.get(pk=1)
+        config = SlaSettings.objects.get()
         self.assertEqual((config.business_days, config.business_start, config.business_end, config.business_holidays,
                           config.business_minor_incidents, config.business_urgent_requests),
                          ('0,1,2,3', time(9, 0), time(14, 0), ['2026-12-25'], True, False))
@@ -112,4 +112,4 @@ class BusinessSlaTests(TestCase):
         self.assertContains(response, 'posterior al inicio')
         response = self.client.post(reverse('sla_settings'), {**data, 'business_holidays': 'Navidad'})
         self.assertContains(response, 'dd/mm/aaaa')
-        self.assertEqual(SlaSettings.objects.get(pk=1).business_end, time(14, 0))
+        self.assertEqual(SlaSettings.objects.get().business_end, time(14, 0))

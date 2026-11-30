@@ -110,10 +110,10 @@ class RequestSlaTests(TestCase):
                 'request_urgent_response_minutes': '30 min', 'request_urgent_resolve_minutes': '8 h', 'requests_enabled': 'on', 'requests_visible': 'on'}
         self.assertContains(self.client.get(reverse('sla_settings')), 'Plazos de las solicitudes de clientes')
         self.client.post(reverse('sla_settings'), data)
-        config = SlaSettings.objects.get(pk=1)
+        config = SlaSettings.objects.get()
         self.assertEqual((config.request_response_minutes, config.request_resolve_minutes, config.request_urgent_response_minutes,
                           config.requests_enabled, config.requests_visible), (240, 4320, 30, True, True))
         self.assertIsNotNone(config.requests_enabled_at)
         response = self.client.post(reverse('sla_settings'), {**data, 'request_response_minutes': '9 d'})
         self.assertContains(response, 'no puede tener más plazo')
-        self.assertEqual(SlaSettings.objects.get(pk=1).request_response_minutes, 240)
+        self.assertEqual(SlaSettings.objects.get().request_response_minutes, 240)

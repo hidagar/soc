@@ -57,9 +57,9 @@ class EvaluateTests(SlaCase):
         self.assertEqual(self.states(late), {'acknowledge': 'met', 'investigate': 'late', 'resolve': 'pending'})
 
     def test_only_cases_created_after_activation_count(self):
-        SlaSettings.objects.filter(pk=1).update(enabled_at=self.now - timedelta(minutes=10))
+        SlaSettings.objects.update(enabled_at=self.now - timedelta(minutes=10))
         self.assertEqual(sla.evaluate(self.incident(minutes_ago=60), self.now), [])
-        SlaSettings.objects.filter(pk=1).update(enabled=False)
+        SlaSettings.objects.update(enabled=False)
         self.assertEqual(sla.evaluate(self.incident(minutes_ago=5), self.now), [])
 
     def test_client_policy_overrides_the_global_one(self):
@@ -132,7 +132,7 @@ class EscalationTests(SlaCase):
         incident = self.incident('low', minutes_ago=25 * 60)  # baja: acuse 1 d
         sla.check(self.now)
         self.assertEqual(OperationalIssue.objects.get(key=f'sla:{incident.pk}:acknowledge').severity, 'warning')
-        SlaSettings.objects.filter(pk=1).update(enabled=False)
+        SlaSettings.objects.update(enabled=False)
         sla.check(self.now)
         self.assertFalse(OperationalIssue.objects.filter(key__startswith='sla:', active=True).exists())
 
@@ -165,7 +165,7 @@ class InterfaceTests(SlaCase):
         self.assertContains(self.client.get(reverse('incident_detail', args=[late.pk])), 'Plazos de atención')
 
     def test_without_activation_nothing_appears(self):
-        SlaSettings.objects.filter(pk=1).update(enabled=False)
+        SlaSettings.objects.update(enabled=False)
         self.incident(minutes_ago=30)
         page = self.client.get(reverse('work_queue'))
         self.assertNotContains(page, 'Plazo vencido o próximo')
@@ -198,13 +198,13 @@ class SettingsViewTests(TestCase):
                             'el acuse no puede ser posterior')
         self.assertFalse(SlaPolicy.objects.exists())
         self.client.post(self.url, {'action': 'global', 'enabled': 'on', **self.table()})
-        config = SlaSettings.objects.get(pk=1)
+        config = SlaSettings.objects.get()
         self.assertTrue(config.enabled)
         self.assertLess(timezone.now() - config.enabled_at, timedelta(minutes=1))
         self.assertEqual(SlaPolicy.objects.filter(client=None).count(), 4)
         started = config.enabled_at
         self.client.post(self.url, {'action': 'global', 'enabled': 'on', **self.table()})
-        self.assertEqual(SlaSettings.objects.get(pk=1).enabled_at, started)  # guardar otra vez no reinicia
+        self.assertEqual(SlaSettings.objects.get().enabled_at, started)  # guardar otra vez no reinicia
 
     def test_client_overrides_and_blank_rows_fall_back(self):
         self.client.force_login(self.admin)
