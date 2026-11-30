@@ -72,3 +72,19 @@ La misma clave firma las [versiones](deployment.md#versiones-firmadas) (`version
 
   Para subir o renovar la licencia, pega el texto completo. Se comprueba la firma antes de guardarlo; si no vale, no cambia nada. Todo queda en la auditoría (`license.updated` o `license.rejected`).
 - «Administración › Empresas» elige qué módulos de la licencia usa cada empresa. Todos marcados equivale a «los que traiga la licencia», también los que se añadan al renovar.
+
+## Panel central de instalaciones
+
+Solo en la instalación de quien vende: `SOC_PORTAL_VENDOR=1` en `/etc/soc-portal/portal.env`. Aparece «Administración › Instalaciones» (plataforma, `manage_security`; MFA reciente para firmar y crear tokens). Código: `core/central.py`, `core/central_client.py`.
+
+- **Registro:** cada instalación vendida con su nombre, titular, contacto, identificador e historial de licencias emitidas, que se pueden descargar.
+- **Emitir o renovar una licencia:**
+  - Con `SOC_PORTAL_VENDOR_KEY_FILE` (ruta de la clave privada en el servidor, 0600, legible por `socportal`), «Firmar y guardar» la firma en el panel.
+  - Sin ella, «Preparar la orden de firma» muestra el `licencia_firmar` exacto para tu ordenador y después se registra el texto pegado, tras comprobar la firma y que sea de esa instalación.
+  - Tener la clave en el servidor es más cómodo, pero quien controle ese servidor podría firmar licencias.
+- **Informe diario (opcional):**
+  - «Crear el token del informe» lo muestra una sola vez; el panel guarda solo su huella.
+  - En la instalación vendida, `SOC_PORTAL_CENTRAL_URL=https://<tu SOC>/central/informe/` y `SOC_PORTAL_CENTRAL_TOKEN=<token>`. Una vez al día envía su identificador, versión, estado e identificador de la licencia, y cuántos clientes, empresas y usuarios del SOC activos tiene. Nunca nombres ni datos de clientes.
+  - El primer informe liga el token a esa instalación: el mismo token desde otra devuelve 409. Una instalación desactivada no se acepta (401).
+- **Renovación automática:** la respuesta trae la licencia más reciente emitida para esa instalación si no es la que ya tiene. La instalación la comprueba (firma del fabricante y que sea suya) antes de guardarla; si no vale, la ignora y lo muestra en «Administración › Licencia».
+- El panel señala las licencias que caducan en 30 días y las instalaciones con más de 3 días sin informar.

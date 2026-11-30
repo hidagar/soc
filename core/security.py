@@ -235,7 +235,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'customer_exception_decision',  # aceptar un riesgo de configuración: también con MFA reciente
                    'whatsapp_settings',  # token del número de WhatsApp del servicio
                    'company_settings',  # marca y claves de los servicios de toda la instalación
-                   'license'}  # licencia de la instalación
+                   'license',  # licencia de la instalación
+                   'central_detail'}  # firmar licencias y crear tokens en el panel central
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -314,7 +315,7 @@ class SocSecurityMiddleware:
         tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
             'whatsapp_settings','audit_log','sla_settings','delivery_settings'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
-        platform_views={'audit_anchor_send','recovery','license','updates',
+        platform_views={'audit_anchor_send','recovery','license','updates','central','central_detail','central_license',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
             'tenants'}  # empresas de la instalación
         name_now = request.resolver_match.url_name if request.resolver_match else ''

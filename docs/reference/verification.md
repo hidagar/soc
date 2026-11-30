@@ -27,6 +27,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_browser.py](../../core/test_browser.py) | 5 |
 | [core/test_business_hours.py](../../core/test_business_hours.py) | 7 |
 | [core/test_campaigns.py](../../core/test_campaigns.py) | 6 |
+| [core/test_central.py](../../core/test_central.py) | 8 |
 | [core/test_change_control_lifecycle.py](../../core/test_change_control_lifecycle.py) | 11 |
 | [core/test_chat_alerts.py](../../core/test_chat_alerts.py) | 20 |
 | [core/test_chat_whatsapp_webhook.py](../../core/test_chat_whatsapp_webhook.py) | 13 |
@@ -262,3 +263,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0103_multiempresa_fase2.py](../../core/migrations/0103_multiempresa_fase2.py)
 - [core/migrations/0104_multiempresa_fase3.py](../../core/migrations/0104_multiempresa_fase3.py)
 - [core/migrations/0105_licencia.py](../../core/migrations/0105_licencia.py)
+- [core/migrations/0106_panel_central.py](../../core/migrations/0106_panel_central.py)

@@ -60,6 +60,7 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | `vulnerabilities` | 3600 | Avisos de vulnerabilidad |
 | `policy_proposals` | 21600 | Políticas propuestas |
 | `update_check` | 3600 | Comprobación de versiones |
+| `central_report` | 3600 | Informe al panel central |
 
 ## Unidades incluidas
 

@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from . import licensing
+from .central_client import status as central_status
 from .security import audit
 
 
@@ -41,4 +42,4 @@ def license_view(request):
     modules = [{'key': k, 'label': v, 'on': k in info.modules} for k, v in licensing.MODULES.items()]
     return render(request, 'license.html', {'info': info, 'label': licensing.STATE_LABELS[info.state], 'usage': usage,
                                             'modules': modules, 'row': row,
-                                            'has_keys': bool(licensing.public_keys())})
+                                            'has_keys': bool(licensing.public_keys()), 'central': central_status()})

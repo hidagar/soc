@@ -40,6 +40,7 @@ JOBS={
     'vulnerabilities':(3600,'Avisos de vulnerabilidad'),
     'policy_proposals':(21600,'Políticas propuestas'),
     'update_check':(3600,'Comprobación de versiones'),  # descarga como mucho una vez al día
+    'central_report':(3600,'Informe al panel central'),  # como mucho una vez al día y solo si está configurado
 }
 BUDGET=180
 
@@ -197,6 +198,9 @@ def execute(name):
     if name=='security_score':
         from .security_score import record as record_scores
         return record_scores()
+    if name=='central_report':
+        from .central_client import send as send_central_report
+        return send_central_report()
     if name=='update_check':
         from .updates import check as check_updates
         return check_updates()

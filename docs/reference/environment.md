@@ -17,6 +17,8 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_NATIVE_ENGINE_GATE` | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) |
 | `SOC_PORTAL_ALLOWED_HOSTS` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_ATTACHMENTS_MAX_MB` | [core/request_attachments.py](../../core/request_attachments.py) |
+| `SOC_PORTAL_CENTRAL_TOKEN` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_PORTAL_CENTRAL_URL` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_CLAMD_SOCKET` | [core/antivirus.py](../../core/antivirus.py) |
 | `SOC_PORTAL_CSRF_ORIGINS` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_DB_ENGINE` | [socportal/settings.py](../../socportal/settings.py) |
@@ -51,6 +53,8 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_PORTAL_UNIFI_KEY` | [core/unifi_cloud.py](../../core/unifi_cloud.py) |
 | `SOC_PORTAL_UPDATE_URL` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_VAULT_KEYS` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_PORTAL_VENDOR` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_PORTAL_VENDOR_KEY_FILE` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PUBLIC_ORIGIN` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_REPORT_EMAIL_BACKEND` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |

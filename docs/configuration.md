@@ -19,6 +19,10 @@ Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo 
 | SOC_PORTAL_LICENSE_PUBLIC_KEYS | Claves públicas Ed25519 en base64, separadas por comas | Se añaden a las de `core/license_keys.py`. |
 | SOC_PORTAL_DEMO | 1 o vacío | Instalación de demostración: aviso de datos ficticios, no sale ningún correo ni aviso y permite `demo_datos` ([despliegue](deployment.md#instalación-de-demostración)). Nunca en producción. |
 | SOC_PORTAL_UPDATE_URL | URL HTTPS | Dirección de `ultima.manifest`: comprobación diaria de versiones firmadas ([despliegue](deployment.md#versiones-firmadas)). Vacía: sin aviso (instalación por Git). |
+| SOC_PORTAL_VENDOR | 1 o vacío | Activa el panel central de instalaciones (solo en la instalación de quien vende; [licencias](licensing.md#panel-central-de-instalaciones)). |
+| SOC_PORTAL_VENDOR_KEY_FILE | Ruta privada | Clave Ed25519 del fabricante para firmar licencias desde el panel. Opcional: sin ella se firman fuera. |
+| SOC_PORTAL_CENTRAL_URL | URL HTTPS | En una instalación vendida: dirección del informe diario al panel central. |
+| SOC_PORTAL_CENTRAL_TOKEN | Secreto | Token de esa instalación (lo crea el panel central y se muestra una vez). |
 | SOC_PORTAL_SETUP_TOKEN_HASH | SHA-256 hexadecimal | Huella del código de primer arranque (lo escribe `install.sh`). Sin usuarios, activa `/primer-arranque/`; después no tiene efecto. |
 | SOC_PORTAL_MFA_REQUIRED | `1` normal; `0` únicamente en pruebas aisladas | No modificar en producción para arreglar un login. |
 | SOC_PORTAL_VAULT_KEYS | Claves Fernet «nueva,anterior» de la bóveda operativa | Opcional. Vacío: solo la clave derivada de SECRET_KEY (comportamiento previo). Ver rotación en [seguridad](security.md). |

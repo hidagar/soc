@@ -172,6 +172,10 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `primeros-pasos/` | `setup_checklist` | `first_run.checklist` |
 | `licencia/` | `license` | `license_views.license_view` |
 | `actualizaciones/` | `updates` | `update_views.updates_view` |
+| `central/` | `central` | `central.installations` |
+| `central/<int:pk>/` | `central_detail` | `central.installation_detail` |
+| `central/<int:pk>/licencias/<int:license_pk>/` | `central_license` | `central.license_download` |
+| `central/informe/` | `central_report` | `central.report` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `marca/<slug:tenant>/logo/<str:kind>.png` | `tenant_brand_logo` | `branding.logo` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |

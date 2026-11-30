@@ -83,6 +83,13 @@ SOC_LICENSE_REQUIRED = os.environ.get('SOC_PORTAL_LICENSE_REQUIRED', '') == '1'
 SOC_DEMO = os.environ.get('SOC_PORTAL_DEMO', '') == '1'
 # Dirección HTTPS de ultima.manifest (core/updates.py): sin ella no se comprueban versiones nuevas (instalación por Git).
 SOC_UPDATE_URL = os.environ.get('SOC_PORTAL_UPDATE_URL', '')
+# Panel central de instalaciones (core/central.py): solo en la instalación de quien vende. La clave privada en el
+# servidor es opcional (sin ella, se firma fuera con licencia_firmar y se registra el texto).
+SOC_VENDOR = os.environ.get('SOC_PORTAL_VENDOR', '') == '1'
+SOC_VENDOR_KEY_FILE = os.environ.get('SOC_PORTAL_VENDOR_KEY_FILE', '')
+# Informe diario opcional de esta instalación al panel central (versión, estado de la licencia y recuentos).
+SOC_CENTRAL_URL = os.environ.get('SOC_PORTAL_CENTRAL_URL', '')
+SOC_CENTRAL_TOKEN = os.environ.get('SOC_PORTAL_CENTRAL_TOKEN', '')
 SOC_LICENSE_PUBLIC_KEYS = os.environ.get('SOC_PORTAL_LICENSE_PUBLIC_KEYS', '')
 SOC_WAZUH_PROXY_KEY = os.environ.get('SOC_WAZUH_PROXY_KEY', '')
 # Claves Fernet de la bóveda «nueva,anterior»; vacío = solo la derivada de SECRET_KEY (comportamiento previo).

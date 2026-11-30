@@ -99,6 +99,41 @@ Fuente: [core/audit_models.py](../../core/audit_models.py).
 | `status` | CharField | max_length=12 |
 | `error` | CharField | max_length=240; blank=True |
 | `provider_id` | CharField | max_length=180; blank=True |
+## Installation
+
+Fuente: [core/central_models.py](../../core/central_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `name` | CharField | max_length=120 |
+| `licensee` | CharField | max_length=120 |
+| `contact_email` | EmailField | blank=True |
+| `installation_id` | UUIDField | null=True; blank=True; unique=True |
+| `notes` | TextField | blank=True |
+| `active` | BooleanField |  |
+| `created_at` | DateTimeField |  |
+| `token_hash` | CharField | max_length=64; blank=True; db_index=True |
+| `token_created_at` | DateTimeField | null=True; blank=True |
+| `last_report_at` | DateTimeField | null=True; blank=True |
+| `last_version` | CharField | max_length=20; blank=True |
+| `last_license_state` | CharField | max_length=20; blank=True |
+| `last_license_id` | CharField | max_length=40; blank=True |
+| `last_counts` | JSONField | blank=True |
+## IssuedLicense
+
+Fuente: [core/central_models.py](../../core/central_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `installation` | ForeignKey | → Installation; on_delete=models.CASCADE |
+| `license_id` | CharField | max_length=40; unique=True |
+| `license_text` | TextField |  |
+| `expires` | DateField |  |
+| `modules` | JSONField |  |
+| `max_clients` | PositiveIntegerField |  |
+| `max_tenants` | PositiveIntegerField |  |
+| `issued_at` | DateTimeField |  |
+| `issued_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
 ## ChatChannel
 
 Fuente: [core/chat_models.py](../../core/chat_models.py).

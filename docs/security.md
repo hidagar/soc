@@ -122,6 +122,10 @@ Una instalación nueva no tiene usuarios. `deploy/install.sh` genera un código 
 
 La licencia de la instalación se comprueba con Ed25519 contra las claves públicas de `core/license_keys.py` (y `SOC_PORTAL_LICENSE_PUBLIC_KEYS`). La clave privada del fabricante nunca está en el repositorio ni en los servidores vendidos. Una licencia que no verifica, de otra instalación o con contenido inválido no se guarda. Un módulo fuera de la licencia o de la empresa responde 403 en sus páginas y no aparece en el menú; la licencia nunca detiene la vigilancia, las listas servidas a firewalls ni los avisos configurados. Detalle en [licencias](licensing.md).
 
+## Panel central de instalaciones
+
+Solo con `SOC_PORTAL_VENDOR=1`; sin él, sus páginas y `/central/informe/` devuelven 404. Los tokens de informe se guardan como huella SHA-256, se muestran una vez y quedan ligados al primer identificador que informa. El punto de recepción limita los intentos fallidos, acota el tamaño (8 KB) y solo acepta recuentos y versiones con formato. Lo que envía una instalación no incluye datos de sus clientes. Una licencia recibida del panel se comprueba igual que una subida a mano. Detalle en [licencias](licensing.md#panel-central-de-instalaciones).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.
