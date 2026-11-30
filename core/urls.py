@@ -73,6 +73,7 @@ urlpatterns = [
     path('devices/<int:pk>/coverage/',network_views.coverage,name='device_coverage'),
     path('operations/networks/<int:pk>/requirements/',network_views.requirements,name='network_requirements'),
     path('reports/delivery-events/',delivery.delivery_webhook,name='delivery_webhook'),
+    path('reports/delivery-events/<slug:tenant>/',delivery.delivery_webhook,name='tenant_delivery_webhook'),
     path('operations/delivery/',delivery.delivery_status,name='delivery_status'),
     path('operations/delivery/settings/',delivery.delivery_settings,name='delivery_settings'),
     path('alerts/<int:pk>/acknowledge/',suite.acknowledge,name='acknowledge_alert'),

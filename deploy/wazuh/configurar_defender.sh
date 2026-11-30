@@ -12,7 +12,8 @@
 #   deploy/wazuh/agente_defender.conf.example, y vigilancia en tiempo real de los puntos de arranque automático
 #   y de acceso, deploy/wazuh/agente_integridad.conf.example). Se puede repetir: añade solo lo que falte.
 #   Los agentes que se instalen con ese grupo leen Defender.
-#   Pertenecer al grupo no asigna el equipo al cliente en el portal: se asigna en «Antivirus de equipos».
+#   Pertenecer al grupo no asigna el equipo al cliente en el portal: se asigna en «Antivirus de equipos». El grupo
+#   añade la etiqueta soc.cliente=CODIGO, con la que el portal propone el cliente y la empresa de ese cliente lo ve.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -108,6 +109,24 @@ configure_group() {
     chown wazuh:wazuh "$conf" 2>/dev/null || true
     chmod 0660 "$conf"
     echo "Grupo $group: añadida la vigilancia en tiempo real (integridad de archivos). Los agentes la reciben en unos minutos."
+  fi
+  if grep -q 'soc-etiqueta' "$conf" 2>/dev/null; then
+    echo "El grupo $group ya declara el cliente $code a sus agentes."
+  else
+    # Etiqueta que viaja en cada evento: el portal la usa para proponer el cliente de un agente sin asignar (y para que
+    # la empresa de ese cliente lo vea). No asigna nada por sí sola.
+    mkdir -p "$BACKUPS" && cp -p "$conf" "$BACKUPS/$group-agent.conf.$(date +%Y%m%d-%H%M%S)"
+    cat >> "$conf" <<ETIQUETA
+<!-- soc-etiqueta: cliente del portal que declaran los agentes de este grupo -->
+<agent_config>
+  <labels>
+    <label key="soc.cliente">$code</label>
+  </labels>
+</agent_config>
+ETIQUETA
+    chown wazuh:wazuh "$conf" 2>/dev/null || true
+    chmod 0660 "$conf"
+    echo "Grupo $group: sus agentes declaran el cliente $code (lo verás en «Agentes sin asignar»)."
   fi
   cat <<EOF
 

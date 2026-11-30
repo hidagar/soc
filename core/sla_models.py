@@ -8,8 +8,9 @@ SEVERITIES = (('critical', 'Crítica'), ('high', 'Alta'), ('medium', 'Media'), (
 
 
 class SlaSettings(models.Model):
-    """Fila única (pk=1). Solo cuentan los casos creados desde `enabled_at`: activar los plazos no
-    convierte en vencidos los casos que ya estaban abiertos."""
+    """Una fila por empresa (multiempresa, fase 3; la de la plataforma puede no tener empresa si es anterior). Solo
+    cuentan los casos creados desde `enabled_at`: activar los plazos no convierte en vencidos los casos abiertos."""
+    tenant = models.OneToOneField('core.Tenant', on_delete=models.CASCADE, null=True, blank=True, related_name='sla_settings')
     enabled = models.BooleanField(default=False)
     enabled_at = models.DateTimeField(null=True, blank=True)
     # Solicitudes de clientes: plazos de primera respuesta y de resolución, normales y urgentes (minutos).
@@ -33,8 +34,10 @@ class SlaSettings(models.Model):
 
 
 class SlaPolicy(models.Model):
-    """Objetivos en minutos desde que el caso entra en el SOC. Sin cliente: valor global de esa gravedad."""
+    """Objetivos en minutos desde que el caso entra en el SOC. Sin cliente: valor general de esa gravedad en la
+    empresa `tenant` (vacía: la plataforma, como antes de la fase 3)."""
     client = models.ForeignKey('core.Client', null=True, blank=True, on_delete=models.CASCADE, related_name='sla_policies')
+    tenant = models.ForeignKey('core.Tenant', null=True, blank=True, on_delete=models.CASCADE, related_name='sla_policies')
     severity = models.CharField(max_length=12, choices=SEVERITIES)
     acknowledge_minutes = models.PositiveIntegerField()
     investigate_minutes = models.PositiveIntegerField()
@@ -42,5 +45,6 @@ class SlaPolicy(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['severity'], condition=Q(client=None), name='unique_global_sla'),
+        constraints = [models.UniqueConstraint(fields=['severity'], condition=Q(client=None, tenant=None), name='unique_global_sla'),
+                       models.UniqueConstraint(fields=['tenant', 'severity'], condition=Q(client=None), name='unique_tenant_sla'),
                        models.UniqueConstraint(fields=['client', 'severity'], name='unique_client_sla')]

@@ -68,11 +68,11 @@ class MultiTenantTests(TestCase):
 
     def test_installation_pages_are_only_for_the_platform(self):
         self.login(self.acme_manager)
-        for name in ('recovery', 'tenants', 'sla_settings', 'delivery_settings', 'soc_reputation'):
+        for name in ('recovery', 'tenants', 'soc_reputation'):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 403)
         # Fase 2: marca, correo, WhatsApp y auditoría son de cada empresa (test_multitenant_independence.py).
-        for name in ('mail_settings', 'audit_log', 'company_settings', 'whatsapp_settings'):
+        for name in ('mail_settings', 'audit_log', 'company_settings', 'whatsapp_settings', 'sla_settings', 'delivery_settings'):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
         self.assertEqual(self.client.get('/admin/').status_code, 403)
@@ -171,8 +171,9 @@ class MultiTenantTests(TestCase):
         page = self.client.get(reverse('endpoints'))
         self.assertNotContains(page, 'PC-SIN-ASIGNAR')
         agent = EndpointAgent._base_manager.get(agent_id='501')
-        self.assertEqual(self.client.post(reverse('endpoints'), {'action': 'assign', 'agent': agent.pk,
-                                                                 'client': self.client_b.pk}).status_code, 403)
+        self.client.post(reverse('endpoints'), {'action': 'assign', 'agent': agent.pk, 'client': self.client_b.pk})
+        agent.refresh_from_db()
+        self.assertEqual(agent.status, 'pending')  # no declara ningún cliente de la empresa: solo lo asigna la plataforma
 
     def test_tenants_page(self):
         self.login(self.platform_manager)

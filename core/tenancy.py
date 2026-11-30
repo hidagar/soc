@@ -236,3 +236,31 @@ def by_tenant(items, client_of):
         tenant = tenants.get(tenant_id)
         out.append((None if tenant is None or tenant.is_platform else tenant, rows))
     return out
+
+
+def all_tenants():
+    """Todas las empresas (la plataforma primero), para los trabajos que van empresa por empresa."""
+    from .models import Tenant
+    return list(Tenant.objects.order_by('-is_platform', 'pk'))
+
+
+def quota_error(tenant, kind, exclude_user=None):
+    """Mensaje si la empresa ya llegó a su cuota de clientes activos (`clients`) o de usuarios del SOC activos
+    (`staff`); '' si cabe uno más o no tiene límite (0). La plataforma no tiene cuotas."""
+    from .models import Client, StaffAccess, Tenant
+    if tenant is not None and not hasattr(tenant, 'max_clients'):
+        tenant = Tenant.objects.filter(pk=tenant).first()
+    if tenant is None or tenant.is_platform:
+        return ''
+    if kind == 'clients':
+        limit, used = tenant.max_clients, Client._base_manager.filter(tenant=tenant, active=True).count()
+        label = 'clientes activos'
+    else:
+        rows = StaffAccess.objects.filter(tenant=tenant, user__is_active=True).exclude(role='customer')
+        if exclude_user is not None:
+            rows = rows.exclude(user=exclude_user)
+        limit, used = tenant.max_staff, rows.count()
+        label = 'usuarios del SOC activos'
+    if limit and used >= limit:
+        return f'{tenant.name} ya tiene {used} {label}, el máximo contratado. Pide a la plataforma ampliar la cuota.'
+    return ''

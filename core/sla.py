@@ -5,6 +5,9 @@ Hitos, guardados en la incidencia la primera vez que ocurren (`record`):
 - diagnóstico: primer avance documentado (nota, acción, tarea para el cliente o comprobación de la guía);
 - resolución: la incidencia se marca resuelta; si se reabre, vuelve a contar.
 
+Multiempresa (fase 3): cada empresa tiene sus plazos, su horario y sus objetivos generales; `config` y
+`policies` usan la empresa activa o la indicada, y los trabajos recorren las empresas una a una.
+
 El reloj es continuo (24x7) desde que el caso entra en el SOC (`created_at`) y no se detiene mientras se
 espera al cliente. Solo cuentan los casos creados después de activar los plazos.
 
@@ -18,6 +21,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .models import Incident, IncidentUpdate, OperationalIssue, SlaPolicy, SlaSettings
+from .tenancy import ACTIVE
 
 MILESTONES = (('acknowledge', 'Acuse', 'acknowledged_at'), ('investigate', 'Diagnóstico', 'investigated_at'),
               ('resolve', 'Resolución', 'resolved_at'))
@@ -31,16 +35,32 @@ STATE_LABELS = {'met': 'Cumplido', 'late': 'Cumplido fuera de plazo', 'breached'
 WAITING_TASK_STATUSES = ('pending', 'rework')  # la actuación está en manos del cliente
 
 
-def config():
-    return SlaSettings.objects.filter(pk=1).first()
+def config(tenant=ACTIVE):
+    """Plazos de la empresa activa (o de `tenant`). Una empresa sin fila los tiene desactivados."""
+    from .tenancy import own_row
+    return own_row(SlaSettings, tenant)
 
 
-def policies():
+def general_policies(tenant=ACTIVE):
+    """Objetivos generales (sin cliente) de una empresa; los de la plataforma pueden no tener empresa."""
+    from django.db.models import Q
+    from .tenancy import active_tenant, is_platform
+    tenant = active_tenant.get() if tenant is ACTIVE else tenant
+    rows = SlaPolicy.objects.filter(client=None)
+    return rows.filter(Q(tenant__is_platform=True) | Q(tenant__isnull=True)) if is_platform(tenant) else rows.filter(tenant=tenant)
+
+
+def policies(tenant=ACTIVE):
     """{(cliente o None, gravedad): (acuse, diagnóstico, resolución)} con los valores por defecto debajo."""
     table = {(None, severity): values for severity, values in DEFAULTS.items()}
-    for row in SlaPolicy.objects.all():
+    for row in list(general_policies(tenant)) + list(SlaPolicy.objects.filter(client__isnull=False)):
         table[(row.client_id, row.severity)] = (row.acknowledge_minutes, row.investigate_minutes, row.resolve_minutes)
     return table
+
+
+def _tenant_of(incident):
+    from .tenancy import client_tenant
+    return client_tenant(incident.client) if incident.client_id else None
 
 
 def targets(incident, table):
@@ -79,10 +99,12 @@ def parse_duration(text):
 def evaluate(incident, now=None, table=None, settings_row=None):
     """Estado de cada hito: [{key, label, target, deadline, done_at, state, state_label}]; [] si no aplica."""
     now = now or timezone.now()
-    settings_row = settings_row if settings_row is not None else config()
+    if settings_row is None or table is None:
+        tenant = _tenant_of(incident)
+        settings_row = settings_row if settings_row is not None else config(tenant)
+        table = table or policies(tenant)
     if not applies(incident, settings_row):
         return []
-    table = table or policies()
     from . import business_hours
     # Las incidencias altas y críticas cuentan siempre las 24 horas.
     calendar = (business_hours.calendar_for(settings_row)
@@ -154,7 +176,7 @@ def record(incident, *milestones, now=None):
                 setattr(incident, fields[key], now)
 
 
-def sync_waiting(now=None, settings_row=None):
+def sync_waiting(now=None, settings_row=None, tenant=None):
     """Anota cuándo empieza y termina la espera del cliente en cada incidencia abierta. Devuelve los cambios.
 
     Una incidencia espera al cliente mientras tenga una actuación publicada en su portal pendiente de
@@ -163,11 +185,17 @@ def sync_waiting(now=None, settings_row=None):
     from . import business_hours
     from .models import CustomerTask
     now = now or timezone.now()
-    settings_row = settings_row if settings_row is not None else config()
+    if tenant is None:
+        from .tenancy import all_tenants, platform
+        if settings_row is None:  # trabajo: cada empresa con sus plazos
+            return sum(sync_waiting(now, None, t) for t in all_tenants())
+        tenant = settings_row.tenant if settings_row.tenant_id else platform()
+    settings_row = settings_row if settings_row is not None else config(tenant)
     if not (settings_row and settings_row.enabled and settings_row.enabled_at and settings_row.pause_incidents_waiting):
         return 0
     calendar = business_hours.calendar_for(settings_row)
-    open_cases = Incident._base_manager.exclude(status='resolved').filter(created_at__gte=settings_row.enabled_at)
+    open_cases = Incident._base_manager.exclude(status='resolved').filter(created_at__gte=settings_row.enabled_at,
+                                                                         client__tenant=tenant)
     waiting = set(CustomerTask._base_manager.filter(incident__in=open_cases, visible=True, status__in=WAITING_TASK_STATUSES)
                   .values_list('incident_id', flat=True))
     changed = 0
@@ -176,7 +204,7 @@ def sync_waiting(now=None, settings_row=None):
     for incident in open_cases.filter(sla_waiting_since__isnull=False).exclude(pk__in=waiting):
         changed += _end_waiting(incident, now, calendar)
     # Al resolverse el caso, la espera en curso termina.
-    for incident in Incident._base_manager.filter(status='resolved', sla_waiting_since__isnull=False):
+    for incident in Incident._base_manager.filter(status='resolved', sla_waiting_since__isnull=False, client__tenant=tenant):
         changed += _end_waiting(incident, incident.resolved_at or now, calendar)
     return changed
 
@@ -191,34 +219,43 @@ def _end_waiting(incident, end, calendar):
 
 def check(now=None):
     """Escalado: registra cada plazo que vence una sola vez y mantiene sus avisos al día."""
-    from .operations import set_issue
-    from .security import audit
+    from .tenancy import all_tenants, using
     now = now or timezone.now()
-    settings_row = config()
-    sync_waiting(now, settings_row)
     active = set(OperationalIssue._base_manager.filter(active=True, key__startswith='sla:').values_list('key', flat=True))
     breached = set()
-    if settings_row and settings_row.enabled and settings_row.enabled_at:
-        table = policies()
-        for incident in (Incident._base_manager.exclude(status='resolved').filter(created_at__gte=settings_row.enabled_at)
-                         .select_related('client', 'device')):
-            for row in evaluate(incident, now, table, settings_row):
-                if row['state'] != 'breached':
-                    continue
-                key = f"sla:{incident.pk}:{row['key']}"
-                breached.add(key)
-                if row['key'] not in incident.sla_breaches:
-                    incident.sla_breaches = {**incident.sla_breaches, row['key']: now.isoformat()}
-                    Incident._base_manager.filter(pk=incident.pk).update(sla_breaches=incident.sla_breaches)
-                    IncidentUpdate.objects.create(incident=incident, text=f"Plazo de {row['label'].lower()} vencido: el "
-                                                  f"objetivo era {row['target_label']} desde la entrada del caso.")
-                    audit('incident.sla_breached', incident, {'status': row['key']})
-                set_issue(key, f"Plazo de {row['label'].lower()} vencido · {incident.client.name}: {incident.title[:120]}",
-                          device=incident.device, now=now,
-                          severity='critical' if incident.severity in ('high', 'critical') else 'warning',
-                          details=f"Gravedad {incident.get_severity_display().lower()}: objetivo de {row['target_label']}, "
-                                  f"venció el {timezone.localtime(row['deadline']):%d/%m/%Y %H:%M}. Revisar en la bandeja de trabajo.")
+    for tenant in all_tenants():  # cada empresa con sus plazos, su horario y sus objetivos; su auditoría
+        with using(tenant):
+            _check_tenant(tenant, now, breached)
     stale = active - breached
     if stale:
         OperationalIssue._base_manager.filter(key__in=stale, active=True).update(active=False, resolved_at=now)
     return len(breached)
+
+
+def _check_tenant(tenant, now, breached):
+    from .operations import set_issue
+    from .security import audit
+    settings_row = config(tenant)
+    sync_waiting(now, settings_row, tenant)
+    if not (settings_row and settings_row.enabled and settings_row.enabled_at):
+        return
+    table = policies(tenant)
+    for incident in (Incident._base_manager.exclude(status='resolved')
+                     .filter(created_at__gte=settings_row.enabled_at, client__tenant=tenant)
+                     .select_related('client', 'device')):
+        for row in evaluate(incident, now, table, settings_row):
+            if row['state'] != 'breached':
+                continue
+            key = f"sla:{incident.pk}:{row['key']}"
+            breached.add(key)
+            if row['key'] not in incident.sla_breaches:
+                incident.sla_breaches = {**incident.sla_breaches, row['key']: now.isoformat()}
+                Incident._base_manager.filter(pk=incident.pk).update(sla_breaches=incident.sla_breaches)
+                IncidentUpdate.objects.create(incident=incident, text=f"Plazo de {row['label'].lower()} vencido: el "
+                                              f"objetivo era {row['target_label']} desde la entrada del caso.")
+                audit('incident.sla_breached', incident, {'status': row['key']})
+            set_issue(key, f"Plazo de {row['label'].lower()} vencido · {incident.client.name}: {incident.title[:120]}",
+                      device=incident.device, client=incident.client_id, now=now,
+                      severity='critical' if incident.severity in ('high', 'critical') else 'warning',
+                      details=f"Gravedad {incident.get_severity_display().lower()}: objetivo de {row['target_label']}, "
+                              f"venció el {timezone.localtime(row['deadline']):%d/%m/%Y %H:%M}. Revisar en la bandeja de trabajo.")

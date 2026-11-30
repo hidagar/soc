@@ -76,6 +76,16 @@ class ClientForm(StyledModelForm):
             raise forms.ValidationError("Ese identificador ya está en uso. Elige otro.")
         return code
 
+    def clean(self):
+        values = super().clean()
+        # Cuota de la empresa (multiempresa, fase 3): al crear un cliente o al reactivarlo.
+        if values.get("active", True) and (self.instance.pk is None or not self.instance.active):
+            from .tenancy import quota_error
+            message = quota_error(self.instance.tenant_id, "clients")
+            if message:
+                raise forms.ValidationError(message)
+        return values
+
     def validate_unique(self):
         exclude = self._get_validation_exclusions()
         exclude.add("code")  # comprobado en clean_code con todas las empresas

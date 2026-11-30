@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #112 y #113** (multiempresa, fases 1 y 2, migraciones 0102 y 0103) con el comando habitual sobre `origin/producto/multiempresa-fase2`, que incluye las dos. Con una sola empresa no cambia nada: la marca, el correo, WhatsApp y la auditoría existentes pasan a la plataforma. Comprobar que todos los usuarios siguen viendo lo mismo y que llega un correo de prueba.
+2. **Desplegar #114** (multiempresa, fase 3, migración 0104) con el comando habitual sobre `origin/producto/multiempresa-fase3`. Con una sola empresa no cambia nada; los plazos, el horario y el webhook de SendGrid actuales pasan a la plataforma. Después, repetir `sudo deploy/wazuh/configurar_defender.sh --grupo CODIGO` en los grupos ya creados para añadir la etiqueta del cliente.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -79,7 +79,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 | Activar los plazos de atención (SLA) y los de las solicitudes | Bloque 5, 30/10; 13/11 | Desactivados hasta activarlos en «Plazos de atención». Revisar antes los valores de las solicitudes (8 h y 5 días; urgentes, 1 h y 1 día). |
 | Configurar el horario laboral | 13/11 | Jornada, días y festivos de Baleares del año; decidir si se aplica a urgentes y a incidencias medias y bajas. |
 | Decidir si se activa la pausa de las incidencias | 13/11 | Casilla en «Plazos de atención», desactivada por defecto. |
-| Probar una segunda empresa tras desplegar #112 y #113 | Multiempresa, 29/11 y 30/11 | En «Administración › Empresas», crear una empresa de prueba con su correo de operaciones y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia, usuario ni evento de auditoría de ib-red, que ve una marca neutra con su nombre, que su «Correo del SOC» y su «WhatsApp del SOC» están vacíos y que no entra en copias, plazos ni Wazuh general. Subir un logo y comprobar que la plataforma sigue con el suyo. Después, desactivarla. |
+| Probar una segunda empresa tras desplegar #114 | Multiempresa, 29/11 y 30/11 | En «Administración › Empresas», crear una empresa de prueba con su correo de operaciones y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia, usuario ni evento de auditoría de ib-red, que ve una marca neutra con su nombre, que su «Correo del SOC» y su «WhatsApp del SOC» están vacíos y que sus «Plazos de atención» empiezan desactivados, que no entra en copias ni Wazuh general y que una cuota de clientes en «Empresas» impide crear uno más. Subir un logo y comprobar que la plataforma sigue con el suyo. Después, desactivarla. |
 | Dominio propio de una empresa | Multiempresa, 30/11 | Solo cuando un cliente lo pida: DNS al servidor, dominio en `SOC_PORTAL_ALLOWED_HOSTS` y `SOC_PORTAL_CSRF_ORIGINS`, certificado y sitio en el proxy, y después «Dirección pública» en «Empresas». [Configuración](configuration.md#empresas-dominio-propio-y-correo-de-operaciones). |
 | Revisar la marca tras desplegar #111 | Ajustes de la empresa, 29/11 | En «Ajustes de la empresa», comprobar que todo sigue como ib-red (nada cambia sin ajustes). Opcional: pasar las claves del `.env` al panel una a una y comprobar que el servicio sigue funcionando; después se pueden quitar del `.env`. |
 | Preparar WhatsApp Business en Meta para el servicio | WhatsApp, 29/11 | Empresa verificada en Meta Business, aplicación con WhatsApp, número dedicado (no puede estar en la aplicación del móvil), usuario del sistema con token sin caducidad y la plantilla `aviso_urgente_soc` aprobada (texto en [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook)). Después, «Administración › WhatsApp del SOC» y «Comprobar con Meta». Probar con un número propio antes que con clientes. Meta cobra por conversación. |
@@ -179,12 +179,12 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 - Modo demostración con datos ficticios.
 - Hecho el 29/11: multiempresa, fase 1 (empresas, aislamiento de clientes, usuarios y datos, nivel plataforma, página «Empresas»).
 - Hecho el 30/11: multiempresa, fase 2 (marca, bot de Telegram, SendGrid, WhatsApp, dominio, correo de operaciones y auditoría por empresa).
-- Multiempresa, fase 3:
-  - plazos de atención, horario laboral y webhook de eventos de SendGrid por empresa (hoy de la plataforma; las cuentas propias de SendGrid no comprueban aún su webhook de eventos firmado);
-  - asignar agentes sin cliente por el grupo de Wazuh de cada empresa (hoy solo la plataforma) y objetos de Wazuh con el nombre de la empresa;
+- Hecho el 30/11: multiempresa, fase 3 (avisos por cliente, plazos y horario, webhook de SendGrid, agentes por etiqueta y cuotas por empresa).
+- Multiempresa, siguiente:
   - alta automática del dominio de una empresa (hoy `ALLOWED_HOSTS`, `SOC_PORTAL_CSRF_ORIGINS` y proxy a mano);
-  - cuotas por empresa y decidir si la reputación propia se comparte entre empresas (hoy es de toda la instalación y solo publica IPs);
-  - Q-Feeds y CrowdSec propios por empresa, si alguna los pide (hoy de la instalación).
+  - Q-Feeds y CrowdSec propios por empresa, si alguna los pide (hoy de la instalación);
+  - copias y restauración de una sola empresa (hoy de toda la instalación);
+  - avisos de MFA fallidos de un usuario de otra empresa: hoy los ve la plataforma (sin datos de clientes).
 
 ### Ideas propuestas sin empezar
 - Aviso de equipos nuevos en la red.

@@ -97,7 +97,7 @@ def _staff_groups(user, global_access):
             _item("Usuarios y permisos", "staff", ["staff_edit", "mfa_reset"],
                   visible=global_access and perm("core.manage_security")),
             _item("Auditoría", "audit_log", visible=global_access and perm("core.manage_security")),
-            _item("Plazos de atención", "sla_settings", visible=platform and perm("core.manage_operations")),
+            _item("Plazos de atención", "sla_settings", visible=global_access and perm("core.manage_operations")),
             _item("Empresas", "tenants", visible=platform and perm("core.manage_security")),
             _item("Ajustes de la empresa", "company_settings", visible=global_access and perm("core.manage_connections")),
             _item("WhatsApp del SOC", "whatsapp_settings", visible=global_access and perm("core.manage_connections")),

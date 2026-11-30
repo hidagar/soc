@@ -84,14 +84,13 @@ Una instalación puede dar servicio a varias empresas (integradores o MSSP), cad
 - **Filas sin cliente** (avisos de la plataforma, bloqueos para todos los clientes): solo las ve quien opera la plataforma (`platform_scope`), nunca otra empresa.
 - **Dos niveles:** `tenant_wide` (todos los clientes de su empresa: gestionar sus usuarios, crear clientes, dar acceso al portal y, desde la fase 2, su marca, su bot de Telegram, su SendGrid, su WhatsApp y su auditoría) y `platform_access` (superusuario o gestor de todos los clientes de la empresa plataforma). Solo el segundo abre lo que es de toda la instalación:
   - copias y recuperación;
-  - plazos de atención y eventos de entrega (webhook de SendGrid);
   - la cadena de auditoría completa y su ancla diaria;
   - claves de Q-Feeds, CrowdSec, NVD y continuidad, y la página «Empresas»;
   - trabajos y versión en «Salud del SOC»;
   - Wazuh general (rol de lectura de todos los índices);
   - reputación propia del SOC y bloqueos para todos los clientes;
   - suscripciones de CrowdSec;
-  - asignar agentes sin cliente y la administración técnica.
+  - asignar agentes sin cliente que no declaran uno de sus clientes, y la administración técnica.
 - **Wazuh:** un usuario con todos los clientes de otra empresa entra por el panel de cada cliente de su empresa, como los usuarios limitados.
 - **Usuarios:** un gestor ve y edita solo los usuarios de su empresa; los que crea son de su empresa y solo puede asignarles clientes de ella. La plataforma elige la empresa al crear un usuario. Los responsables elegibles en incidencias y acciones son de la empresa del cliente.
 - **Clientes:** se crean en la empresa de quien los da de alta; el código se comprueba en todas las empresas, porque nombra los grupos de Wazuh de la instalación.
@@ -107,6 +106,12 @@ Cada empresa tiene lo suyo y nunca usa ni ve lo de otra (migración 0103, `core/
 - **WhatsApp** (`WhatsAppSettings.tenant`): cada empresa su número; sin él, sus clientes no reciben avisos por WhatsApp.
 - **Dominio propio** (`Tenant.public_origin`, solo HTTPS, sin ruta, distinto del de la instalación y de otras empresas): enlaces de correos, informes, invitaciones y portal. Lo configura la plataforma en «Empresas» y exige añadirlo a `SOC_PORTAL_ALLOWED_HOSTS` y al proxy con su certificado. Lo que conecta un equipo (VPN, listas de bloqueo, relé de logs, exportaciones de Zenarmor y Q-Feeds) usa siempre el dominio de la instalación (`installation_origin`).
 - **Avisos internos** (solicitudes nuevas, decisiones de clientes, incidencias críticas de sus equipos): al correo de operaciones de la empresa del cliente (`Tenant.operational_email`); los de la plataforma y los de filas sin cliente, al de «Copias y recuperación». Un envío agrupa solo los de una empresa.
+- **Avisos de «Salud del SOC»** (fase 3): cada aviso guarda su cliente (`OperationalIssue.client`: el del equipo o el del caso). Los de plazos de incidencias y solicitudes, informes y avisos urgentes de un cliente solo los ve su empresa; los que no tienen cliente (servicios, copias, discos, Q-Feeds), solo la plataforma. Antes de la fase 3, los avisos de plazos de solicitudes y de casos sin equipo quedaban sin cliente y la plataforma veía los de otras empresas.
+- **Plazos y horario** (fase 3, `SlaSettings.tenant`, `SlaPolicy.tenant`): cada empresa activa y ajusta los suyos; el trabajo de plazos recorre las empresas una a una con su configuración y deja la auditoría en cada empresa.
+- **Webhook de eventos de SendGrid** (fase 3, `DeliverySettings.tenant`): la plataforma en `/reports/delivery-events/` (también recibe los de las empresas que envían por su cuenta) y cada empresa con cuenta propia en `/reports/delivery-events/<empresa>/`, firmado con su clave, que solo actualiza envíos de sus clientes. El recordatorio de avisos urgentes sin atender usa el umbral de la empresa de cada cliente.
+- **Agentes sin asignar** (fase 3): una empresa ve y asigna solo los que declaran (etiqueta `soc.cliente` del grupo de Wazuh) el código de uno de sus clientes activos, y solo a ese cliente. La etiqueta la puede escribir quien controla el equipo: propone, no asigna; nombre, IP y fechas de un agente sin asignar no son datos de ningún cliente.
+- **Cuotas** (fase 3, `Tenant.max_clients`, `Tenant.max_staff`; 0 es sin límite): las fija la plataforma en «Empresas» y se comprueban al crear o reactivar un cliente y al crear o activar un usuario del SOC (no cuentan las cuentas del portal).
+- **Reputación propia y listas compartidas:** siguen siendo de la instalación. Solo publican IPs observadas atacando, sin cliente ni evidencia, y mejoran con más empresas; decisión de la fase 3.
 - **Auditoría:** cada evento guarda la empresa del actor o la que fijó el trabajo (`AuditEvent.tenant`, fuera de la huella para no cambiar la cadena firmada). Un gestor ve solo los de su empresa y no ve la cadena ni el ancla; la plataforma ve todos. Los eventos anteriores a la fase 2 quedan en la plataforma.
 
 ## Ajustes de la empresa

@@ -235,6 +235,7 @@ Fuente: [core/endpoint_models.py](../../core/endpoint_models.py).
 | `retired_at` | DateTimeField | null=True; blank=True |
 | `first_seen_at` | DateTimeField |  |
 | `last_seen_at` | DateTimeField |  |
+| `claimed_code` | CharField | max_length=40; blank=True; db_index=True |
 | `defender_seen_at` | DateTimeField | null=True; blank=True |
 | `health_at` | DateTimeField | null=True; blank=True |
 | `realtime_enabled` | BooleanField | null=True; blank=True |
@@ -518,6 +519,7 @@ Fuente: [core/improvement_models.py](../../core/improvement_models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `public_key` | TextField | blank=True |
 | `enabled` | BooleanField |  |
 | `ack_minutes` | PositiveIntegerField |  |
@@ -1427,11 +1429,12 @@ Fuente: [core/operations_models.py](../../core/operations_models.py).
 
 Fuente: [core/operations_models.py](../../core/operations_models.py).
 
-Ámbito declarado: `'device__site__client_id'`. Ver manager/middleware para aplicación.
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
 | `device` | ForeignKey | → 'core.Device'; on_delete=models.CASCADE; null=True; blank=True |
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE; null=True; blank=True |
 | `key` | CharField | max_length=120; unique=True |
 | `title` | CharField | max_length=240 |
 | `severity` | CharField | max_length=16 |
@@ -1696,6 +1699,7 @@ Fuente: [core/sla_models.py](../../core/sla_models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `enabled` | BooleanField |  |
 | `enabled_at` | DateTimeField | null=True; blank=True |
 | `requests_enabled` | BooleanField |  |
@@ -1720,6 +1724,7 @@ Fuente: [core/sla_models.py](../../core/sla_models.py).
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
 | `client` | ForeignKey | → 'core.Client'; null=True; blank=True; on_delete=models.CASCADE |
+| `tenant` | ForeignKey | → 'core.Tenant'; null=True; blank=True; on_delete=models.CASCADE |
 | `severity` | CharField | max_length=12 |
 | `acknowledge_minutes` | PositiveIntegerField |  |
 | `investigate_minutes` | PositiveIntegerField |  |
@@ -1737,6 +1742,8 @@ Fuente: [core/tenant_models.py](../../core/tenant_models.py).
 | `active` | BooleanField |  |
 | `public_origin` | URLField | max_length=200; blank=True |
 | `operational_email` | EmailField | blank=True |
+| `max_clients` | PositiveIntegerField |  |
+| `max_staff` | PositiveIntegerField |  |
 | `created_at` | DateTimeField |  |
 ## ThreatIndicator
 

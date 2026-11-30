@@ -86,7 +86,8 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_menu_search.py](../../core/test_menu_search.py) | 5 |
 | [core/test_monthly_report.py](../../core/test_monthly_report.py) | 15 |
 | [core/test_multitenant.py](../../core/test_multitenant.py) | 13 |
-| [core/test_multitenant_independence.py](../../core/test_multitenant_independence.py) | 15 |
+| [core/test_multitenant_independence.py](../../core/test_multitenant_independence.py) | 16 |
+| [core/test_multitenant_phase3.py](../../core/test_multitenant_phase3.py) | 13 |
 | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) | 1 |
 | [core/test_navigation.py](../../core/test_navigation.py) | 3 |
 | [core/test_network_coverage.py](../../core/test_network_coverage.py) | 20 |
@@ -255,3 +256,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0101_ajustes_empresa.py](../../core/migrations/0101_ajustes_empresa.py)
 - [core/migrations/0102_multiempresa.py](../../core/migrations/0102_multiempresa.py)
 - [core/migrations/0103_multiempresa_fase2.py](../../core/migrations/0103_multiempresa_fase2.py)
+- [core/migrations/0104_multiempresa_fase3.py](../../core/migrations/0104_multiempresa_fase3.py)

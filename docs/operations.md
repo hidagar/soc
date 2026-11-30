@@ -31,7 +31,7 @@ El silencio global se compara con la misma franja horaria de los 7 días anterio
 
 ## Plazos de atención (SLA)
 
-Administración → «Plazos de atención» (acceso global y permiso de operaciones) fija, por gravedad, tres objetivos desde que el caso entra en el SOC: **acuse** (alguien lo asume, se le asigna responsable o pasa a investigación), **diagnóstico** (primer avance documentado: nota, acción, tarea para el cliente o comprobación de la guía) y **resolución**. Valores iniciales:
+Administración → «Plazos de atención» (acceso a todos los clientes de la empresa y permiso de operaciones; cada empresa tiene sus plazos, su horario y sus objetivos generales, y una empresa nueva empieza con los plazos desactivados) fija, por gravedad, tres objetivos desde que el caso entra en el SOC: **acuse** (alguien lo asume, se le asigna responsable o pasa a investigación), **diagnóstico** (primer avance documentado: nota, acción, tarea para el cliente o comprobación de la guía) y **resolución**. Valores iniciales:
 
 | Gravedad | Acuse | Diagnóstico | Resolución |
 |---|---|---|---|

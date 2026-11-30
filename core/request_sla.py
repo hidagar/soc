@@ -16,13 +16,21 @@ from django.utils import timezone
 
 from .models import CustomerRequest, CustomerRequestEntry, OperationalIssue, SlaSettings
 from .sla import DUE_SOON, STATE_LABELS, duration
+from .tenancy import ACTIVE
 
 PREFIX = 'request-sla:'
 MILESTONES = (('response', 'Primera respuesta'), ('resolve', 'Resolución'))
 
 
-def config():
-    return SlaSettings.objects.filter(pk=1).first()
+def config(tenant=ACTIVE):
+    """Plazos de la empresa activa (o de `tenant`): cada empresa los suyos (multiempresa, fase 3)."""
+    from .tenancy import own_row
+    return own_row(SlaSettings, tenant)
+
+
+def _config_for(request_obj):
+    from .tenancy import client_tenant
+    return config(client_tenant(request_obj.client) if request_obj.client_id else ACTIVE)
 
 
 def applies(request_obj, settings_row):
@@ -70,7 +78,7 @@ def transition_fields(request_obj, new_status, now):
         fields['waited_seconds'] = request_obj.waited_seconds + max(0, int((now - request_obj.waiting_since).total_seconds()))
         # Se guarda también en minutos de jornada, con el calendario vigente al terminar la espera.
         from .business_hours import calendar_for
-        calendar = calendar_for(config())
+        calendar = calendar_for(_config_for(request_obj))
         if calendar:
             fields['waited_work_minutes'] = request_obj.waited_work_minutes + calendar.between(request_obj.waiting_since, now)
         fields['waiting_since'] = None
@@ -80,7 +88,7 @@ def transition_fields(request_obj, new_status, now):
 def evaluate(request_obj, now=None, settings_row=None):
     """Lista de plazos {'key','label','target_label','deadline','state','state_label','done_at'}; vacía si no aplican."""
     now = now or timezone.now()
-    settings_row = settings_row or config()
+    settings_row = settings_row or _config_for(request_obj)
     if not applies(request_obj, settings_row):
         return []
     goal = targets(request_obj, settings_row)
@@ -132,7 +140,7 @@ def annotate(requests, now=None):
 
 def customer_commitment(request_obj, settings_row=None):
     """Lo que se enseña al cliente, si está activado: hasta cuándo llegará la primera respuesta."""
-    settings_row = settings_row or config()
+    settings_row = settings_row or _config_for(request_obj)
     if not (settings_row and settings_row.requests_visible and applies(request_obj, settings_row)) or request_obj.first_response_at:
         return None
     from .business_hours import deadline
@@ -141,33 +149,41 @@ def customer_commitment(request_obj, settings_row=None):
 
 def check(now=None):
     """Registra una sola vez cada plazo vencido y mantiene al día sus avisos. Devuelve cuántos hay vencidos."""
-    from .operations import set_issue
-    from .security import audit
+    from .tenancy import all_tenants, using
     now = now or timezone.now()
-    settings_row = config()
     active = set(OperationalIssue._base_manager.filter(active=True, key__startswith=PREFIX).values_list('key', flat=True))
     breached = set()
-    if settings_row and settings_row.requests_enabled and settings_row.requests_enabled_at:
-        rows = (CustomerRequest._base_manager.exclude(status='resolved').filter(created_at__gte=settings_row.requests_enabled_at)
-                .select_related('client'))
-        for request_obj in rows:
-            for row in evaluate(request_obj, now, settings_row):
-                if row['state'] != 'breached':
-                    continue
-                key = f"{PREFIX}{request_obj.pk}:{row['key']}"
-                breached.add(key)
-                if row['key'] not in request_obj.sla_breaches:
-                    request_obj.sla_breaches = {**request_obj.sla_breaches, row['key']: now.isoformat()}
-                    CustomerRequest._base_manager.filter(pk=request_obj.pk).update(sla_breaches=request_obj.sla_breaches)
-                    CustomerRequestEntry._base_manager.create(
-                        request=request_obj, kind='internal', status=request_obj.status, created_at=now,
-                        text=f"Plazo de {row['label'].lower()} vencido: el objetivo era {row['target_label']}.")
-                    audit('request.sla_breached', request_obj, {'status': row['key']})
-                set_issue(key, f"Plazo de {row['label'].lower()} vencido · {request_obj.client.name}: {request_obj.subject[:120]}",
-                          now=now, severity='critical' if request_obj.urgent or request_obj.kind == 'incident' else 'warning',
-                          details=f"{request_obj.reference}: objetivo de {row['target_label']}, venció el "
-                                  f"{timezone.localtime(row['deadline']):%d/%m/%Y %H:%M}. Revisar en «Solicitudes de clientes».")
+    for tenant in all_tenants():  # cada empresa con sus plazos y su auditoría
+        with using(tenant):
+            _check_tenant(tenant, now, breached)
     stale = active - breached
     if stale:
         OperationalIssue._base_manager.filter(key__in=stale, active=True).update(active=False, resolved_at=now)
     return len(breached)
+
+
+def _check_tenant(tenant, now, breached):
+    from .operations import set_issue
+    from .security import audit
+    settings_row = config(tenant)
+    if not (settings_row and settings_row.requests_enabled and settings_row.requests_enabled_at):
+        return
+    rows = (CustomerRequest._base_manager.exclude(status='resolved')
+            .filter(created_at__gte=settings_row.requests_enabled_at, client__tenant=tenant).select_related('client'))
+    for request_obj in rows:
+        for row in evaluate(request_obj, now, settings_row):
+            if row['state'] != 'breached':
+                continue
+            key = f"{PREFIX}{request_obj.pk}:{row['key']}"
+            breached.add(key)
+            if row['key'] not in request_obj.sla_breaches:
+                request_obj.sla_breaches = {**request_obj.sla_breaches, row['key']: now.isoformat()}
+                CustomerRequest._base_manager.filter(pk=request_obj.pk).update(sla_breaches=request_obj.sla_breaches)
+                CustomerRequestEntry._base_manager.create(
+                    request=request_obj, kind='internal', status=request_obj.status, created_at=now,
+                    text=f"Plazo de {row['label'].lower()} vencido: el objetivo era {row['target_label']}.")
+                audit('request.sla_breached', request_obj, {'status': row['key']})
+            set_issue(key, f"Plazo de {row['label'].lower()} vencido · {request_obj.client.name}: {request_obj.subject[:120]}",
+                      now=now, client=request_obj.client_id, severity='critical' if request_obj.urgent or request_obj.kind == 'incident' else 'warning',
+                      details=f"{request_obj.reference}: objetivo de {row['target_label']}, venció el "
+                              f"{timezone.localtime(row['deadline']):%d/%m/%Y %H:%M}. Revisar en «Solicitudes de clientes».")

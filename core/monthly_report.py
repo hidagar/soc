@@ -584,7 +584,7 @@ def check_pending(now=None):
         key = f'report:monthly:{client.pk}'
         if due and client.pk not in published:
             wanted.add(key)
-            set_issue(key, f'Informe mensual sin publicar · {client.name}', now=now,
+            set_issue(key, f'Informe mensual sin publicar · {client.name}', now=now, client=client,
                       details=f'El informe de {month_label(month)} ya puede publicarse. Revísalo y publícalo desde el resumen mensual del cliente.')
     OperationalIssue._base_manager.filter(key__startswith='report:monthly:', active=True).exclude(key__in=wanted).update(
         active=False, resolved_at=now)

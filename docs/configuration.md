@@ -80,10 +80,11 @@ La [referencia generada](reference/environment.md) enlaza cada variable a sus le
 ### Empresas: dominio propio y correo de operaciones
 
 «Administración › Empresas» (solo la plataforma) fija para cada empresa:
+- **Cuotas:** máximo de clientes activos y de usuarios del SOC activos (0: sin límite).
 - **Dirección pública** (`Tenant.public_origin`): `https://` y solo el dominio, distinto del de la instalación y del de otra empresa. Se usa en los enlaces de sus correos, informes, invitaciones y en su página de acceso, que muestra su marca. Antes de ponerla: apuntar el DNS al servidor, añadir el dominio a `SOC_PORTAL_ALLOWED_HOSTS` y a `SOC_PORTAL_CSRF_ORIGINS` (con `https://`) en `/etc/soc-portal/portal.env`, y al proxy con su certificado. La página avisa si el dominio aún no está en `ALLOWED_HOSTS`. Los equipos (VPN, listas de bloqueo, relé de logs) siguen usando `SOC_PUBLIC_ORIGIN`.
 - **Correo de operaciones** (`Tenant.operational_email`): también lo puede cambiar la propia empresa en sus ajustes.
 
-Cada empresa configura además su SendGrid en «Correo del SOC» (sin él, sale por el de la plataforma con su marca y sin copia a la plataforma) y su número en «WhatsApp del SOC» (sin él, sin avisos por WhatsApp).
+Cada empresa configura además sus «Plazos de atención» y su horario laboral, su webhook de eventos en «Entrega y atención › Ajustes» (con su cuenta de SendGrid) y el umbral de avisos urgentes sin atender, su SendGrid en «Correo del SOC» (sin él, sale por el de la plataforma con su marca y sin copia a la plataforma) y su número en «WhatsApp del SOC» (sin él, sin avisos por WhatsApp).
 
 ### Otros datos del panel
 

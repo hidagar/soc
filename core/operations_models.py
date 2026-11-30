@@ -260,6 +260,9 @@ class IncidentUpdate(models.Model):
 
 class OperationalIssue(models.Model):
     device = models.ForeignKey('core.Device', on_delete=models.CASCADE, null=True, blank=True, related_name='operational_issues')
+    # Cliente del aviso (el del equipo o el del caso). Sin cliente es de la plataforma: así un aviso de un caso de otra
+    # empresa (plazos, informes) nunca aparece en la plataforma ni al revés (multiempresa).
+    client = models.ForeignKey('core.Client', on_delete=models.CASCADE, null=True, blank=True, related_name='operational_issues')
     key = models.CharField(max_length=120, unique=True)
     title = models.CharField(max_length=240)
     severity = models.CharField(max_length=16, default='warning')
@@ -270,7 +273,12 @@ class OperationalIssue(models.Model):
     resolved_at = models.DateTimeField(null=True)
     notified_at = models.DateTimeField(null=True)
     objects = ScopedManager()
-    customer_lookup = 'device__site__client_id'
+    customer_lookup = 'client_id'
+
+    def save(self, *args, **kwargs):
+        if self.device_id and not self.client_id:  # el aviso de un equipo es del cliente del equipo
+            self.client_id = self.device.site.client_id
+        super().save(*args, **kwargs)
 
 class WorkerState(models.Model):
     name = models.CharField(max_length=80, primary_key=True)

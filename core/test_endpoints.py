@@ -211,7 +211,8 @@ class DefenderScriptTests(SimpleTestCase):
         conf = (shared / 'agent.conf').read_text()
         self.assertEqual((conf.count('Microsoft-Windows-Windows Defender/Operational'), conf.count('soc-integridad')), (1, 1))
         root = ET.fromstring(f'<root>{conf}</root>')  # el gestor lee varios <agent_config> seguidos
-        self.assertEqual([c.get('os') for c in root.iter('agent_config')], ['Windows', 'Windows', 'Linux'])
+        self.assertEqual([c.get('os') for c in root.iter('agent_config')], ['Windows', 'Windows', 'Linux', None])
+        self.assertEqual([(lab.get('key'), lab.text) for lab in root.iter('label')], [('soc.cliente', 'talleres')])
         self.assertTrue(any('System32\\Tasks' in (d.text or '') for d in root.iter('directories')))
         self.assertIn('vigila en tiempo real', self.run_script('--ver').stdout)
 

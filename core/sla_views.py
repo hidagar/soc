@@ -22,9 +22,9 @@ REQUEST_FIELDS = ('request_response_minutes', 'request_resolve_minutes', 'reques
 
 
 def global_access(user):
-    # Los plazos y el horario son de toda la instalación: solo quien opera la plataforma (multiempresa).
-    from .tenancy import platform_access
-    return platform_access(user)
+    # Los plazos y el horario son de cada empresa (fase 3): quien tiene todos los clientes de su empresa.
+    from .tenancy import tenant_wide
+    return tenant_wide(user)
 
 
 def read_table(post, allow_blank):
@@ -59,9 +59,15 @@ def rows_for(table, client=None, overrides=None):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def settings_view(request):
+    from .tenancy import new_row, own_row, platform
     if not (global_access(request.user) and request.user.has_perm('core.manage_operations')):
-        return HttpResponseForbidden('Configurar los plazos requiere acceso global y permiso de operaciones.')
-    config, _ = SlaSettings.objects.get_or_create(pk=1)
+        return HttpResponseForbidden('Configurar los plazos requiere acceso a todos los clientes y permiso de operaciones.')
+    # Cada empresa sus plazos, su horario y sus objetivos generales (multiempresa, fase 3).
+    config = own_row(SlaSettings)
+    if config is None:
+        config = new_row(SlaSettings)
+        config.save()
+    policy_tenant = config.tenant if config.tenant_id else platform()
     client = None
     raw = request.GET.get('client', '') or request.POST.get('client', '')
     if raw:
@@ -74,8 +80,11 @@ def settings_view(request):
                 if action == 'global':
                     values = read_table(request.POST, allow_blank=False)
                     for severity, (ack, inv, res) in values.items():
-                        SlaPolicy.objects.update_or_create(client=None, severity=severity, defaults={
-                            'acknowledge_minutes': ack, 'investigate_minutes': inv, 'resolve_minutes': res})
+                        existing = sla.general_policies().filter(severity=severity).first()
+                        if existing is None:
+                            existing = SlaPolicy(client=None, severity=severity, tenant=policy_tenant)
+                        existing.acknowledge_minutes, existing.investigate_minutes, existing.resolve_minutes = ack, inv, res
+                        existing.save()
                     enabled = request.POST.get('enabled') == 'on'
                     if enabled and not config.enabled:
                         config.enabled_at = timezone.now()  # solo cuentan los casos nuevos

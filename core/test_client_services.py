@@ -34,7 +34,7 @@ class ClientServicesTests(TestCase):
     def test_client_page_shows_every_service_and_each_firewall(self):
         page = self.client.get(reverse('client_detail', args=[self.company.pk]))
         for text in ('Servicios del cliente', 'Informe semanal por correo', 'Avisos de actuaciones', 'Informe mensual por correo',
-                     'Publicada · 1 IP', 'Desactivados en todo el SOC', 'Ninguno publicado', 'Sedes y firewalls',
+                     'Publicada · 1 IP', 'Desactivados en el SOC de la empresa', 'Ninguno publicado', 'Sedes y firewalls',
                      'FW-Palma', 'Recibiendo', 'Regla activa', 'UDM-Inca', 'Lista escrita, política sin activar', 'Envío sin configurar'):
             self.assertContains(page, text)
 

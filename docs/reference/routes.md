@@ -29,6 +29,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `devices/<int:pk>/coverage/` | `device_coverage` | `network_views.coverage` |
 | `operations/networks/<int:pk>/requirements/` | `network_requirements` | `network_views.requirements` |
 | `reports/delivery-events/` | `delivery_webhook` | `delivery.delivery_webhook` |
+| `reports/delivery-events/<slug:tenant>/` | `tenant_delivery_webhook` | `delivery.delivery_webhook` |
 | `operations/delivery/` | `delivery_status` | `delivery.delivery_status` |
 | `operations/delivery/settings/` | `delivery_settings` | `delivery.delivery_settings` |
 | `alerts/<int:pk>/acknowledge/` | `acknowledge_alert` | `suite.acknowledge` |

@@ -26,6 +26,9 @@ class EndpointAgent(models.Model):
     retired_at = models.DateTimeField(null=True, blank=True)
     first_seen_at = models.DateTimeField(default=timezone.now)
     last_seen_at = models.DateTimeField(default=timezone.now)
+    # Código de cliente que declara el agente (etiqueta `soc.cliente` del grupo de Wazuh). Solo propone: el equipo se
+    # asigna a mano, y una empresa solo ve los sin asignar que declaran uno de sus clientes (multiempresa, fase 3).
+    claimed_code = models.CharField(max_length=40, blank=True, db_index=True)
     # Antivirus (Microsoft Defender), según sus eventos.
     defender_seen_at = models.DateTimeField(null=True, blank=True)
     health_at = models.DateTimeField(null=True, blank=True)  # último informe de salud (1151)

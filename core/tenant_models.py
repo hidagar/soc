@@ -20,6 +20,9 @@ class Tenant(models.Model):
     # Avisos internos de la empresa (solicitudes, decisiones de clientes, plazos). Vacío en la plataforma: el de
     # «Copias y recuperación».
     operational_email = models.EmailField('Correo de operaciones', blank=True)
+    # Cuotas (fase 3): 0 es sin límite. Las comprueba el alta de clientes y de usuarios del SOC.
+    max_clients = models.PositiveIntegerField('Máximo de clientes activos', default=0)
+    max_staff = models.PositiveIntegerField('Máximo de usuarios del SOC activos', default=0)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

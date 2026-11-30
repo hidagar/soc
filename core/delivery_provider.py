@@ -7,22 +7,29 @@ from .mail_delivery import decrypt_sendgrid_key,_NoRedirect
 from .delivery_tracking import verification_key
 from cryptography.hazmat.primitives import serialization
 
-def url():
-    from .invitations import origin
-    from .tenancy import using
-    with using(None):  # el webhook de eventos de SendGrid es de la instalación
-        return origin()+'/reports/delivery-events/'
+def url(tenant=None):
+    """Dirección del webhook de eventos: la de la plataforma o, con su cuenta de SendGrid, la de cada empresa. Siempre
+    en el dominio de la instalación, que responde aunque una empresa aún no tenga el suyo publicado."""
+    from django.urls import reverse
+    from .invitations import installation_origin
+    if tenant is None or tenant.is_platform:
+        return installation_origin()+reverse('delivery_webhook')
+    return installation_origin()+reverse('tenant_delivery_webhook',args=[tenant.slug])
+
+def state_name(tenant=None):
+    return 'delivery-provider' if tenant is None or tenant.is_platform else 'delivery-provider:'+tenant.slug
 
 def fingerprint(value):
     key=verification_key(value)
     return hashlib.sha256(key.public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)).hexdigest()
 
-def diagnose():
-    state,_=WorkerState.objects.get_or_create(name='delivery-provider')
+def diagnose(tenant=None):
+    from .tenancy import is_platform,own_row
+    state,_=WorkerState.objects.get_or_create(name=state_name(tenant))
     state.last_run_at=timezone.now()
     try:
-        from .tenancy import own_row
-        config=own_row(MailSettings,None)
+        # Cada empresa comprueba su propia cuenta de SendGrid; nunca la de la plataforma.
+        config=own_row(MailSettings,None) if is_platform(tenant) else MailSettings.objects.filter(tenant=tenant).first()
         if not config:raise ValueError('missing mail configuration')
         base={'global':'https://api.sendgrid.com','eu':'https://api.eu.sendgrid.com'}[config.region]
         key=decrypt_sendgrid_key(config.encrypted_api_key)
@@ -34,7 +41,7 @@ def diagnose():
         data=get('settings/all')
         hooks=data.get('webhooks')
         if not isinstance(hooks,list) or len(hooks)>100:raise ValueError('schema')
-        matching=[h for h in hooks if isinstance(h,dict) and h.get('url')==url()]
+        matching=[h for h in hooks if isinstance(h,dict) and h.get('url')==url(tenant)]
         result={'status':'missing','note':'No se encontró el webhook de este SOC. Configúralo en SendGrid.'}
         if len(matching)>1:result={'status':'ambiguous','note':'Hay varios destinos de este SOC. Revisar duplicados en SendGrid.'}
         elif matching:
@@ -42,7 +49,7 @@ def diagnose():
             if not isinstance(identity,str) or not identity or len(identity)>180:raise ValueError('id')
             signed=get('settings/signed/'+parse.quote(identity,safe=''))
             public=signed.get('public_key','')
-            local=DeliverySettings.objects.filter(pk=1).first()
+            local=own_row(DeliverySettings,None if is_platform(tenant) else tenant)
             good=bool(public and local and local.enabled and local.public_key and fingerprint(public)==fingerprint(local.public_key))
             enabled=hook.get('enabled') is True
             events=all(hook.get(k) is True for k in ('processed','delivered','deferred','bounce','dropped'))

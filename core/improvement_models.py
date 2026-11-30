@@ -78,6 +78,8 @@ class CustomerTaskEntry(models.Model):
     class Meta:ordering=['created_at','pk']
 
 class DeliverySettings(models.Model):
+    # Una por empresa (fase 3): cada cuenta de SendGrid firma sus eventos con su clave. Vacía: la de la plataforma.
+    tenant=models.OneToOneField('core.Tenant',on_delete=models.CASCADE,null=True,blank=True,related_name='delivery_settings')
     public_key=models.TextField('Clave pública de verificación de SendGrid',blank=True)
     enabled=models.BooleanField('Recibir eventos firmados de SendGrid',default=False)
     ack_minutes=models.PositiveIntegerField('Minutos para recordar avisos urgentes sin atender',default=30)

@@ -304,9 +304,9 @@ class SocSecurityMiddleware:
         # Fase 2: también los ajustes propios de cada empresa (marca, su bot de Telegram, su SendGrid, su WhatsApp y su
         # auditoría); cada vista resuelve la fila de la empresa activa y nunca la de otra.
         tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
-            'whatsapp_settings','audit_log'}
+            'whatsapp_settings','audit_log','sla_settings','delivery_settings'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
-        platform_views={'audit_anchor_send','recovery','delivery_settings',
+        platform_views={'audit_anchor_send','recovery',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
             'tenants'}  # empresas de la instalación
         name_now = request.resolver_match.url_name if request.resolver_match else ''

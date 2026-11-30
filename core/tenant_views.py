@@ -24,9 +24,22 @@ class TenantForm(forms.ModelForm):
 class TenantSettingsForm(forms.ModelForm):
     class Meta:
         model = Tenant
-        fields = ['public_origin', 'operational_email']
+        fields = ['public_origin', 'operational_email', 'max_clients', 'max_staff']
         widgets = {'public_origin': forms.URLInput(attrs={'class': 'input', 'placeholder': 'https://soc.empresa.es'}),
-                   'operational_email': forms.EmailInput(attrs={'class': 'input'})}
+                   'operational_email': forms.EmailInput(attrs={'class': 'input'}),
+                   'max_clients': forms.NumberInput(attrs={'class': 'input', 'min': 0}),
+                   'max_staff': forms.NumberInput(attrs={'class': 'input', 'min': 0})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('max_clients', 'max_staff'):
+            self.fields[name].required = False  # la plataforma no tiene cuotas; vacío es sin límite
+
+    def clean_max_clients(self):
+        return 0 if self.instance.is_platform else (self.cleaned_data.get('max_clients') or 0)
+
+    def clean_max_staff(self):
+        return 0 if self.instance.is_platform else (self.cleaned_data.get('max_staff') or 0)
 
     def clean_public_origin(self):
         from urllib.parse import urlsplit
@@ -109,7 +122,7 @@ def tenants(request):
     rows = Tenant.objects.annotate(
         client_count=Count('clients', distinct=True),
         active_clients=Count('clients', filter=Q(clients__active=True), distinct=True),
-        staff_count=Count('staff', filter=~Q(staff__role='customer'), distinct=True),
+        staff_count=Count('staff', filter=~Q(staff__role='customer') & Q(staff__user__is_active=True), distinct=True),
         portal_count=Count('staff', filter=Q(staff__role='customer'), distinct=True))
     rows = list(rows)
     for row in rows:

@@ -165,7 +165,7 @@ def _issues(rows, now):
             key = f'{ISSUE_PREFIX}{row["client"].pk}:{row["kind"]}:{row["device"].pk if row.get("device") else "dns-" + str(row["site"].pk)}'
             late[key] = (row, name)
     for key, (row, name) in late.items():
-        set_issue(key, f'{row["label"]} sin llegar a {name}', device=row.get('device'), now=now, severity='warning',
+        set_issue(key, f'{row["label"]} sin llegar a {name}', device=row.get('device'), client=row['client'], now=now, severity='warning',
                   details=f'La lista cambió el {timezone.localtime(row["changed_at"]).strftime("%d/%m %H:%M")} y {name} aún no '
                           f'tiene esa versión ({row["how"]}). Revisar la conexión del firewall con el SOC.')
     for issue in OperationalIssue.objects.filter(key__startswith=ISSUE_PREFIX, active=True):

@@ -24,9 +24,17 @@ def verification_key(value):
 
 @csrf_exempt
 @require_POST
-def delivery_webhook(request):
-    config=DeliverySettings.objects.filter(pk=1,enabled=True).first()
-    if not config or not config.public_key:return HttpResponse(status=503)
+def delivery_webhook(request,tenant=None):
+    """Eventos firmados de SendGrid. Sin `tenant`: la cuenta de la plataforma (también lo que envía por ella una empresa
+    sin cuenta propia). Con `tenant`: la cuenta propia de esa empresa, que solo actualiza envíos de sus clientes."""
+    from .models import Tenant
+    from .tenancy import own_row
+    owner=None
+    if tenant is not None:
+        owner=Tenant.objects.filter(slug=tenant,is_platform=False,active=True).first()
+        if owner is None:return HttpResponse(status=404)
+    config=own_row(DeliverySettings,owner)
+    if not config or not config.enabled or not config.public_key:return HttpResponse(status=503)
     raw=request.body
     if len(raw)>1024*1024:return HttpResponse(status=413)
     stamp=request.headers.get('X-Twilio-Email-Event-Webhook-Timestamp','')
@@ -54,7 +62,9 @@ def delivery_webhook(request):
                 event_id=event['sg_event_id']
                 if not event_id or len(event_id)>1000:continue
             except (ValueError,TypeError,KeyError,OverflowError,OSError):continue
-            dispatch=MailDispatch.objects.filter(token=token,recipient__iexact=str(event.get('email',''))).first()
+            dispatch=MailDispatch.objects.filter(token=token,recipient__iexact=str(event.get('email','')))
+            if owner is not None:dispatch=dispatch.filter(client__tenant=owner)
+            dispatch=dispatch.first()
             if not dispatch or happened<dispatch.created_at-timedelta(minutes=5) or happened>timezone.now()+timedelta(minutes=5):continue
             import hashlib
             event_hash=hashlib.sha256(event_id.encode()).hexdigest()
@@ -91,20 +101,26 @@ class DeliveryForm(ScopedModelForm):
 @login_required
 @require_http_methods(['GET','POST'])
 def delivery_settings(request):
-    from .tenancy import platform_access
-    if not request.user.has_perm('core.manage_connections') or not platform_access(request.user):return HttpResponseForbidden()
-    config=DeliverySettings.objects.filter(pk=1).first() or DeliverySettings(pk=1)
+    from .tenancy import active_tenant,new_row,own_row,tenant_wide
+    if not request.user.has_perm('core.manage_connections') or not tenant_wide(request.user):return HttpResponseForbidden()
+    # Cada empresa su webhook (con su cuenta de SendGrid) y su umbral de atención (multiempresa, fase 3).
+    tenant=active_tenant.get()
+    config=own_row(DeliverySettings) or new_row(DeliverySettings)
     form=DeliveryForm(request.POST or None,instance=config)
     if request.method=='POST':
         if not mfa_fresh(request):return mfa_redirect(request)
         if request.POST.get('action')=='diagnose':
             from .delivery_provider import diagnose
-            diagnose();audit('mail.webhook_checked',config);return redirect('delivery_settings')
+            diagnose(tenant);audit('mail.webhook_checked',config);return redirect('delivery_settings')
         if form.is_valid():
             if 'public_key' in form.changed_data:config.last_signed_at=None;config.last_matched_at=None
             form.save();audit('mail.webhook_settings',config,{'fields':form.changed_data});return redirect('delivery_status')
     for field in form.fields.values():field.widget.attrs['class']='input'
-    return render(request,'delivery_settings.html',{'form':form,'provider':WorkerState.objects.filter(pk='delivery-provider').first()})
+    from .delivery_provider import state_name,url
+    from .models import MailSettings
+    platform=tenant is None or tenant.is_platform
+    return render(request,'delivery_settings.html',{'form':form,'provider':WorkerState.objects.filter(pk=state_name(tenant)).first(),
+        'webhook_url':url(tenant),'own_account':platform or MailSettings.objects.filter(tenant=tenant,enabled=True).exists()})
 
 @login_required
 def delivery_status(request):
@@ -113,7 +129,8 @@ def delivery_status(request):
     client=request.GET.get('client','')
     if client.isdigit():
         selected=get_object_or_404(Client,pk=client);rows=rows.filter(client=selected);alerts=alerts.filter(client=selected)
-    config=DeliverySettings.objects.filter(pk=1).first()
+    from .tenancy import own_row
+    config=own_row(DeliverySettings)
     cutoff=timezone.now()-timedelta(minutes=config.ack_minutes if config else 30)
     pending=alerts.filter(acknowledged_at=None)
     state=request.GET.get('state','all')
@@ -130,15 +147,21 @@ def delivery_status(request):
         'clients':Client.objects.all(),'selected_client':client,'state':state,'totals':totals})
 
 def escalate_unacknowledged(now=None):
-    now=now or timezone.now();config=DeliverySettings.objects.filter(pk=1).first()
-    cutoff=now-timedelta(minutes=config.ack_minutes if config else 30)
+    """Recordatorio interno de los avisos urgentes sin atender, con el umbral de la empresa de cada cliente."""
+    from django.db.models import Q
+    from .tenancy import all_tenants,own_row
+    now=now or timezone.now()
     from .operations import set_issue
-    overdue=UrgentAlert.objects.filter(acknowledged_at=None,created_at__lt=cutoff,created_at__gte=now-timedelta(days=7),client__active=True).exclude(status__in=('suppressed','expired'))
+    late=Q(pk__in=[])
+    for tenant in all_tenants():
+        config=own_row(DeliverySettings,tenant)
+        late|=Q(client__tenant=tenant,created_at__lt=now-timedelta(minutes=config.ack_minutes if config else 30))
+    overdue=UrgentAlert.objects.filter(late,acknowledged_at=None,created_at__gte=now-timedelta(days=7),client__active=True).exclude(status__in=('suppressed','expired'))
     ids=list(overdue.values_list('pk',flat=True)[:200])
     for alert in overdue.filter(pk__in=ids):
         # Keep this escalation internal; no second automatic email campaign.
         key='urgent-ack:'+str(alert.pk)
-        set_issue(key,'Aviso urgente pendiente de atención SOC',details='Revisar Entrega y avisos; confirmar recepción y asignar investigación.',severity='critical',now=now)
+        set_issue(key,'Aviso urgente pendiente de atención SOC',details='Revisar Entrega y avisos; confirmar recepción y asignar investigación.',severity='critical',now=now,client=alert.client_id)
     for issue in OperationalIssue.objects.filter(key__startswith='urgent-ack:',active=True):
         try:pk=int(issue.key.split(':')[1])
         except ValueError:continue

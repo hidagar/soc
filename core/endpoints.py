@@ -97,6 +97,19 @@ def agent_of(source):
     return agent_id, _clean(agent.get('name') or ('agente ' + agent_id), 120), address
 
 
+CODE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
+
+
+def claimed_code(source):
+    """Código de cliente que declara el agente en la etiqueta `soc.cliente` (grupo de Wazuh del cliente, ver
+    deploy/wazuh/configurar_defender.sh --grupo). Wazuh la envía anidada ({"soc": {"cliente": …}}) o con punto."""
+    agent = source.get('agent') if isinstance(source.get('agent'), dict) else {}
+    labels = agent.get('labels') if isinstance(agent.get('labels'), dict) else {}
+    nested = labels.get('soc') if isinstance(labels.get('soc'), dict) else {}
+    value = str(nested.get('cliente') or labels.get('soc.cliente') or '').strip().lower()
+    return value if CODE.match(value) else ''
+
+
 def current(agent_id):
     return EndpointAgent._base_manager.filter(agent_id=agent_id, retired_at__isnull=True).first()
 
@@ -115,8 +128,12 @@ def observe(source, stamp, now, cache):
         endpoint = current(agent_id)
         if endpoint is None:
             endpoint = EndpointAgent._base_manager.create(agent_id=agent_id, name=name, ip=address, first_seen_at=stamp,
-                                                          last_seen_at=stamp)
+                                                          last_seen_at=stamp, claimed_code=claimed_code(source))
         cache[agent_id] = endpoint
+    code = claimed_code(source)
+    if code and code != endpoint.claimed_code:  # solo propone: no cambia la asignación (invariante 2)
+        EndpointAgent._base_manager.filter(pk=endpoint.pk).update(claimed_code=code)
+        endpoint.claimed_code = code
     if stamp > endpoint.last_seen_at:
         EndpointAgent._base_manager.filter(pk=endpoint.pk).update(last_seen_at=stamp, name=name, ip=address)
         endpoint.last_seen_at, endpoint.name, endpoint.ip = stamp, name, address
@@ -351,6 +368,19 @@ def _global(user):
     return platform_access(user)
 
 
+def _pending_for(user):
+    """Agentes sin asignar que puede ver y asignar `user`: la plataforma, todos; otra empresa, solo los que declaran el
+    código de uno de sus clientes activos (aún no son datos de ningún cliente: nombre, IP y fechas)."""
+    rows = EndpointAgent._base_manager.filter(status='pending').order_by('-last_seen_at')
+    if _global(user):
+        return rows
+    from .tenancy import scope_ids, access_of, tenant_wide
+    if not tenant_wide(user):
+        return rows.none()
+    codes = list(Client._base_manager.filter(pk__in=scope_ids(access_of(user)), active=True).values_list('code', flat=True))
+    return rows.filter(claimed_code__in=[c for c in codes if c])
+
+
 @login_required
 @never_cache
 @require_http_methods(['GET', 'POST'])
@@ -378,12 +408,17 @@ def overview(request):
     detections = list(detections[:200])
     for row in detections:
         row.client = clients.get(row.client_scope_id)
-    pending_agents = (list(EndpointAgent._base_manager.filter(status='pending').order_by('-last_seen_at')[:300])
-                      if _global(request.user) else [])
+    from .tenancy import tenant_wide
+    pending_agents = list(_pending_for(request.user)[:300])
+    codes = {c.code: c for c in Client.objects.filter(active=True)}
+    for row in pending_agents:
+        row.claimed_client = codes.get(row.claimed_code)
     state_counts = [(code, label, sum(1 for r in agents if r.state_code == code)) for code, label in STATES.items()]
     return render(request, 'endpoints.html', {
         'agents': agents, 'detections': detections, 'pending_agents': pending_agents, 'state_counts': state_counts,
-        'clients': Client.objects.filter(active=True), 'selected_client': selected, 'can_assign': _global(request.user),
+        'clients': Client.objects.filter(active=True), 'selected_client': selected,
+        'can_assign': tenant_wide(request.user) and request.user.has_perm('core.manage_connections'),
+        'assign_platform': _global(request.user),
         'sites': Site.objects.filter(active=True).select_related('client'), 'silent_hours': int(SILENT_AFTER.total_seconds() // 3600),
         'can_open_incident': request.user.has_perm('core.add_incident')})
 
@@ -392,12 +427,11 @@ def _action(request, now):
     action = request.POST.get('action', '')
     if action in ('assign', 'retire'):
         from .tenancy import tenant_wide
-        allowed = _global(request.user) if action == 'assign' else tenant_wide(request.user)
-        if not allowed or not request.user.has_perm('core.manage_connections'):
-            # Asignar: los agentes sin asignar no son aún de ningún cliente ni empresa (solo la plataforma).
+        if not tenant_wide(request.user) or not request.user.has_perm('core.manage_connections'):
+            # Asignar: la plataforma, cualquiera sin asignar; otra empresa, solo los que declaran uno de sus clientes.
             # Retirar: equipos ya asignados, acotados por cliente (cada empresa los suyos).
-            return HttpResponseForbidden('Asignar equipos requiere el acceso de la plataforma; retirar, el de todos los clientes. '
-                                         'En ambos casos, permiso de conexiones.')
+            return HttpResponseForbidden('Asignar o retirar equipos requiere acceso a todos los clientes de la empresa y '
+                                         'permiso de conexiones.')
         ids = [int(v) for v in request.POST.getlist('agent') if v.isdigit()][:300]
         if action == 'assign':
             client = Client.objects.filter(pk=request.POST.get('client') or 0, active=True).first()
@@ -405,8 +439,11 @@ def _action(request, now):
             if not client or not ids:
                 messages.error(request, 'Elige los agentes y el cliente.')
                 return None
+            eligible = _pending_for(request.user)
+            if not _global(request.user):
+                eligible = eligible.filter(claimed_code=client.code)  # solo los que declaran ese cliente
             with transaction.atomic():
-                count = EndpointAgent._base_manager.filter(pk__in=ids, status='pending', retired_at__isnull=True).update(
+                count = eligible.filter(pk__in=ids, retired_at__isnull=True).update(
                     status='assigned', client=client, site=site, assigned_at=now, assigned_by=request.user)
                 audit('endpoint.assigned', client, {'count': count})
             messages.success(request, f'{count} agente{"s" if count != 1 else ""} asignado{"s" if count != 1 else ""} a {client.name}. '

@@ -29,7 +29,7 @@ def work_queue(request):
             raise Http404
         incidents = incidents.filter(client=client)
         actions = actions.filter(incident__client=client)
-        issues = issues.filter(device__site__client=client)
+        issues = issues.filter(client=client)
     now = timezone.now()
     stale_before = now - timedelta(hours=24)
     overdue = actions.filter(due_at__lt=now)

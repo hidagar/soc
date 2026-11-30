@@ -213,7 +213,7 @@ def refresh_current_reports(now=None, limit=3):
             OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
             updated += 1
         except Exception:
-            set_issue(key,'Informe provisional pendiente de actualizar',details='Revisar la consulta protegida a Wazuh; se conservan los últimos datos recopilados.',now=now)
+            set_issue(key,'Informe provisional pendiente de actualizar',details='Revisar la consulta protegida a Wazuh; se conservan los últimos datos recopilados.',now=now,client=client)
     return updated
 
 

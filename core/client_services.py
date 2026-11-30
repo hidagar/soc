@@ -60,7 +60,7 @@ class ClientServicesForm(forms.ModelForm):
 
 def status(client):
     """Estado de los servicios que se configuran en su propia página."""
-    from .models import BlocklistFeed, MonthlyReport, SlaPolicy, SlaSettings, StaffAccess
+    from .models import BlocklistFeed, MonthlyReport, SlaPolicy, StaffAccess
     feed = BlocklistFeed.objects.filter(client=client).first()
     if not feed or not feed.enabled:
         blocklist = ('paused', 'Desactivada')
@@ -68,10 +68,12 @@ def status(client):
         blocklist = ('pending', 'Detenida con el freno de emergencia')
     else:
         blocklist = ('ok', f'Publicada · {len(feed.entries)} IP' + ('s' if len(feed.entries) != 1 else '') + (' · salida C2' if feed.outbound_enabled else ''))
-    sla = SlaSettings.objects.filter(pk=1).first()
+    from .sla import config as sla_config
+    from .tenancy import client_tenant
+    sla = sla_config(client_tenant(client))
     own = SlaPolicy.objects.filter(client=client).count()
     if not (sla and sla.enabled):
-        plazos = ('paused', 'Desactivados en todo el SOC')
+        plazos = ('paused', 'Desactivados en el SOC de la empresa')
     else:
         plazos = ('ok', f'Activados · {own} gravedades con plazo propio' if own else 'Activados · plazos generales')
     latest = MonthlyReport.objects.filter(client=client, published_at__isnull=False).order_by('-month').first()

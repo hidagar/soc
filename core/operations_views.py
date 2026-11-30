@@ -121,7 +121,7 @@ def health_list(request):
     if client.isdigit():
         selected=get_object_or_404(Client,pk=client)
         devices=devices.filter(site__client=selected)
-        issues=issues.filter(device__site__client=selected)
+        issues=issues.filter(client=selected)
     rows=[]
     labels={'pending':'Pendiente','receiving':'Recibiendo datos','verified':'Detección recibida','degraded':'Requiere atención','maintenance':'Mantenimiento','paused':'Pausado'}
     for d in devices:
@@ -237,8 +237,13 @@ def staff(request,pk=None):
             return redirect('staff_edit',pk=member.pk)
         if form.is_valid():
             v=form.cleaned_data
+            from .tenancy import quota_error
+            target=(v['tenant'] if platform and v['tenant'] else None) or (member.soc_access.tenant if member and hasattr(member,'soc_access') else own_tenant)
+            quota=quota_error(target,'staff',exclude_user=member) if v['active'] and v['role']!='customer' else ''
             if member==request.user and (not v['active'] or v['role']!='manager' or not v['all_clients']):
                 form.add_error(None,'No puedes retirar tu propio acceso de administración desde esta pantalla.')
+            elif quota:
+                form.add_error(None,quota)
             else:
                 with transaction.atomic():
                     created=member is None

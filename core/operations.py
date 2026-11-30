@@ -243,10 +243,13 @@ def ingest_events(events, now=None):
         attach_episode(evidence,event)
     return accepted
 
-def set_issue(key,title,device=None,details='',severity='warning',now=None):
+def set_issue(key,title,device=None,details='',severity='warning',now=None,client=None):
+    """Abre o mantiene un aviso. `client` (o el cliente del equipo) lo hace visible solo en la empresa de ese cliente."""
     now = now or timezone.now()
-    issue, created = OperationalIssue.objects.get_or_create(key=key,defaults={'device':device,'title':title,'details':details,'severity':severity,'checked_at':now})
+    client_id = getattr(client,'pk',client) or (device.site.client_id if device is not None else None)
+    issue, created = OperationalIssue._base_manager.get_or_create(key=key,defaults={'device':device,'client_id':client_id,'title':title,'details':details,'severity':severity,'checked_at':now})
     if not created:
+        issue.client_id = client_id
         if not issue.active:
             issue.opened_at = now
             issue.notified_at = None
@@ -649,7 +652,7 @@ def notify_issues(now=None):
     if not issues:
         return 0
     notified = []
-    for tenant, group in by_tenant(issues, lambda i: i.device.site.client_id if i.device_id else None):
+    for tenant, group in by_tenant(issues, lambda i: i.client_id):
         recipient = operational_email(tenant)
         if not recipient:
             continue

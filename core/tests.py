@@ -294,7 +294,7 @@ class PortalWorkflowTests(TestCase):
                 "region": "global", "from_email": "soc@example.test", "api_key": "SG.private-key", "action": "save",
             })
             self.assertRedirects(response, reverse("mail_settings"))
-            config = MailSettings.objects.get(pk=1)
+            config = MailSettings.objects.get()
             self.assertNotIn("SG.private-key", config.encrypted_api_key)
             self.assertFalse(config.enabled)
             response = self.client.get(reverse("mail_settings"))
@@ -311,7 +311,7 @@ class PortalWorkflowTests(TestCase):
                     "test_email": "internal@example.test", "action": "test",
                 })
             self.assertRedirects(response, reverse("mail_settings"))
-            config = MailSettings.objects.get(pk=1)
+            config = MailSettings.objects.get()
             self.assertTrue(config.enabled)
             self.assertTrue(config.last_test_ok)
             self.assertEqual(send.call_args.args[1], "internal@example.test")
