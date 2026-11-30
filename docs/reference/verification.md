@@ -75,6 +75,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_hillstone_security.py](../../core/test_hillstone_security.py) | 8 |
 | [core/test_improvements.py](../../core/test_improvements.py) | 24 |
 | [core/test_indexer_tls.py](../../core/test_indexer_tls.py) | 4 |
+| [core/test_installer.py](../../core/test_installer.py) | 11 |
 | [core/test_interface.py](../../core/test_interface.py) | 6 |
 | [core/test_interface_topology.py](../../core/test_interface_topology.py) | 12 |
 | [core/test_investigation.py](../../core/test_investigation.py) | 11 |

@@ -168,6 +168,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `whatsapp/` | `whatsapp_settings` | `chat_whatsapp.settings_view` |
 | `empresa/` | `company_settings` | `company_settings.view` |
 | `empresas/` | `tenants` | `tenant_views.tenants` |
+| `primer-arranque/` | `first_run` | `first_run.setup` |
+| `primeros-pasos/` | `setup_checklist` | `first_run.checklist` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `marca/<slug:tenant>/logo/<str:kind>.png` | `tenant_brand_logo` | `branding.logo` |
 | `alerts/` | `urgent_alert_list` | `views.urgent_alert_list` |

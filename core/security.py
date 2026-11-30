@@ -335,6 +335,10 @@ class SocSecurityMiddleware:
             return HttpResponseForbidden('Tu perfil no permite esta operación.')
 
     def __call__(self, request):
+        if request.method == 'GET' and request.path in ('/', '/login/', '/gestion/') and not request.user.is_authenticated:
+            from .first_run import pending
+            if pending():  # instalación nueva sin usuarios: primero el asistente
+                return redirect('first_run')
         public = request.path.startswith(('/reports/','/activate/','/ingest/','/feeds/','/marca/'))
         # A pre-existing session is not evidence that this login POST succeeded.
         request.soc_password_login_user = None

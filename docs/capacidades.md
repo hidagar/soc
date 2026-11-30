@@ -25,7 +25,8 @@ Una capacidad probada en el repositorio no acredita que funcione en una sede: el
 | Acceso a los paneles de Wazuh por SSO mediado, también entrando por IP | En producción | [Seguridad](security.md#proxy-y-sso-wazuh) |
 | Multiempresa (fase 1): cada empresa ve solo sus clientes, usuarios y datos; lo de toda la instalación, solo la plataforma; página «Empresas» | Desplegado | [Seguridad](security.md#multiempresa) |
 | Multiempresa (fase 2): cada empresa independiente, con su marca (o una neutra), su bot de Telegram, su SendGrid (o el de la plataforma sin copia), su WhatsApp, su dominio, su correo de operaciones y su auditoría | Desplegado | [Seguridad](security.md#empresas-independientes-fase-2) |
-| Multiempresa (fase 3): avisos de «Salud del SOC» por cliente, plazos y horario, webhook de SendGrid y umbral de avisos por empresa, agentes sin asignar por etiqueta del cliente y cuotas de clientes y usuarios | En rama (#114) | [Seguridad](security.md#empresas-independientes-fase-2) |
+| Multiempresa (fase 3): avisos de «Salud del SOC» por cliente, plazos y horario, webhook de SendGrid y umbral de avisos por empresa, agentes sin asignar por etiqueta del cliente y cuotas de clientes y usuarios | Desplegado |
+| Instalador completo (`deploy/instalar_soc.sh`: Wazuh, portal, lector del indexador, CrowdSec, Unbound y ClamAV, con plan previo), asistente de primer arranque y «Primeros pasos» | En rama (#115) | [Despliegue](deployment.md#instalación-completa) | [Seguridad](security.md#empresas-independientes-fase-2) |
 | Ajustes de la empresa: marca (nombre, soporte, color, logos, pie legal) en todas las superficies y claves de servicios en el panel, cifradas, con respaldo del entorno | Desplegado | [Configuración](configuration.md#ajustes-de-la-empresa-marca-y-claves-de-servicios) |
 
 ## 2. Recepción de registros

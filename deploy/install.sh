@@ -13,13 +13,22 @@ if [[ ! -f "$upload_dir/manage.py" || ! -f "$upload_dir/requirements.txt" ]]; th
 fi
 
 # Valores de la instalación; por defecto, los de la VM original. Ver docs/deployment.md.
+# El instalador completo (deploy/instalar_soc.sh) los pasa siempre.
 PORTAL_ADDRESS="${SOC_INSTALL_ADDRESS:-172.20.10.20}"
 PORTAL_PORT="${SOC_INSTALL_PORT:-8443}"
+# Nombre público (opcional): certificado, server_name, ALLOWED_HOSTS y SOC_PUBLIC_ORIGIN. Sin él, la IP.
+PORTAL_DOMAIN="${SOC_INSTALL_DOMAIN:-}"
 PYTHON_PACKAGE="${SOC_INSTALL_PYTHON_PACKAGE:-python3.14-venv}"
 python3 -c 'import ipaddress,sys; ipaddress.ip_address(sys.argv[1])' "$PORTAL_ADDRESS" 2>/dev/null \
   || { echo "SOC_INSTALL_ADDRESS must be an IP address" >&2; exit 1; }
 [[ "$PORTAL_PORT" =~ ^[0-9]+$ ]] && (( PORTAL_PORT >= 1 && PORTAL_PORT <= 65535 )) \
   || { echo "SOC_INSTALL_PORT must be a TCP port" >&2; exit 1; }
+[[ -z "$PORTAL_DOMAIN" || "$PORTAL_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] \
+  || { echo "SOC_INSTALL_DOMAIN must be a lowercase DNS name" >&2; exit 1; }
+PUBLIC_HOST="${PORTAL_DOMAIN:-$PORTAL_ADDRESS}"
+PUBLIC_ORIGIN="https://$PUBLIC_HOST"
+[[ "$PUBLIC_HOST" == *:* ]] && PUBLIC_ORIGIN="https://[$PUBLIC_HOST]"
+(( PORTAL_PORT == 443 )) || PUBLIC_ORIGIN="$PUBLIC_ORIGIN:$PORTAL_PORT"
 
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y "$PYTHON_PACKAGE" nginx
@@ -55,8 +64,9 @@ if [[ ! -f /etc/soc-portal/portal.env ]]; then
   portal_secret="$(openssl rand -hex 48)"
   cat > /etc/soc-portal/portal.env <<EOF
 SOC_PORTAL_SECRET_KEY=$portal_secret
-SOC_PORTAL_ALLOWED_HOSTS=$PORTAL_ADDRESS
-SOC_PORTAL_CSRF_ORIGINS=https://$PORTAL_ADDRESS:$PORTAL_PORT
+SOC_PORTAL_ALLOWED_HOSTS=$PORTAL_ADDRESS${PORTAL_DOMAIN:+,$PORTAL_DOMAIN}
+SOC_PORTAL_CSRF_ORIGINS=$PUBLIC_ORIGIN
+SOC_PUBLIC_ORIGIN=$PUBLIC_ORIGIN
 EOF
   chown root:socportal /etc/soc-portal/portal.env
   chmod 0640 /etc/soc-portal/portal.env
@@ -78,7 +88,7 @@ chmod 0640 /etc/soc-portal/portal.env
 if [[ ! -f /etc/soc-portal/tls.key ]]; then
   openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes \
     -keyout /etc/soc-portal/tls.key -out /etc/soc-portal/tls.crt \
-    -subj "/CN=$PORTAL_ADDRESS" -addext "subjectAltName=IP:$PORTAL_ADDRESS" >/dev/null 2>&1
+    -subj "/CN=$PUBLIC_HOST" -addext "subjectAltName=IP:$PORTAL_ADDRESS${PORTAL_DOMAIN:+,DNS:$PORTAL_DOMAIN}" >/dev/null 2>&1
   chmod 0600 /etc/soc-portal/tls.key
   chmod 0644 /etc/soc-portal/tls.crt
 fi
@@ -157,21 +167,26 @@ server {
 EOF
 listen="$PORTAL_ADDRESS:$PORTAL_PORT"
 [[ "$PORTAL_ADDRESS" == *:* ]] && listen="[$PORTAL_ADDRESS]:$PORTAL_PORT"
-sed -i "s/__PORTAL_LISTEN__/$listen/; s/__PORTAL_ADDRESS__/$PORTAL_ADDRESS/" /etc/nginx/sites-available/soc-portal
+sed -i "s/__PORTAL_LISTEN__/$listen/; s/__PORTAL_ADDRESS__/$PORTAL_ADDRESS${PORTAL_DOMAIN:+ $PORTAL_DOMAIN}/" /etc/nginx/sites-available/soc-portal
 ln -sfn /etc/nginx/sites-available/soc-portal /etc/nginx/sites-enabled/soc-portal
 rm -f /etc/nginx/sites-enabled/default
 
 runuser -u socportal -- /bin/sh -c 'set -a; . /etc/soc-portal/portal.env; set +a; /opt/soc-portal-venv/bin/python /srv/soc-portal/manage.py migrate --noinput'
 runuser -u socportal -- /bin/sh -c 'set -a; . /etc/soc-portal/portal.env; set +a; /opt/soc-portal-venv/bin/python /srv/soc-portal/manage.py collectstatic --noinput --verbosity 0'
 
-if [[ ! -f /etc/soc-portal/initial-admin-password ]]; then
-  openssl rand -base64 24 > /etc/soc-portal/initial-admin-password
+# Primer arranque (core/first_run.py): sin usuarios, el portal pide en /primer-arranque/ este código de un solo uso
+# para crear el administrador y la marca. Solo root puede leerlo; el portal guarda su huella, no el código.
+if [[ ! -f /etc/soc-portal/setup-token ]]; then
+  openssl rand -hex 24 > /etc/soc-portal/setup-token
 fi
-chown root:socportal /etc/soc-portal/initial-admin-password
-chmod 0640 /etc/soc-portal/initial-admin-password
-runuser -u socportal -- /bin/sh -c 'set -a; . /etc/soc-portal/portal.env; set +a; /opt/soc-portal-venv/bin/python /srv/soc-portal/manage.py shell -c "from django.contrib.auth import get_user_model; from pathlib import Path; User=get_user_model(); User.objects.create_superuser(\"ibred\", password=Path(\"/etc/soc-portal/initial-admin-password\").read_text().strip()) if not User.objects.filter(username=\"ibred\").exists() else None"'
-chown root:root /etc/soc-portal/initial-admin-password
-chmod 0600 /etc/soc-portal/initial-admin-password
+chown root:root /etc/soc-portal/setup-token
+chmod 0600 /etc/soc-portal/setup-token
+setup_hash="$(tr -d '\n' < /etc/soc-portal/setup-token | sha256sum | cut -d' ' -f1)"
+if grep -q '^SOC_PORTAL_SETUP_TOKEN_HASH=' /etc/soc-portal/portal.env; then
+  sed -i "s/^SOC_PORTAL_SETUP_TOKEN_HASH=.*/SOC_PORTAL_SETUP_TOKEN_HASH=$setup_hash/" /etc/soc-portal/portal.env
+else
+  printf 'SOC_PORTAL_SETUP_TOKEN_HASH=%s\n' "$setup_hash" >> /etc/soc-portal/portal.env
+fi
 
 nginx -t
 systemctl daemon-reload
@@ -184,4 +199,5 @@ if [[ -f /var/ossec/etc/ossec.conf ]]; then
   systemctl enable --now soc-urgent-alerts.timer
   systemctl enable --now soc-monitor.timer
 fi
-echo "Portal ready at https://$PORTAL_ADDRESS:$PORTAL_PORT/"
+echo "Portal listo en $PUBLIC_ORIGIN/"
+echo "Primer arranque: abre $PUBLIC_ORIGIN/primer-arranque/ con el código de /etc/soc-portal/setup-token (sudo cat)."

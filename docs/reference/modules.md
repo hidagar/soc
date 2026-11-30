@@ -68,6 +68,7 @@ La descripción procede del docstring cuando existe. Los nombres de símbolos ay
 | [core/exposure_ssh.py](../../core/exposure_ssh.py) | Fixed read-only OPNsense SSH reader; emits only whitelisted legacy settings. — `read_legacy` |
 | [core/exposure_views.py](../../core/exposure_views.py) | `ReviewForm`, `exposure_list`, `exposure_recheck`, `exposure_interfaces`, `exposure_detail`, `json_evidence`, `unifi_policies` |
 | [core/findings.py](../../core/findings.py) | Turn indexed firewall alerts into evidence-backed customer findings. — `inventories_for_sources`, `build_findings` |
+| [core/first_run.py](../../core/first_run.py) | Asistente de primer arranque: primer administrador y marca de una instalación nueva. — `token_hash`, `pending`, `valid_token`, `SetupForm`, `setup`, `checklist` |
 | [core/forms.py](../../core/forms.py) | `ScopedModelForm`, `StyledModelForm`, `ClientForm`, `NewClientForm`, `MailSettingsForm`, `SiteForm`, `SiteEditForm`, `DeviceForm`, `SiteDeviceForm`, `IncidentForm` |
 | [core/gdms_api.py](../../core/gdms_api.py) | GDMS Networking OAuth probe. Fixed vendor hosts, no configuration writes. — `GdmsError`, `NoRedirect`, `encrypt`, `decrypt`, `credential`, `access_token`, `check_connection`, `read_inventory`, `discover_device` |
 | [core/gdms_views.py](../../core/gdms_views.py) | `ConnectionForm`, `gdms_cloud` |

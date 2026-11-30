@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #114** (multiempresa, fase 3, migración 0104) con el comando habitual sobre `origin/producto/multiempresa-fase3`. Con una sola empresa no cambia nada; los plazos, el horario y el webhook de SendGrid actuales pasan a la plataforma. Después, repetir `sudo deploy/wazuh/configurar_defender.sh --grupo CODIGO` en los grupos ya creados para añadir la etiqueta del cliente.
+2. **Desplegar #115** (instalador y primer arranque, sin migración) con el comando habitual sobre `origin/producto/instalador`. En la instalación actual no cambia nada visible salvo «Administración › Primeros pasos»: el asistente solo aparece en una instalación sin usuarios.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -174,7 +174,8 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
   - valor por defecto del nombre del servicio de WhatsApp y del «Correo de operaciones»;
   - identificadores técnicos (`ib-red-SOC/1` en las peticiones a Q-Feeds y CrowdSec; los nombres «Centro SOC equipo N» de los destinos syslog creados en los firewalls), que se cambian con un plan para no cortar lo que ya funciona;
   - favicon.
-- Instalador completo con Wazuh, CrowdSec y Unbound, y asistente de primer arranque.
+- Hecho el 30/11: instalador completo (`deploy/instalar_soc.sh`), asistente de primer arranque y «Primeros pasos».
+- Instalador, siguiente: ensayarlo en una VM limpia de punta a punta (usuario); certificado válido con Let's Encrypt; motor HTTPS de Wazuh y proxy SSO por nombre dentro del instalador; copia y restauración de una instalación a otra VM.
 - Licencia por empresa con módulos y límites; versiones firmadas con aviso de actualización; panel central de instalaciones.
 - Modo demostración con datos ficticios.
 - Hecho el 29/11: multiempresa, fase 1 (empresas, aislamiento de clientes, usuarios y datos, nivel plataforma, página «Empresas»).

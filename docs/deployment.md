@@ -12,15 +12,36 @@ Hay integración continua de comprobaciones (`.github/workflows/ci.yml`), pero n
 4. Pruebas, migraciones `--check`, renders y aislamiento; verificar recuperación de la versión anterior.
 5. Manifiesto: commit, dependencias, esquema, reglas, unidades y objetos Wazuh. Aún no se genera completo automáticamente.
 
+## Instalación completa
+
+Para una VM nueva (Ubuntu 22.04 o 24.04, Debian 12), `deploy/instalar_soc.sh` encadena los scripts del repositorio en orden. Primero, sin cambiar nada:
+
+```sh
+sudo deploy/instalar_soc.sh --plan --direccion 10.0.0.5 --dominio soc.empresa.es --wazuh --crowdsec --antivirus
+```
+
+Muestra los pasos y lo que impide instalar (sistema no probado, memoria —8 GB con Wazuh—, disco —50 GB con Wazuh—, checkout con cambios o un portal ya instalado). Después, lo mismo con `--instalar`:
+
+1. **Wazuh** (`--wazuh`): descarga el asistente oficial de la versión fijada (`SOC_WAZUH_VERSION`, por defecto 4.12) desde packages.wazuh.com, muestra su huella SHA-256 y pide confirmarla antes de ejecutarlo (`-a`: gestor, indexador y panel en esta VM, el panel en el 443). Las contraseñas que genera quedan en `/root/wazuh-install-files.tar` (solo root) y no se muestran. Después, las reglas del SOC (`configurar_defender.sh --reglas`). Si Wazuh ya está, no lo reinstala.
+2. **Portal**: `deploy/install.sh` con la IP, el puerto (8443 por defecto) y el nombre público. Con Wazuh presente instala también los trabajos que dependen de él.
+3. **Lector del indexador** (`--wazuh`): `deploy/wazuh/crear_lector_indexador.sh --aplicar` crea el usuario `soc_portal_reader`, de solo lectura de `wazuh-alerts-*` y `wazuh-states-vulnerabilities-*`, con contraseña aleatoria que no se muestra, y `/etc/soc-portal/indexer-reader.json` (root:socportal, 0640). Si el archivo existe, no cambia nada.
+4. **CrowdSec** (`--crowdsec`): repositorio oficial (con su huella), paquete `crowdsec` y `configurar_crowdsec_privado.sh --aplicar`.
+5. **DNS del SOC** (`--dns`): `configurar_dns_soc.sh --instalar` (Unbound solo en la VPN de sedes).
+6. **Antivirus de adjuntos** (`--antivirus`): `configurar_antivirus.sh` (ClamAV).
+
+Al terminar, abrir `https://<nombre o IP>:8443/primer-arranque/` con el código de `sudo cat /etc/soc-portal/setup-token`: crea el administrador (superusuario y gestor de la plataforma) y la marca; al entrar se configura el MFA. Después, «Administración › Primeros pasos» comprueba correo, URL de informes, lectura del indexador, copias, ancla, monitor exterior, antivirus y el primer cliente. El registro del instalador (sin secretos) queda en `/var/log/soc-instalador.log`.
+
+No hace: certificado válido (el del portal es autofirmado), el motor HTTPS de Wazuh (`install_https_engine.sh`), el proxy SSO de Wazuh por nombre (`configurar_wazuh_nginx.sh`), la VPN de sedes, ni restaurar datos. Probado con `--plan` y pruebas de los scripts; la instalación real en una VM limpia está pendiente de ensayo.
+
 ## Instalación base
 
-El script root cambia el host: leerlo completo y no usarlo para actualizar (para eso, `update.sh`). Genera clave inicial si falta; recuperarla por canal privado y cambiarla, sin copiar a Git.
+El script root cambia el host: leerlo completo y no usarlo para actualizar (para eso, `update.sh`). Ya no crea un administrador con nombre fijo: deja el código de primer arranque en `/etc/soc-portal/setup-token` (solo root) y su huella en `SOC_PORTAL_SETUP_TOKEN_HASH`; el administrador se crea en `/primer-arranque/` ([seguridad](security.md#primer-arranque)).
 
 ```sh
 sudo SOC_INSTALL_ADDRESS=10.0.0.5 SOC_INSTALL_PORT=8443 deploy/install.sh /ruta/del/checkout
 ```
 
-`SOC_INSTALL_ADDRESS` y `SOC_INSTALL_PORT` (por defecto `172.20.10.20` y `8443`, la VM original) fijan la escucha de Nginx, el certificado autofirmado, `ALLOWED_HOSTS` y `CSRF_ORIGINS`; `SOC_INSTALL_PYTHON_PACKAGE` el paquete de venv (`python3.14-venv`). Si el origen es un checkout Git limpio instala exactamente su commit y lo registra en `.deployed-commit`, como `update.sh`; con una carpeta copiada mantiene el comportamiento anterior.
+`SOC_INSTALL_ADDRESS` y `SOC_INSTALL_PORT` (por defecto `172.20.10.20` y `8443`, la VM original) fijan la escucha de Nginx, el certificado autofirmado, `ALLOWED_HOSTS`, `CSRF_ORIGINS` y `SOC_PUBLIC_ORIGIN`; `SOC_INSTALL_DOMAIN` (opcional) añade el nombre público a todo ello; `SOC_INSTALL_PYTHON_PACKAGE` el paquete de venv (`python3.14-venv`). Si el origen es un checkout Git limpio instala exactamente su commit y lo registra en `.deployed-commit`, como `update.sh`; con una carpeta copiada mantiene el comportamiento anterior.
 
 Ensayado en un contenedor limpio (Ubuntu, Python 3.13, systemd simulado, sin Wazuh): instalación en 22 s, login y estáticos por HTTPS a través de Nginx, administrador inicial válido y `update.sh` operativo sobre la instalación nueva. No instala Wazuh, el indexador, el motor HTTPS, el proxy SSO ni las unidades de trabajos si falta `/var/ossec`; tampoco restaura datos.
 

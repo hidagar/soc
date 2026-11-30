@@ -13,7 +13,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_DNS_ZONE_DIR` | [core/dns_resolver.py](../../core/dns_resolver.py) |
 | `SOC_GEOIP_DATABASE` | [core/threat_map.py](../../core/threat_map.py), [core/vpn_security.py](../../core/vpn_security.py) |
 | `SOC_INDEXER_CA` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py), [core/reporting.py](../../core/reporting.py) |
-| `SOC_INDEXER_READER_FILE` | [core/reporting.py](../../core/reporting.py) |
+| `SOC_INDEXER_READER_FILE` | [core/first_run.py](../../core/first_run.py), [core/reporting.py](../../core/reporting.py) |
 | `SOC_NATIVE_ENGINE_GATE` | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) |
 | `SOC_PORTAL_ALLOWED_HOSTS` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_ATTACHMENTS_MAX_MB` | [core/request_attachments.py](../../core/request_attachments.py) |
@@ -41,6 +41,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_PORTAL_RECEIVER_IP` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_RECEIVER_PORT` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_SECRET_KEY` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_PORTAL_SETUP_TOKEN_HASH` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_SQLITE_PATH` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_SSH_KEY` | [core/ssh_connection.py](../../core/ssh_connection.py) |
 | `SOC_PORTAL_TRUSTED_PROXIES` | [socportal/settings.py](../../socportal/settings.py) |

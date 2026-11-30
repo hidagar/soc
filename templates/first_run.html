@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Primer arranque{% endblock %}
+{% block guest %}
+<main class="login-wrap"><div class="login-card wide-card"><p class="eyebrow">Instalación nueva</p><h1>Primer arranque</h1>
+<p class="muted">Crea el administrador de la instalación y la marca con la que el SOC se presenta a tus clientes. Necesitas el código que dejó el instalador en el servidor. Esta página desaparece al terminar.</p>
+<form method="post" autocomplete="off">{% csrf_token %}
+{% for e in form.non_field_errors %}<p class="form-error" role="alert">{{ e }}</p>{% endfor %}
+<fieldset class="form-section"><legend>Código</legend>{% include 'partials/first_run_field.html' with field=form.token %}</fieldset>
+<fieldset class="form-section"><legend>Empresa</legend>{% include 'partials/first_run_field.html' with field=form.company %}{% include 'partials/first_run_field.html' with field=form.short_name %}{% include 'partials/first_run_field.html' with field=form.product_name %}{% include 'partials/first_run_field.html' with field=form.support_email %}{% include 'partials/first_run_field.html' with field=form.primary_color %}</fieldset>
+<fieldset class="form-section"><legend>Administrador</legend>{% include 'partials/first_run_field.html' with field=form.username %}{% include 'partials/first_run_field.html' with field=form.email %}{% include 'partials/first_run_field.html' with field=form.password1 %}{% include 'partials/first_run_field.html' with field=form.password2 %}</fieldset>
+<p class="muted">Al entrar por primera vez se pide configurar el MFA. El logo, el correo (SendGrid) y el resto se configuran después en «Administración».</p>
+<button class="button primary full" type="submit">Preparar la instalación</button>
+</form></div></main>
+{% endblock %}
