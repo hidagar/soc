@@ -30,10 +30,17 @@ class TenantSettingsForm(forms.ModelForm):
                    'max_clients': forms.NumberInput(attrs={'class': 'input', 'min': 0}),
                    'max_staff': forms.NumberInput(attrs={'class': 'input', 'min': 0})}
 
+    module_list = forms.MultipleChoiceField(label='Módulos', required=False, widget=forms.CheckboxSelectMultiple)
+
     def __init__(self, *args, **kwargs):
+        from .licensing import MODULES, status
         super().__init__(*args, **kwargs)
         for name in ('max_clients', 'max_staff'):
             self.fields[name].required = False  # la plataforma no tiene cuotas; vacío es sin límite
+        licensed = status().modules
+        self.fields['module_list'].choices = [(k, MODULES[k]) for k in licensed]
+        chosen = self.instance.modules
+        self.fields['module_list'].initial = list(licensed) if chosen is None else [m for m in chosen if m in licensed]
 
     def clean_max_clients(self):
         return 0 if self.instance.is_platform else (self.cleaned_data.get('max_clients') or 0)
@@ -81,7 +88,11 @@ def tenants(request):
         action = request.POST.get('action', '')
         if action == 'create':
             form = TenantForm(request.POST)
-            if form.is_valid():
+            from .licensing import limit_error
+            blocked = limit_error('tenants')
+            if blocked:
+                form.add_error(None, blocked)
+            if not blocked and form.is_valid():
                 tenant = form.save()
                 audit('tenant.created', tenant, {'fields': ['name', 'slug']})
                 messages.success(request, f'Empresa {tenant.name} creada. Crea ahora su primer administrador en «Usuarios y '
@@ -93,7 +104,14 @@ def tenants(request):
                 return HttpResponseForbidden('Empresa no válida.')
             edit = TenantSettingsForm(request.POST, instance=tenant, prefix=f't{tenant.pk}')
             if edit.is_valid():
-                changed = list(edit.changed_data)
+                changed = [f for f in edit.changed_data if f != 'module_list']
+                if not tenant.is_platform and request.POST.get(f't{tenant.pk}-modules_sent') == '1':
+                    from .licensing import status
+                    chosen = sorted(edit.cleaned_data['module_list'])
+                    value = None if set(chosen) >= set(status().modules) else chosen  # todos: los que traiga la licencia
+                    if value != tenant.modules:
+                        tenant.modules = value
+                        changed.append('modules')
                 edit.save()
                 from . import branding
                 branding.invalidate()
@@ -112,6 +130,12 @@ def tenants(request):
             tenant = Tenant.objects.filter(pk=request.POST.get('tenant') or 0).first()
             if tenant is None or tenant.is_platform:
                 return HttpResponseForbidden('La empresa plataforma no se puede desactivar.')
+            if action == 'activate' and not tenant.active:
+                from .licensing import limit_error
+                blocked = limit_error('tenants')
+                if blocked:
+                    messages.error(request, blocked)
+                    return redirect('tenants')
             tenant.active = action == 'activate'
             tenant.save(update_fields=['active'])
             audit('tenant.' + action, tenant, {'status': action})

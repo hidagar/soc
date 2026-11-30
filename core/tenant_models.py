@@ -23,6 +23,8 @@ class Tenant(models.Model):
     # Cuotas (fase 3): 0 es sin límite. Las comprueba el alta de clientes y de usuarios del SOC.
     max_clients = models.PositiveIntegerField('Máximo de clientes activos', default=0)
     max_staff = models.PositiveIntegerField('Máximo de usuarios del SOC activos', default=0)
+    # Módulos de la licencia que puede usar (core/licensing.py). Vacío (None): todos los de la licencia.
+    modules = models.JSONField('Módulos', null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

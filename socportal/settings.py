@@ -77,6 +77,9 @@ SOC_MFA_REQUIRED = os.environ.get('SOC_PORTAL_MFA_REQUIRED', '1') == '1'
 SOC_PUBLIC_ORIGIN = os.environ.get('SOC_PUBLIC_ORIGIN','https://soc.ibred.es')
 # Huella SHA-256 del código de primer arranque (deploy/install.sh); sin ella, no hay asistente (core/first_run.py).
 SOC_SETUP_TOKEN_HASH = os.environ.get('SOC_PORTAL_SETUP_TOKEN_HASH', '')
+# Licencia (core/licensing.py): 1 en las instalaciones vendidas (deploy/install.sh); claves públicas adicionales.
+SOC_LICENSE_REQUIRED = os.environ.get('SOC_PORTAL_LICENSE_REQUIRED', '') == '1'
+SOC_LICENSE_PUBLIC_KEYS = os.environ.get('SOC_PORTAL_LICENSE_PUBLIC_KEYS', '')
 SOC_WAZUH_PROXY_KEY = os.environ.get('SOC_WAZUH_PROXY_KEY', '')
 # Claves Fernet de la bóveda «nueva,anterior»; vacío = solo la derivada de SECRET_KEY (comportamiento previo).
 SOC_VAULT_KEYS = os.environ.get('SOC_PORTAL_VAULT_KEYS', '')

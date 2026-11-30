@@ -234,7 +234,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'customer_policy_decision',  # aprobar un cambio en el firewall: decisión del cliente con MFA reciente
                    'customer_exception_decision',  # aceptar un riesgo de configuración: también con MFA reciente
                    'whatsapp_settings',  # token del número de WhatsApp del servicio
-                   'company_settings'}  # marca y claves de los servicios de toda la instalación
+                   'company_settings',  # marca y claves de los servicios de toda la instalación
+                   'license'}  # licencia de la instalación
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -291,6 +292,13 @@ class SocSecurityMiddleware:
                 and (name, request.POST.get('action', '')) not in FRESH_MFA_EXEMPT and not mfa_fresh(request)):
             messages.info(request, 'Confirma tu código MFA y repite la operación.')
             return mfa_redirect(request)
+        from .licensing import VIEW_MODULES
+        if name in VIEW_MODULES:  # módulo fuera de la licencia o de la empresa: su página no existe para ella
+            from .licensing import view_allowed
+            from .tenancy import active_tenant
+            if not view_allowed(active_tenant.get(), name):
+                from django.shortcuts import render
+                return render(request, 'license_module.html', {'module_name': VIEW_MODULES[name]}, status=403)
         if request.user.is_superuser:
             return None
         access = StaffAccess.objects.filter(user=request.user).first()
@@ -306,7 +314,7 @@ class SocSecurityMiddleware:
         tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
             'whatsapp_settings','audit_log','sla_settings','delivery_settings'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
-        platform_views={'audit_anchor_send','recovery',
+        platform_views={'audit_anchor_send','recovery','license',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
             'tenants'}  # empresas de la instalación
         name_now = request.resolver_match.url_name if request.resolver_match else ''

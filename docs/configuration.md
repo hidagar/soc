@@ -15,6 +15,8 @@ Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo 
 | SOC_PORTAL_ALLOWED_HOSTS | Hosts separados por comas | Sin esquema, rutas ni `*` como solución genérica. |
 | SOC_PORTAL_CSRF_ORIGINS | Orígenes HTTPS separados por comas | Incluir esquema y puerto si procede; no desactivar CSRF. |
 | SOC_PUBLIC_ORIGIN | Origen HTTPS público sin ruta | Invitaciones y recursos de correo; mantenerlo coherente con el proxy. |
+| SOC_PORTAL_LICENSE_REQUIRED | 1 o vacío | Con 1 se exige licencia ([licencias](licensing.md)); `install.sh` lo pone en las instalaciones nuevas. Vacío: instalación propia, sin límites. |
+| SOC_PORTAL_LICENSE_PUBLIC_KEYS | Claves públicas Ed25519 en base64, separadas por comas | Se añaden a las de `core/license_keys.py`. |
 | SOC_PORTAL_SETUP_TOKEN_HASH | SHA-256 hexadecimal | Huella del código de primer arranque (lo escribe `install.sh`). Sin usuarios, activa `/primer-arranque/`; después no tiene efecto. |
 | SOC_PORTAL_MFA_REQUIRED | `1` normal; `0` únicamente en pruebas aisladas | No modificar en producción para arreglar un login. |
 | SOC_PORTAL_VAULT_KEYS | Claves Fernet «nueva,anterior» de la bóveda operativa | Opcional. Vacío: solo la clave derivada de SECRET_KEY (comportamiento previo). Ver rotación en [seguridad](security.md). |

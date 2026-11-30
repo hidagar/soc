@@ -751,6 +751,16 @@ Fuente: [core/improvement_models.py](../../core/improvement_models.py).
 | `evaluated_at` | DateTimeField | null=True; blank=True |
 | `seen_at` | DateTimeField |  |
 | `error` | CharField | max_length=240; blank=True |
+## LicenseState
+
+Fuente: [core/license_models.py](../../core/license_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `installation_id` | UUIDField |  |
+| `license_text` | TextField | blank=True |
+| `uploaded_at` | DateTimeField | null=True; blank=True |
+| `uploaded_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
 ## Client
 
 Fuente: [core/models.py](../../core/models.py).
@@ -1744,6 +1754,7 @@ Fuente: [core/tenant_models.py](../../core/tenant_models.py).
 | `operational_email` | EmailField | blank=True |
 | `max_clients` | PositiveIntegerField |  |
 | `max_staff` | PositiveIntegerField |  |
+| `modules` | JSONField | null=True; blank=True |
 | `created_at` | DateTimeField |  |
 ## ThreatIndicator
 

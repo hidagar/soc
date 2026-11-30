@@ -80,6 +80,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_interface_topology.py](../../core/test_interface_topology.py) | 12 |
 | [core/test_investigation.py](../../core/test_investigation.py) | 11 |
 | [core/test_key_rotation.py](../../core/test_key_rotation.py) | 4 |
+| [core/test_licensing.py](../../core/test_licensing.py) | 10 |
 | [core/test_listas_guiadas.py](../../core/test_listas_guiadas.py) | 5 |
 | [core/test_log_redaction.py](../../core/test_log_redaction.py) | 6 |
 | [core/test_login_ip_throttle.py](../../core/test_login_ip_throttle.py) | 5 |
@@ -258,3 +259,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0102_multiempresa.py](../../core/migrations/0102_multiempresa.py)
 - [core/migrations/0103_multiempresa_fase2.py](../../core/migrations/0103_multiempresa_fase2.py)
 - [core/migrations/0104_multiempresa_fase3.py](../../core/migrations/0104_multiempresa_fase3.py)
+- [core/migrations/0105_licencia.py](../../core/migrations/0105_licencia.py)

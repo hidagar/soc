@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #115** (instalador y primer arranque, sin migración) con el comando habitual sobre `origin/producto/instalador`. En la instalación actual no cambia nada visible salvo «Administración › Primeros pasos»: el asistente solo aparece en una instalación sin usuarios.
+2. **Generar la clave de licencias y desplegar #116** (licencia, migración 0105). Antes de vender: en tu ordenador, `python manage.py licencia_claves --salida ~/licencias/clave-privada.pem`, guardar una copia cifrada y pasarme la clave **pública** para añadirla a `core/license_keys.py` ([licencias](licensing.md)). La instalación actual no exige licencia y no cambia.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -176,7 +176,8 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
   - favicon.
 - Hecho el 30/11: instalador completo (`deploy/instalar_soc.sh`), asistente de primer arranque y «Primeros pasos».
 - Instalador, siguiente: ensayarlo en una VM limpia de punta a punta (usuario); certificado válido con Let's Encrypt; motor HTTPS de Wazuh y proxy SSO por nombre dentro del instalador; copia y restauración de una instalación a otra VM.
-- Licencia por empresa con módulos y límites; versiones firmadas con aviso de actualización; panel central de instalaciones.
+- Hecho el 30/11: licencia por instalación con módulos y límites, y módulos por empresa.
+- Versiones firmadas con aviso de actualización; panel central de instalaciones (que también podría renovar licencias).
 - Modo demostración con datos ficticios.
 - Hecho el 29/11: multiempresa, fase 1 (empresas, aislamiento de clientes, usuarios y datos, nivel plataforma, página «Empresas»).
 - Hecho el 30/11: multiempresa, fase 2 (marca, bot de Telegram, SendGrid, WhatsApp, dominio, correo de operaciones y auditoría por empresa).

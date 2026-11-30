@@ -100,6 +100,7 @@ def _staff_groups(user, global_access):
             _item("Plazos de atención", "sla_settings", visible=global_access and perm("core.manage_operations")),
             _item("Empresas", "tenants", visible=platform and perm("core.manage_security")),
             _item("Primeros pasos", "setup_checklist", visible=platform),
+            _item("Licencia", "license", visible=platform and perm("core.manage_security")),
             _item("Ajustes de la empresa", "company_settings", visible=global_access and perm("core.manage_connections")),
             _item("WhatsApp del SOC", "whatsapp_settings", visible=global_access and perm("core.manage_connections")),
             _item("Correo del SOC", "mail_settings", ["verify_public_reports"],
@@ -164,10 +165,13 @@ def build_navigation(request, global_access):
             import logging
             logging.getLogger(__name__).exception("No se pudieron calcular los contadores del menú")
     groups = []
+    from .licensing import view_allowed
+    from .tenancy import active_tenant
+    tenant = active_tenant.get()
     for key, title, items in (_customer_groups() if is_customer else _staff_groups(user, global_access)):
         entries = []
         for item in items:
-            if not item["visible"]:
+            if not item["visible"] or not view_allowed(tenant, item["url_name"]):  # módulo sin licencia
                 continue
             count, urgent = counts.get(item["url_name"], (0, False))
             entries.append({"label": item["label"], "href": item["href"] or reverse(item["url_name"]),

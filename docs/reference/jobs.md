@@ -8,6 +8,8 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 |---|---|
 | [core/management/commands/comprobar_restauracion.py](../../core/management/commands/comprobar_restauracion.py) | Sin argumentos propios |
 | [core/management/commands/dashboard_sources.py](../../core/management/commands/dashboard_sources.py) | Sin argumentos propios |
+| [core/management/commands/licencia_claves.py](../../core/management/commands/licencia_claves.py) | parser.add_argument('--salida', required=True) |
+| [core/management/commands/licencia_firmar.py](../../core/management/commands/licencia_firmar.py) | parser.add_argument('--clave', required=True); parser.add_argument('--titular', required=True); parser.add_argument('--hasta', required=True); parser.add_argument('--modulos', default=''); parser.add_argument('--clientes', type=int, default=0); parser.add_argument('--empresas', type=int, default=0); parser.add_argument('--gracia', type=int, default=30); parser.add_argument('--instalacion', default=''); parser.add_argument('--salida', default='') |
 | [core/management/commands/monitor_soc.py](../../core/management/commands/monitor_soc.py) | parser.add_argument('--no-notify', action='store_true') |
 | [core/management/commands/operate_soc.py](../../core/management/commands/operate_soc.py) | parser.add_argument('job', choices=['vpn', 'changes', 'backup', 'dns']); parser.add_argument('--daily', action='store_true') |
 | [core/management/commands/poll_urgent_alerts.py](../../core/management/commands/poll_urgent_alerts.py) | Sin argumentos propios |

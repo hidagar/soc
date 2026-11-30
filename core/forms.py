@@ -80,8 +80,9 @@ class ClientForm(StyledModelForm):
         values = super().clean()
         # Cuota de la empresa (multiempresa, fase 3): al crear un cliente o al reactivarlo.
         if values.get("active", True) and (self.instance.pk is None or not self.instance.active):
+            from .licensing import limit_error
             from .tenancy import quota_error
-            message = quota_error(self.instance.tenant_id, "clients")
+            message = limit_error("clients") or quota_error(self.instance.tenant_id, "clients")
             if message:
                 raise forms.ValidationError(message)
         return values
