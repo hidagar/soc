@@ -573,7 +573,7 @@ def feed_url(feed, outbound=False, kind=None):
 
     `kind`: 'in' (lista de entrada), 'out' (salida C2), 'preventive' (Q-Feeds preventiva) o 'dns' (dominios).
     """
-    from .invitations import origin
+    from .invitations import installation_origin as origin
     if not feed.encrypted_token:
         return ''
     kind = kind or ('out' if outbound else 'in')

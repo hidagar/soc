@@ -88,6 +88,7 @@ class WhatsAppSettings(models.Model):
     El token se guarda cifrado y nunca se muestra. Los avisos salen con una plantilla aprobada en WhatsApp Manager
     (Meta exige plantilla para escribir primero): ver docs/reports-and-mail.md.
     """
+    tenant = models.OneToOneField('core.Tenant', on_delete=models.CASCADE, null=True, blank=True, related_name='whatsapp_settings')
     phone_number_id = models.CharField('Identificador del número (Phone number ID)', max_length=20, blank=True)
     encrypted_token = models.TextField(blank=True)
     template_name = models.CharField('Nombre de la plantilla', max_length=100, default='aviso_urgente_soc')

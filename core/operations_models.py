@@ -106,6 +106,9 @@ class AuditEvent(models.Model):
     details = models.JSONField(default=dict)
     previous_hash = models.CharField(max_length=64, blank=True)
     digest = models.CharField(max_length=64)
+    # Empresa del actor (multiempresa): qué eventos ve cada empresa en su auditoría. Fuera de la huella, para no
+    # cambiar la cadena ya firmada; la plataforma ve todos.
+    tenant = models.ForeignKey('core.Tenant', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(default=timezone.now)
     class Meta:
         ordering = ['-pk']

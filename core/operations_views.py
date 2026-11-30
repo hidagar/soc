@@ -277,7 +277,13 @@ def staff(request,pk=None):
 def audit_log(request):
     if not permitted(request,'manage_security'): return HttpResponseForbidden('Permiso de seguridad requerido.')
     from .audit_presentation import present
-    events=AuditEvent.objects.select_related('actor')[:300]
+    from .tenancy import platform_access,tenant_of
+    platform=platform_access(request.user)
+    # Cada empresa ve los eventos de su gente y de sus trabajos; la plataforma, todos, la cadena y las anclas.
+    events=AuditEvent.objects.select_related('actor')
+    if not platform:events=events.filter(tenant=tenant_of(request.user))
+    own=events
+    events=events[:300]
     from .audit_anchor import recipient
     from .models import AuditAnchor
     checked=None
@@ -285,9 +291,10 @@ def audit_log(request):
     if raw_id or raw_digest:
         # Comprobación de un ancla recibida por correo: solo lectura, sobre la base actual.
         valid=raw_id.isdigit() and len(raw_id)<19 and len(raw_digest)==64 and all(c in '0123456789abcdef' for c in raw_digest)
-        checked={'valid':valid,'event_id':raw_id[:18],'ok':valid and AuditEvent.objects.filter(pk=int(raw_id),digest=raw_digest).exists()}
-    return render(request,'operations_audit.html',{'rows':present(events),'integrity':audit_status(),
-        'anchors':AuditAnchor.objects.all()[:10],'anchor_recipient':recipient(),'anchor_check':checked})
+        checked={'valid':valid,'event_id':raw_id[:18],'ok':valid and own.filter(pk=int(raw_id),digest=raw_digest).exists()}
+    return render(request,'operations_audit.html',{'rows':present(events),'integrity':audit_status() if platform else None,
+        'anchors':AuditAnchor.objects.all()[:10] if platform else [],'anchor_recipient':recipient() if platform else '',
+        'anchor_check':checked if platform else None,'audit_platform':platform})
 
 @login_required
 @require_POST

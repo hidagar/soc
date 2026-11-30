@@ -19,10 +19,20 @@ from .models import UserInvitation
 from .security import encrypt,decrypt,audit,throttled,failed_attempt
 
 def origin():
-    value=getattr(settings,'SOC_PUBLIC_ORIGIN','https://soc.ibred.es').rstrip('/')
+    """Dirección pública de la empresa activa (su dominio propio) o, si no tiene, la de la instalación."""
+    from .tenancy import active_tenant
+    tenant=active_tenant.get()
+    value=((tenant.public_origin if tenant is not None else '') or getattr(settings,'SOC_PUBLIC_ORIGIN','https://soc.ibred.es')).rstrip('/')
     parsed=urlsplit(value)
     if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:raise ValueError('Invalid public origin')
     return value
+
+def installation_origin():
+    """Dirección de la instalación, sin el dominio propio de ninguna empresa: la usan los equipos (VPN, listas de
+    bloqueo, relé de logs, exportaciones), que se conectan al servidor y no a la marca."""
+    from .tenancy import using
+    with using(None):
+        return origin()
 
 def queue(user):
     if not user.email:raise ValueError('El usuario necesita un correo para recibir la invitación.')
@@ -36,12 +46,14 @@ def queue(user):
 
 def send_pending(limit=3):
     from .mail_delivery import send_customer_email,MailConfigurationError,MailDeliveryError
+    from .tenancy import tenant_of,using
     # Never retry an uncertain request automatically. A manager may rotate/resend.
     for item in UserInvitation.objects.filter(status='queued',expires_at__gt=timezone.now(),accepted_at=None,user__is_active=True).select_related('user').order_by('created_at')[:limit]:
         if item.user.has_usable_password() or item.recipient.casefold()!=item.user.email.casefold():
             UserInvitation.objects.filter(pk=item.pk).update(status='failed',encrypted_token='',error='La cuenta cambió. Revisa el correo y vuelve a invitar.');continue
         if not UserInvitation.objects.filter(pk=item.pk,status='queued').update(status='sending',attempted_at=timezone.now()):continue
         try:
+          with using(tenant_of(item.user)):  # la marca, el dominio y el correo de la empresa de la persona invitada
             token=decrypt(item.encrypted_token)
             url=origin()+reverse('accept_invitation',args=[item.user_id,token])
             context={'email':item.recipient,'username':item.user.username,'activation_url':url,'expires_at':item.expires_at,'logo_url':logo_url('light', absolute=True)}
@@ -62,7 +74,17 @@ def eligible(item):
 @sensitive_post_parameters('new_password1','new_password2')
 @require_http_methods(['GET','POST'])
 def activate(request,uid,token):
+    from .tenancy import active_tenant,tenant_of,using
     item=UserInvitation.objects.select_related('user').filter(user_id=uid).first()
+    # Con un enlace válido, la página lleva la marca de la empresa de la persona invitada; si no, la del dominio
+    # (un enlace inventado no revela de qué empresa es una cuenta).
+    known=bool(eligible(item) and (hmac.compare_digest(hashlib.sha256(token[:100].encode()).hexdigest(),item.token_hash)
+        or (token=='set-password' and request.session.get('soc_invitation',{}).get('user')==uid
+            and hmac.compare_digest(str(request.session.get('soc_invitation',{}).get('hash','')),item.token_hash))))
+    with using(tenant_of(item.user) if known else active_tenant.get()):
+        return _activate(request,uid,token,item)
+
+def _activate(request,uid,token,item):
     valid=eligible(item)
     if token!='set-password':
         # Mail scanners can open the URL; a GET never consumes the invitation.

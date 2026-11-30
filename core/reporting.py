@@ -303,6 +303,12 @@ def release_problem(report, now=None):
 
 
 def send_report(report):
+    from .tenancy import for_client
+    with for_client(report.client):  # marca, dominio y correo de la empresa del cliente
+        return _send_report(report)
+
+
+def _send_report(report):
     client = report.client
     if report.sent_at or not client.active or not client.weekly_reports_enabled or not client.report_email:
         return False
@@ -326,13 +332,11 @@ def send_report(report):
     subject = f"{brand().short_name} · Informe semanal de seguridad y disponibilidad · {client.name} · {report.week_start:%d/%m/%Y}"
     try:
         from .report_sharing import create_report_link
-        from .models import MailSettings
+        from .tenancy import client_tenant, reply_address, reports_base
+        tenant = client_tenant(client)
         context["report_url"] = create_report_link(report)
-        config = MailSettings.objects.order_by("pk").first()
-        from urllib.parse import urlsplit
-        public_origin = urlsplit(config.public_reports_url)
-        context["brand_logo_url"] = f"{public_origin.scheme}://{public_origin.netloc}" + logo_url("light")
-        context["reply_address"] = config.reply_to_email or config.from_email
+        context["brand_logo_url"] = reports_base(tenant) + logo_url("light")
+        context["reply_address"] = reply_address(tenant)
         context["link_expires_at"] = report.customer_share.expires_at
         plain = render_to_string("report_email.txt", context)
         html = render_to_string("report_email.html", context)

@@ -62,6 +62,7 @@ def portal_url(task):
 
 def send_pending(limit=5, now=None):
     from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
+    from .tenancy import for_client
     now = now or timezone.now()
     # Un proceso cortado a mitad deja «enviando»: puede haber salido, así que no se repite solo.
     CustomerNotice._base_manager.filter(status='sending', attempted_at__lt=now - timedelta(minutes=10)).update(
@@ -78,12 +79,13 @@ def send_pending(limit=5, now=None):
         if not CustomerNotice._base_manager.filter(pk=notice.pk, status='queued').update(status='sending', attempted_at=now):
             continue
         try:
-            context = {'client': notice.client, 'task': task, 'kind': notice.kind, 'url': portal_url(task),
-                       'logo_url': logo_url('light', absolute=True)}
-            provider = send_customer_email(notice.recipient, SUBJECTS[notice.kind] + ' · ' + brand().name,
-                                           render_to_string('task_notice_email.txt', context),
-                                           render_to_string('task_notice_email.html', context),
-                                           delivery_context={'client': notice.client, 'kind': 'task'})
+            with for_client(notice.client):  # marca, dominio y correo de la empresa del cliente
+                context = {'client': notice.client, 'task': task, 'kind': notice.kind, 'url': portal_url(task),
+                           'logo_url': logo_url('light', absolute=True)}
+                provider = send_customer_email(notice.recipient, SUBJECTS[notice.kind] + ' · ' + brand().name,
+                                               render_to_string('task_notice_email.txt', context),
+                                               render_to_string('task_notice_email.html', context),
+                                               delivery_context={'client': notice.client, 'kind': 'task'})
         except MailConfigurationError:
             CustomerNotice._base_manager.filter(pk=notice.pk).update(status='failed', error='El correo del SOC no está configurado y probado.')
         except MailDeliveryError:

@@ -1,6 +1,6 @@
 # Trabajo pendiente
 
-Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
+Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
 
 **Cómo se mantiene:** cada entrega quita aquí lo que cierra y añade lo que deja pendiente, en el mismo pull request (AGENTS.md, «Antes de terminar»). Cada punto indica quién puede hacerlo:
 - **Usuario:** requiere producción, credenciales, equipos de clientes o una decisión de negocio. No se hace desde el código.
@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Desplegar #112** (multiempresa, fase 1, migración 0102) con el comando habitual sobre `origin/producto/multiempresa`. Con una sola empresa no cambia nada; comprobar que todos los usuarios siguen viendo lo mismo.
+2. **Desplegar #112 y #113** (multiempresa, fases 1 y 2, migraciones 0102 y 0103) con el comando habitual sobre `origin/producto/multiempresa-fase2`, que incluye las dos. Con una sola empresa no cambia nada: la marca, el correo, WhatsApp y la auditoría existentes pasan a la plataforma. Comprobar que todos los usuarios siguen viendo lo mismo y que llega un correo de prueba.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -79,7 +79,8 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 | Activar los plazos de atención (SLA) y los de las solicitudes | Bloque 5, 30/10; 13/11 | Desactivados hasta activarlos en «Plazos de atención». Revisar antes los valores de las solicitudes (8 h y 5 días; urgentes, 1 h y 1 día). |
 | Configurar el horario laboral | 13/11 | Jornada, días y festivos de Baleares del año; decidir si se aplica a urgentes y a incidencias medias y bajas. |
 | Decidir si se activa la pausa de las incidencias | 13/11 | Casilla en «Plazos de atención», desactivada por defecto. |
-| Probar una segunda empresa tras desplegar #112 | Multiempresa, 29/11 | En «Administración › Empresas», crear una empresa de prueba y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia ni usuario de ib-red, y que no entra en correo, copias, auditoría ni Wazuh general. Después, desactivarla. |
+| Probar una segunda empresa tras desplegar #112 y #113 | Multiempresa, 29/11 y 30/11 | En «Administración › Empresas», crear una empresa de prueba con su correo de operaciones y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia, usuario ni evento de auditoría de ib-red, que ve una marca neutra con su nombre, que su «Correo del SOC» y su «WhatsApp del SOC» están vacíos y que no entra en copias, plazos ni Wazuh general. Subir un logo y comprobar que la plataforma sigue con el suyo. Después, desactivarla. |
+| Dominio propio de una empresa | Multiempresa, 30/11 | Solo cuando un cliente lo pida: DNS al servidor, dominio en `SOC_PORTAL_ALLOWED_HOSTS` y `SOC_PORTAL_CSRF_ORIGINS`, certificado y sitio en el proxy, y después «Dirección pública» en «Empresas». [Configuración](configuration.md#empresas-dominio-propio-y-correo-de-operaciones). |
 | Revisar la marca tras desplegar #111 | Ajustes de la empresa, 29/11 | En «Ajustes de la empresa», comprobar que todo sigue como ib-red (nada cambia sin ajustes). Opcional: pasar las claves del `.env` al panel una a una y comprobar que el servicio sigue funcionando; después se pueden quitar del `.env`. |
 | Preparar WhatsApp Business en Meta para el servicio | WhatsApp, 29/11 | Empresa verificada en Meta Business, aplicación con WhatsApp, número dedicado (no puede estar en la aplicación del móvil), usuario del sistema con token sin caducidad y la plantilla `aviso_urgente_soc` aprobada (texto en [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook)). Después, «Administración › WhatsApp del SOC» y «Comprobar con Meta». Probar con un número propio antes que con clientes. Meta cobra por conversación. |
 | Probar el webhook con un receptor real | Webhook, 29/11 | Por ejemplo, un flujo de n8n o un canal de Slack con *Incoming Webhook* detrás de un receptor que compruebe la firma. Enviar la prueba y activar. |
@@ -177,8 +178,13 @@ Lista única de lo que falta, actualizada el **29/11/2026**. Lo que ya funciona 
 - Licencia por empresa con módulos y límites; versiones firmadas con aviso de actualización; panel central de instalaciones.
 - Modo demostración con datos ficticios.
 - Hecho el 29/11: multiempresa, fase 1 (empresas, aislamiento de clientes, usuarios y datos, nivel plataforma, página «Empresas»).
-- Multiempresa, fase 2: marca, claves de servicios (Q-Feeds, Telegram), correo (SendGrid y remitente), WhatsApp y correo de operaciones por empresa; dominio propio de cada empresa (`SOC_PUBLIC_ORIGIN` por empresa en enlaces y correos, `ALLOWED_HOSTS` y certificados); auditoría visible por empresa; avisos operativos de solicitudes y plazos a cada empresa; plazos y horario por empresa.
-- Multiempresa, fase 3: asignar agentes sin cliente por el grupo de Wazuh de cada empresa (hoy solo la plataforma), objetos de Wazuh con el nombre de la empresa, cuotas por empresa y decidir si la reputación propia se comparte entre empresas (hoy es de toda la instalación y solo publica IPs).
+- Hecho el 30/11: multiempresa, fase 2 (marca, bot de Telegram, SendGrid, WhatsApp, dominio, correo de operaciones y auditoría por empresa).
+- Multiempresa, fase 3:
+  - plazos de atención, horario laboral y webhook de eventos de SendGrid por empresa (hoy de la plataforma; las cuentas propias de SendGrid no comprueban aún su webhook de eventos firmado);
+  - asignar agentes sin cliente por el grupo de Wazuh de cada empresa (hoy solo la plataforma) y objetos de Wazuh con el nombre de la empresa;
+  - alta automática del dominio de una empresa (hoy `ALLOWED_HOSTS`, `SOC_PORTAL_CSRF_ORIGINS` y proxy a mano);
+  - cuotas por empresa y decidir si la reputación propia se comparte entre empresas (hoy es de toda la instalación y solo publica IPs);
+  - Q-Feeds y CrowdSec propios por empresa, si alguna los pide (hoy de la instalación).
 
 ### Ideas propuestas sin empezar
 - Aviso de equipos nuevos en la red.

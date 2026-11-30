@@ -76,6 +76,8 @@ class MailSettings(models.Model):
         GLOBAL = "global", "SendGrid global"
         EU = "eu", "SendGrid EU regional"
 
+    # Multiempresa: la cuenta de SendGrid de cada empresa. Una empresa sin la suya usa la de la plataforma.
+    tenant = models.OneToOneField('core.Tenant', on_delete=models.CASCADE, null=True, blank=True, related_name='mail_settings')
     region = models.CharField("Región de la cuenta", max_length=10, choices=Region.choices, default=Region.GLOBAL)
     encrypted_api_key = models.TextField(blank=True)
     from_email = models.EmailField("Correo remitente")

@@ -14,7 +14,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from .models import SecureLogChannel,SecureLogReceipt,Device,WorkerState,ExportConfiguration,FirewallOnboarding
 from .security import encrypt,decrypt,audit,mfa_fresh
-from .invitations import origin
+from .invitations import installation_origin as origin
 from .provisioning import DESTINATION,PORT
 from .security import mfa_redirect
 

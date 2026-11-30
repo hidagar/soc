@@ -183,7 +183,7 @@ def parse_domains(text):
 
 def protected_domains():
     """Dominios que nunca se publican: el del propio portal del SOC (los firewalls lo necesitan para descargar)."""
-    from .invitations import origin
+    from .invitations import installation_origin as origin
     try:
         host = urlsplit(origin()).hostname or ''
     except ValueError:

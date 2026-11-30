@@ -78,6 +78,7 @@ def send_pending(limit=10, now=None):
     sale un solo correo por solicitud."""
     from .invitations import origin
     from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
+    from .tenancy import for_client
     now = now or timezone.now()
     manager = CustomerRequestEntry._base_manager
     manager.filter(notice_status='sending', notice_attempted_at__lt=now - timedelta(minutes=10)).update(
@@ -92,15 +93,16 @@ def send_pending(limit=10, now=None):
         if manager.filter(pk__in=ids, notice_status='queued').update(notice_status='sending', notice_attempted_at=now) != len(ids):
             manager.filter(pk__in=ids, notice_status='sending', notice_attempted_at=now).update(notice_status='queued')
             continue
-        context = {'request': req, 'client': req.client, 'status': req.status,
-                   'url': origin() + reverse('customer_request_detail', args=[req.pk]),
-                   'logo_url': logo_url('light', absolute=True)}
         subject = {'waiting': 'El SOC necesita información', 'resolved': 'Solicitud resuelta'}.get(req.status, 'Respuesta del SOC')
         try:
-            provider = send_customer_email(req.contact_email, f'{subject} · {req.reference} · {brand().name}',
-                                           render_to_string('request_notice_email.txt', context),
-                                           render_to_string('request_notice_email.html', context),
-                                           delivery_context={'client': req.client, 'kind': 'request'})
+            with for_client(req.client):  # marca, dominio y correo de la empresa del cliente
+                context = {'request': req, 'client': req.client, 'status': req.status,
+                           'url': origin() + reverse('customer_request_detail', args=[req.pk]),
+                           'logo_url': logo_url('light', absolute=True)}
+                provider = send_customer_email(req.contact_email, f'{subject} · {req.reference} · {brand().name}',
+                                               render_to_string('request_notice_email.txt', context),
+                                               render_to_string('request_notice_email.html', context),
+                                               delivery_context={'client': req.client, 'kind': 'request'})
         except MailConfigurationError:
             manager.filter(pk__in=ids).update(notice_status='failed', notice_error='El correo del SOC no está configurado y probado.')
         except MailDeliveryError:
@@ -118,27 +120,31 @@ def notify_soc(now=None):
     antes de enviar: como mucho una vez por novedad (sigue visible en la bandeja aunque el correo falle)."""
     from .invitations import origin
     from .mail_delivery import send_customer_email
-    from .models import RecoverySettings
+    from .tenancy import by_tenant, operational_email, using
     now = now or timezone.now()
-    cfg = RecoverySettings.objects.filter(pk=1, notify_enabled=True).first()
     pending = list(CustomerRequest._base_manager.filter(soc_notified_at__isnull=True).select_related('client').order_by('created_at')[:30])
     if not pending:
         return 0
     CustomerRequest._base_manager.filter(pk__in=[r.pk for r in pending]).update(soc_notified_at=now)
-    if not cfg or not cfg.operational_email:
-        return 0
-    lines = [f'{r.reference} · {r.client.name} · {r.get_kind_display()}{" · URGENTE" if r.urgent else ""}: {r.subject}\n'
-             f'{origin()}{reverse("request_detail", args=[r.pk])}' for r in pending]
-    urgent = any(r.urgent or r.kind == 'incident' for r in pending)
-    try:
-        send_customer_email(cfg.operational_email, ('URGENTE · ' if urgent else '') + f'{brand().product_name}: solicitudes de clientes con novedades',
-                            'Solicitudes nuevas o con mensaje nuevo del cliente:\n\n' + '\n\n'.join(lines),
-                            render_to_string('request_soc_email.html', {'rows': pending, 'origin': origin()}))
-    except Exception:
-        import logging
-        logging.getLogger(__name__).warning('No se pudo enviar el aviso interno de solicitudes nuevas.')
-        return 0
-    return len(pending)
+    sent = 0
+    for tenant, rows in by_tenant(pending, lambda r: r.client):  # cada empresa, solo las de sus clientes y a su correo
+        recipient = operational_email(tenant)
+        if not recipient:
+            continue
+        with using(tenant):
+            lines = [f'{r.reference} · {r.client.name} · {r.get_kind_display()}{" · URGENTE" if r.urgent else ""}: {r.subject}\n'
+                     f'{origin()}{reverse("request_detail", args=[r.pk])}' for r in rows]
+            urgent = any(r.urgent or r.kind == 'incident' for r in rows)
+            try:
+                send_customer_email(recipient, ('URGENTE · ' if urgent else '') + f'{brand().product_name}: solicitudes de clientes con novedades',
+                                    'Solicitudes nuevas o con mensaje nuevo del cliente:\n\n' + '\n\n'.join(lines),
+                                    render_to_string('request_soc_email.html', {'rows': rows, 'origin': origin()}))
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning('No se pudo enviar el aviso interno de solicitudes nuevas.')
+                continue
+        sent += len(rows)
+    return sent
 
 
 # --- Portal del cliente ----------------------------------------------------------------------

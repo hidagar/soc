@@ -303,9 +303,10 @@ def deliver_pending(now=None):
     UrgentAlert.objects.filter(status=UrgentAlert.Status.SENDING, last_attempt_at__lt=now - timedelta(minutes=5)).update(
         status=UrgentAlert.Status.UNCERTAIN, last_error="El proceso terminó durante el envío; comprobar en SendGrid antes de reenviar."
     )
-    config = MailSettings.objects.filter(pk=1, enabled=True, last_test_ok=True).first()
-    if config is None:
+    # Cada aviso sale con la cuenta de la empresa del cliente (o la de la plataforma): sin ninguna probada, nada.
+    if not MailSettings.objects.filter(enabled=True, last_test_ok=True).exists():
         return 0
+    from .tenancy import for_client
     sent = 0
     queue = UrgentAlert.objects.filter(status__in=[UrgentAlert.Status.PENDING, UrgentAlert.Status.FAILED], attempts__lt=3).filter(
         Q(next_retry_at__isnull=True) | Q(next_retry_at__lte=now)
@@ -328,9 +329,10 @@ def deliver_pending(now=None):
         ):
             continue
         alert.refresh_from_db()
-        subject, plain, html = _message(alert)
         try:
-            message_id = send_customer_email(recipient, subject, plain, html,delivery_context={'client':client,'urgent':alert,'kind':'urgent'})
+            with for_client(client):  # marca, dominio y correo de la empresa del cliente
+                subject, plain, html = _message(alert)
+                message_id = send_customer_email(recipient, subject, plain, html,delivery_context={'client':client,'urgent':alert,'kind':'urgent'})
         except MailConfigurationError as exc:
             alert.status = UrgentAlert.Status.FAILED
             alert.last_error = str(exc)[:250]

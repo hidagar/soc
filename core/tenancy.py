@@ -58,3 +58,181 @@ def users_of(tenant):
     """Usuarios del SOC de una empresa (para elegir responsables): nunca los de otra."""
     from django.contrib.auth import get_user_model
     return get_user_model().objects.filter(soc_access__tenant=tenant).exclude(soc_access__role='customer')
+
+
+# --- Empresa activa (fase 2): de quién es la marca, el correo, los canales y los enlaces ------------------------------
+
+from contextlib import contextmanager  # noqa: E402
+from contextvars import ContextVar  # noqa: E402
+
+active_tenant = ContextVar('soc_active_tenant', default=None)
+
+
+def platform():
+    from .models import Tenant
+    return Tenant.objects.filter(is_platform=True).first()
+
+
+def current():
+    """Empresa de la petición (la del usuario o la del dominio) o la que fija un trabajo con `using`; si no, la plataforma."""
+    return active_tenant.get() or platform()
+
+
+@contextmanager
+def using(tenant):
+    """Prepara correos, avisos, PDF y enlaces con la marca, el correo y el dominio de `tenant` (p. ej. el del cliente)."""
+    token = active_tenant.set(tenant)
+    try:
+        yield tenant
+    finally:
+        active_tenant.reset(token)
+
+
+def for_host(host):
+    """Empresa cuyo dominio propio es `host` (sin puerto), para las páginas sin sesión (acceso, informes por enlace)."""
+    from urllib.parse import urlsplit
+    from .models import Tenant
+    host = (host or '').split(':')[0].lower()
+    if not host:
+        return None
+    for tenant in Tenant.objects.exclude(public_origin='').only('pk', 'public_origin', 'is_platform', 'active', 'name', 'slug'):
+        if (urlsplit(tenant.public_origin).hostname or '').lower() == host:
+            return tenant
+    return None
+
+
+def request_tenant(request):
+    access = access_of(request.user)
+    if access is not None:
+        return access.tenant
+    if getattr(request.user, 'is_authenticated', False):
+        return platform()
+    try:
+        return for_host(request.get_host())
+    except Exception:  # Host no permitido: Django lo rechazará igualmente
+        return None
+
+
+def is_platform(tenant):
+    return tenant is None or tenant.is_platform
+
+
+ACTIVE = object()
+
+
+def own_row(model, tenant=ACTIVE):
+    """Fila de ajustes (marca, correo, WhatsApp) de `tenant` (por defecto, la empresa activa; None es la plataforma).
+
+    La plataforma también usa la fila sin empresa de instalaciones anteriores a la fase 2. Otra empresa solo la suya:
+    nunca la de la plataforma ni la de otra empresa.
+    """
+    from django.db.models import F, Q
+    tenant = active_tenant.get() if tenant is ACTIVE else tenant
+    if is_platform(tenant):
+        return (model.objects.filter(Q(tenant__is_platform=True) | Q(tenant__isnull=True))
+                .order_by(F('tenant_id').desc(nulls_last=True), 'pk').first())
+    return model.objects.filter(tenant=tenant).first()
+
+
+def new_row(model, tenant=None):
+    """Fila nueva sin guardar para la empresa activa (la página de ajustes la guarda al enviar el formulario)."""
+    tenant = tenant if tenant is not None else (active_tenant.get() or platform())
+    return model(tenant=tenant)
+
+
+def mail_config(tenant=None):
+    """Cuenta de SendGrid con la que salen los correos de `tenant`: la suya si la tiene activada; si no, la de la
+    plataforma (con la marca y el dominio de la empresa, porque los fija la empresa activa)."""
+    from .models import MailSettings
+    tenant = tenant if tenant is not None else active_tenant.get()
+    if not is_platform(tenant):
+        row = MailSettings.objects.filter(tenant=tenant, enabled=True).first()
+        if row is not None:
+            return row
+    return own_row(MailSettings, None)
+
+
+def client_tenant(client):
+    """Empresa de un cliente (o de un id de cliente) sin pasar por el ámbito de la petición."""
+    from .models import Client, Tenant
+    if client is None:
+        return None
+    tenant_id = client.tenant_id if hasattr(client, 'tenant_id') else (
+        Client._base_manager.filter(pk=client).values_list('tenant_id', flat=True).first())
+    return Tenant.objects.filter(pk=tenant_id).first() if tenant_id else None
+
+
+@contextmanager
+def for_client(client):
+    """`using` con la empresa del cliente: correos, avisos, PDF y enlaces de ese cliente con su marca y su dominio."""
+    with using(client_tenant(client) or active_tenant.get()) as tenant:
+        yield tenant
+
+
+def reports_base(tenant=ACTIVE):
+    """Dirección HTTPS de los informes por enlace de `tenant` (por defecto, la empresa activa), sin barra final.
+
+    La de su propia cuenta de correo, si la comprobó; si no, su dominio propio (`public_origin`); si tampoco, la de
+    la plataforma comprobada. Lanza MailConfigurationError si no hay ninguna.
+    """
+    from .mail_delivery import MailConfigurationError
+    from .models import MailSettings
+    from .report_sharing import validate_public_url
+    tenant = active_tenant.get() if tenant is ACTIVE else tenant
+    if not is_platform(tenant):
+        own = MailSettings.objects.filter(tenant=tenant).first()
+        if own is not None and own.public_reports_url and own.public_reports_verified:
+            return validate_public_url(own.public_reports_url)
+        if tenant.public_origin:
+            return validate_public_url(tenant.public_origin)
+    config = own_row(MailSettings, None)
+    if not config or not config.public_reports_url or not config.public_reports_verified:
+        raise MailConfigurationError('Configura y comprueba la URL pública HTTPS de informes en Correo del SOC.')
+    return validate_public_url(config.public_reports_url)
+
+
+def reply_address(tenant=ACTIVE):
+    """Dirección a la que responden los clientes: la de la cuenta de correo de la empresa o, si usa la de la
+    plataforma, su correo de soporte (nunca el de la plataforma)."""
+    from . import branding
+    tenant = active_tenant.get() if tenant is ACTIVE else tenant
+    config = mail_config(tenant)
+    if config is None:
+        from .mail_delivery import MailConfigurationError
+        raise MailConfigurationError('El correo del SOC no está configurado y probado.')
+    if not is_platform(tenant) and config.tenant_id != tenant.pk:
+        return branding.get(tenant).support_email or ''
+    return config.reply_to_email or config.from_email
+
+
+def operational_email(tenant):
+    """Correo de los avisos internos (solicitudes, decisiones, salud): el de la empresa o, en la plataforma sin el
+    suyo, el de «Copias y recuperación» si los avisos están activados. Nunca el de otra empresa."""
+    if is_platform(tenant):
+        own = (tenant or platform())
+        if own is not None and own.operational_email:
+            return own.operational_email
+        from .models import RecoverySettings
+        cfg = RecoverySettings.objects.filter(pk=1, notify_enabled=True).first()
+        return cfg.operational_email if cfg else ''
+    return tenant.operational_email
+
+
+def by_tenant(items, client_of):
+    """Agrupa `items` por la empresa de su cliente (`client_of(item)`, None para la plataforma). Devuelve una lista
+    de (empresa, elementos), con la plataforma como None."""
+    from .models import Client, Tenant
+    groups = {}
+    for item in items:
+        client = client_of(item)
+        tenant_id = None
+        if client is not None:
+            tenant_id = client.tenant_id if hasattr(client, 'tenant_id') else (
+                Client._base_manager.filter(pk=client).values_list('tenant_id', flat=True).first())
+        groups.setdefault(tenant_id, []).append(item)
+    tenants = Tenant.objects.in_bulk([pk for pk in groups if pk is not None])
+    out = []
+    for tenant_id, rows in groups.items():
+        tenant = tenants.get(tenant_id)
+        out.append((None if tenant is None or tenant.is_platform else tenant, rows))
+    return out

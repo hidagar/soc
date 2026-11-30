@@ -38,10 +38,8 @@ def share_path(share, download=False):
 
 
 def create_report_link(report):
-    config = MailSettings.objects.order_by("pk").first()
-    if not config or not config.public_reports_url or not config.public_reports_verified:
-        raise MailConfigurationError("Configura y comprueba la URL pública HTTPS de informes en Correo del SOC.")
-    base = validate_public_url(config.public_reports_url)
+    from .tenancy import client_tenant, reports_base
+    base = reports_base(client_tenant(report.client))
     share, created = ReportShare.objects.get_or_create(
         report=report, defaults={"expires_at": timezone.now() + timedelta(days=LINK_DAYS)},
     )
@@ -79,9 +77,11 @@ def customer_report(request, token):
     except Http404:
         return private_headers(render(request, "report_link_unavailable.html", status=404))
     from .report_versions import published_version, version_page
+    from .tenancy import for_client
     version = published_version(share.report)
-    return private_headers(version_page(request, version, reverse("customer_report_pdf", args=[token]),
-                                        base="customer_report_base.html", expires_at=share.expires_at))
+    with for_client(share.report.client):  # la marca de la empresa del cliente, llegue por el dominio que llegue
+        return private_headers(version_page(request, version, reverse("customer_report_pdf", args=[token]),
+                                            base="customer_report_base.html", expires_at=share.expires_at))
 
 
 @require_GET
@@ -92,8 +92,10 @@ def customer_report_pdf(request, token):
     except Http404:
         return private_headers(render(request, "report_link_unavailable.html", status=404))
     from .report_versions import published_version, version_pdf
+    from .tenancy import for_client
     version = published_version(share.report)
-    return private_headers(version_pdf(version, f"informe-seguridad-{share.report.week_start:%Y-%m-%d}-v{version.number}.pdf"))
+    with for_client(share.report.client):
+        return private_headers(version_pdf(version, f"informe-seguridad-{share.report.week_start:%Y-%m-%d}-v{version.number}.pdf"))
 
 
 @require_GET
@@ -112,7 +114,10 @@ def verify_public_reports(request):
     from .mail_delivery import _NoRedirect
     if not request.user.has_perm("core.manage_connections"):
         return HttpResponseForbidden("Sin permiso para comprobar la URL de informes.")
-    config = get_object_or_404(MailSettings, pk=1)
+    from .tenancy import own_row
+    config = own_row(MailSettings)
+    if config is None:
+        raise Http404
     config.public_reports_verified = False
     try:
         base = validate_public_url(config.public_reports_url)

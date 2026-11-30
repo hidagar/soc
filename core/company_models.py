@@ -10,6 +10,7 @@ class CompanySettings(models.Model):
     Los logos se guardan en la base (PNG re-codificado, como mucho 1 MB): no dependen de la carpeta de estáticos ni
     del disco, y se sirven en una dirección pública porque los usan los correos y los informes por enlace.
     """
+    tenant = models.OneToOneField('core.Tenant', on_delete=models.CASCADE, null=True, blank=True, related_name='brand')
     name = models.CharField('Nombre de la empresa', max_length=80, default='ib-red empresas')
     short_name = models.CharField('Nombre corto', max_length=40, default='ib-red')
     product_name = models.CharField('Nombre del servicio', max_length=60, default='Centro SOC')
@@ -27,10 +28,15 @@ class CompanySettings(models.Model):
 class IntegrationSetting(models.Model):
     """Clave o ajuste de un servicio externo guardado desde «Ajustes de la empresa». Si no hay fila, se usa la variable
     de entorno del mismo nombre (instalaciones anteriores). Los valores secretos se guardan cifrados y no se muestran."""
-    name = models.CharField(max_length=60, unique=True)
+    name = models.CharField(max_length=60)
+    # Vacía: de la instalación (la plataforma). Con empresa: solo de esa empresa (p. ej. su bot de Telegram).
+    tenant = models.ForeignKey('core.Tenant', on_delete=models.CASCADE, null=True, blank=True, related_name='integration_settings')
     encrypted_value = models.TextField()
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['name', 'tenant'], name='integration_setting_per_tenant'),
+                       models.UniqueConstraint(fields=['name'], condition=models.Q(tenant__isnull=True),
+                                               name='integration_setting_installation')]

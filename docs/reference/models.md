@@ -144,6 +144,7 @@ Fuente: [core/chat_models.py](../../core/chat_models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `phone_number_id` | CharField | max_length=20; blank=True |
 | `encrypted_token` | TextField | blank=True |
 | `template_name` | CharField | max_length=100 |
@@ -162,6 +163,7 @@ Fuente: [core/company_models.py](../../core/company_models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `name` | CharField | max_length=80 |
 | `short_name` | CharField | max_length=40 |
 | `product_name` | CharField | max_length=60 |
@@ -180,7 +182,8 @@ Fuente: [core/company_models.py](../../core/company_models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
-| `name` | CharField | max_length=60; unique=True |
+| `name` | CharField | max_length=60 |
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `encrypted_value` | TextField |  |
 | `updated_at` | DateTimeField |  |
 | `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
@@ -807,6 +810,7 @@ Fuente: [core/models.py](../../core/models.py).
 
 | Campo | Tipo | Relación / atributos declarados |
 |---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
 | `region` | CharField | max_length=10 |
 | `encrypted_api_key` | TextField | blank=True |
 | `from_email` | EmailField |  |
@@ -1288,6 +1292,7 @@ Fuente: [core/operations_models.py](../../core/operations_models.py).
 | `details` | JSONField |  |
 | `previous_hash` | CharField | max_length=64; blank=True |
 | `digest` | CharField | max_length=64 |
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.SET_NULL; null=True; blank=True |
 | `created_at` | DateTimeField |  |
 ## DeviceHealth
 
@@ -1730,6 +1735,8 @@ Fuente: [core/tenant_models.py](../../core/tenant_models.py).
 | `slug` | SlugField | max_length=40; unique=True |
 | `is_platform` | BooleanField |  |
 | `active` | BooleanField |  |
+| `public_origin` | URLField | max_length=200; blank=True |
+| `operational_email` | EmailField | blank=True |
 | `created_at` | DateTimeField |  |
 ## ThreatIndicator
 

@@ -142,6 +142,7 @@ def send_pending(limit=5, now=None):
     """Un correo por cliente con las propuestas ofrecidas en cola, sin detalles: enlaza al portal."""
     from .invitations import origin
     from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
+    from .tenancy import for_client
     now = now or timezone.now()
     manager = PolicyProposal._base_manager
     manager.filter(notice_status='sending', notice_attempted_at__lt=now - timedelta(minutes=10)).update(
@@ -160,15 +161,16 @@ def send_pending(limit=5, now=None):
             manager.filter(pk__in=ids, notice_status='sending', notice_attempted_at=now).update(notice_status='queued')
             continue
         reminder = all(p.reminded_at for p in ready)
-        context = {'client': client, 'count': len(ready), 'url': origin() + reverse('customer_policies'), 'reminder': reminder,
-                   'logo_url': logo_url('light', absolute=True)}
-        subject = (f'Recordatorio: cambios de seguridad pendientes de vuestra decisión · {brand().name}' if reminder
-                   else f'Cambios de seguridad propuestos · {brand().name}')
         try:
-            provider = send_customer_email(ready[0].notice_recipient, subject,
-                                           render_to_string('policy_notice_email.txt', context),
-                                           render_to_string('policy_notice_email.html', context),
-                                           delivery_context={'client': client, 'kind': 'policy'})
+            with for_client(client):  # marca, dominio y correo de la empresa del cliente
+                context = {'client': client, 'count': len(ready), 'url': origin() + reverse('customer_policies'),
+                           'reminder': reminder, 'logo_url': logo_url('light', absolute=True)}
+                subject = (f'Recordatorio: cambios de seguridad pendientes de vuestra decisión · {brand().name}' if reminder
+                           else f'Cambios de seguridad propuestos · {brand().name}')
+                provider = send_customer_email(ready[0].notice_recipient, subject,
+                                               render_to_string('policy_notice_email.txt', context),
+                                               render_to_string('policy_notice_email.html', context),
+                                               delivery_context={'client': client, 'kind': 'policy'})
         except MailConfigurationError:
             manager.filter(pk__in=ids).update(notice_status='failed', notice_error='El correo del SOC no está configurado y probado.')
         except MailDeliveryError:
@@ -185,26 +187,30 @@ def notify_soc(now=None):
     """Correo interno con las decisiones nuevas de los clientes; como mucho una vez por decisión."""
     from .invitations import origin
     from .mail_delivery import send_customer_email
-    from .models import RecoverySettings
+    from .tenancy import by_tenant, operational_email, using
     now = now or timezone.now()
     rows = list(PolicyProposal._base_manager.filter(status__in=('approved', 'rejected'), soc_notified_at__isnull=True)
                 .select_related('client')[:30])
     if not rows:
         return 0
     PolicyProposal._base_manager.filter(pk__in=[r.pk for r in rows]).update(soc_notified_at=now)
-    cfg = RecoverySettings.objects.filter(pk=1, notify_enabled=True).first()
-    if not cfg or not cfg.operational_email:
-        return 0
-    lines = [f'{r.reference} · {r.client.name} · {"APROBADA" if r.status == "approved" else "rechazada"}: {r.title}' for r in rows]
-    try:
-        send_customer_email(cfg.operational_email, f'{brand().product_name}: decisiones de clientes sobre cambios propuestos',
-                            'Decisiones nuevas:\n\n' + '\n'.join(lines) + f'\n\n{origin()}{reverse("policies")}',
-                            render_to_string('policy_soc_email.html', {'rows': rows, 'url': origin() + reverse('policies')}))
-    except Exception:
-        import logging
-        logging.getLogger(__name__).warning('No se pudo enviar el aviso interno de decisiones de clientes.')
-        return 0
-    return len(rows)
+    sent = 0
+    for tenant, group in by_tenant(rows, lambda r: r.client):  # cada empresa, solo las de sus clientes y a su correo
+        recipient = operational_email(tenant)
+        if not recipient:
+            continue
+        with using(tenant):
+            lines = [f'{r.reference} · {r.client.name} · {"APROBADA" if r.status == "approved" else "rechazada"}: {r.title}' for r in group]
+            try:
+                send_customer_email(recipient, f'{brand().product_name}: decisiones de clientes sobre cambios propuestos',
+                                    'Decisiones nuevas:\n\n' + '\n'.join(lines) + f'\n\n{origin()}{reverse("policies")}',
+                                    render_to_string('policy_soc_email.html', {'rows': group, 'url': origin() + reverse('policies')}))
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning('No se pudo enviar el aviso interno de decisiones de clientes.')
+                continue
+        sent += len(group)
+    return sent
 
 
 # --- Página del SOC --------------------------------------------------------------------------

@@ -1,12 +1,15 @@
 """Marca de la empresa que da el servicio: nombre, soporte, color y logos, para todas las superficies.
 
-- `get()` devuelve la marca vigente (los valores por defecto son los de ib-red). Se guarda 30 segundos en memoria de
-  cada proceso; quien la cambia la invalida en su proceso y el resto la ve en medio minuto.
+- `get()` devuelve la marca de la empresa activa (`tenancy.active_tenant`: la del usuario, la del dominio o la del
+  cliente de un trabajo). La plataforma usa por defecto la de ib-red; otra empresa sin marca propia, una neutra con su
+  nombre (nunca la de la plataforma ni la de otra empresa). Se guarda 30 segundos en memoria de cada proceso y
+  empresa; quien la cambia la invalida en su proceso y el resto la ve en medio minuto.
 - Plantillas: `{% brand 'name' %}`, `{% brand_logo 'dark' %}` y `{% brand_logo 'light' absolute=True %}` (cargadas
   para todas las plantillas en `TEMPLATES['OPTIONS']['builtins']`, también en correos sin petición).
 - Logos: solo PNG, JPEG o WebP de hasta 1 MB y 2000 px; se abren con Pillow y se guardan re-codificados en PNG, sin
   metadatos ni contenido activo (no se admite SVG). Se sirven en `/marca/logo/<tipo>.png`, pública, porque la usan
-  los correos y los informes por enlace; solo devuelve el logo.
+  los correos y los informes por enlace; solo devuelve el logo. La de otra empresa lleva su identificador:
+  `/marca/<empresa>/logo/<tipo>.png`.
 """
 import io
 import re
@@ -19,6 +22,8 @@ from django.views.decorators.http import require_GET
 
 STATIC = Path(__file__).resolve().parent.parent / 'static' / 'brand'
 DEFAULT_LOGOS = {'dark': 'ibred-empresas-white.png', 'light': 'ibred-empresas-color.png'}
+NEUTRAL_LOGOS = {'dark': 'neutral-white.png', 'light': 'neutral-color.png'}
+NEUTRAL_COLOR = '#334155'
 FIELDS = ('name', 'short_name', 'product_name', 'support_email', 'support_phone', 'website', 'legal_footer', 'primary_color')
 TAG_FIELDS = FIELDS + ('primary_dark',)
 DEFAULTS = {'name': 'ib-red empresas', 'short_name': 'ib-red', 'product_name': 'Centro SOC', 'support_email': 'noc@ibred.es',
@@ -27,26 +32,45 @@ COLOR = re.compile(r'^#[0-9A-Fa-f]{6}$')
 MAX_LOGO_BYTES = 1024 * 1024
 MAX_LOGO_SIDE = 2000
 TTL = 30
-_cache = {'at': 0.0, 'value': None}
+_cache = {}
 
 
 REQUIRED = ('name', 'short_name', 'product_name', 'support_email', 'primary_color')
 
 
-def _load():
+def _defaults(tenant):
+    if tenant is None or tenant.is_platform:
+        return dict(DEFAULTS)
+    return {'name': tenant.name, 'short_name': tenant.name[:40], 'product_name': 'Centro SOC',
+            'support_email': tenant.operational_email or '', 'support_phone': '', 'website': '', 'legal_footer': '',
+            'primary_color': NEUTRAL_COLOR}
+
+
+def _tenant():
+    from .tenancy import active_tenant
+    tenant = active_tenant.get()
+    return None if tenant is None or tenant.is_platform else tenant
+
+
+def _load(tenant):
     from .models import CompanySettings
-    values, custom, version = dict(DEFAULTS), set(), 0
-    row = CompanySettings.objects.filter(pk=1).first()
+    from .tenancy import own_row
+    defaults = _defaults(tenant)
+    values, custom, version = dict(defaults), set(), 0
+    row = own_row(CompanySettings, tenant)
     if row:
         for field in FIELDS:
             value = getattr(row, field)
             if value or field not in REQUIRED:  # los obligatorios vacíos vuelven al valor por defecto
                 values[field] = value
+            elif tenant is not None and field == 'support_email':
+                values[field] = defaults[field]
         custom = {kind for kind in DEFAULT_LOGOS if getattr(row, 'logo_' + kind)}
         version = int(row.updated_at.timestamp())
     if not COLOR.match(values['primary_color'] or ''):
-        values['primary_color'] = DEFAULTS['primary_color']
-    return SimpleNamespace(**values, primary_dark=dark(values['primary_color']), version=version, custom_logos=custom)
+        values['primary_color'] = defaults['primary_color']
+    return SimpleNamespace(**values, primary_dark=dark(values['primary_color']), version=version, custom_logos=custom,
+                           slug=tenant.slug if tenant is not None else '', neutral=tenant is not None)
 
 
 def dark(color):
@@ -77,20 +101,32 @@ def dark_hover(color):
     return _mix(color, '#000000', 0.25)
 
 
-def get():
-    """Marca vigente (SimpleNamespace con los campos de `FIELDS`, `version` y `custom_logos`)."""
+def get(tenant=None):
+    """Marca de `tenant` o de la empresa activa (SimpleNamespace con los campos de `FIELDS`, `version`,
+    `custom_logos`, `slug` y `neutral`)."""
+    if tenant is not None and tenant.is_platform:
+        tenant = None
+    tenant = tenant if tenant is not None else _tenant()
+    key = tenant.pk if tenant is not None else 0
     now = time.monotonic()
-    if _cache['value'] is None or now - _cache['at'] > TTL:
+    at, value = _cache.get(key, (0.0, None))
+    if value is None or now - at > TTL:
         try:
-            _cache['value'] = _load()
+            value = _load(tenant)
         except Exception:  # base no disponible (arranque, migraciones): la marca por defecto
-            _cache['value'] = SimpleNamespace(**DEFAULTS, primary_dark='#063B2B', version=0, custom_logos=set())
-        _cache['at'] = now
-    return _cache['value']
+            value = SimpleNamespace(**_defaults(tenant), primary_dark=dark(_defaults(tenant)['primary_color']), version=0,
+                                    custom_logos=set(), slug=tenant.slug if tenant is not None else '',
+                                    neutral=tenant is not None)
+        _cache[key] = (now, value)
+    return value
 
 
 def invalidate():
-    _cache['value'] = None
+    _cache.clear()
+
+
+def _static_logo(brand, kind):
+    return (NEUTRAL_LOGOS if brand.neutral else DEFAULT_LOGOS)[kind]
 
 
 def logo_url(kind, absolute=False):
@@ -98,20 +134,27 @@ def logo_url(kind, absolute=False):
     from django.urls import reverse
     brand = get()
     if kind in brand.custom_logos:
-        path = reverse('brand_logo', args=[kind]) + f'?v={brand.version}'
+        path = (reverse('tenant_brand_logo', args=[brand.slug, kind]) if brand.slug else reverse('brand_logo', args=[kind]))
+        path += f'?v={brand.version}'
     else:
-        path = static('brand/' + DEFAULT_LOGOS[kind])
+        path = static('brand/' + _static_logo(brand, kind))
     if absolute:
         from .invitations import origin
         return origin() + path
     return path
 
 
-def logo_bytes(kind):
-    """Bytes del logo (el propio o el de ib-red) para los PDF."""
+def _stored_logo(kind, tenant):
     from .models import CompanySettings
-    data = CompanySettings.objects.filter(pk=1).values_list('logo_' + kind, flat=True).first()
-    return bytes(data) if data else (STATIC / DEFAULT_LOGOS[kind]).read_bytes()
+    from .tenancy import own_row
+    row = own_row(CompanySettings, tenant)
+    return bytes(getattr(row, 'logo_' + kind)) if row is not None and getattr(row, 'logo_' + kind) else None
+
+
+def logo_bytes(kind):
+    """Bytes del logo de la empresa activa (el propio, el de ib-red o el neutro) para los PDF."""
+    brand = get()
+    return _stored_logo(kind, _tenant()) or (STATIC / _static_logo(brand, kind)).read_bytes()
 
 
 def pdf_logo(width_mm=40, max_height_mm=22.5):
@@ -130,7 +173,8 @@ def pdf_logo(width_mm=40, max_height_mm=22.5):
 def dashboard_logo_url():
     """Logo para los paneles de Wazuh del cliente: el propio (fondo claro) o la variante de ib-red para el panel."""
     from .invitations import origin
-    if 'light' in get().custom_logos:
+    brand = get()
+    if 'light' in brand.custom_logos or brand.neutral:
         return logo_url('light', absolute=True)
     from django.templatetags.static import static
     return origin() + static('brand/ibred-empresas-dashboard.png')
@@ -160,14 +204,20 @@ def clean_logo(upload):
 
 
 @require_GET
-def logo(request, kind):
-    """Logo propio de la empresa. Sin él, redirige al de ib-red."""
+def logo(request, kind, tenant=None):
+    """Logo propio de la plataforma o, con `tenant` (su identificador), de esa empresa. Sin él, el de ib-red o el
+    neutro. Solo devuelve la imagen."""
     if kind not in DEFAULT_LOGOS:
         raise Http404
-    from .models import CompanySettings
-    data = CompanySettings.objects.filter(pk=1).values_list('logo_' + kind, flat=True).first()
+    from .models import Tenant
+    owner = None
+    if tenant is not None:
+        owner = Tenant.objects.filter(slug=tenant, is_platform=False).first()
+        if owner is None:
+            raise Http404
+    data = _stored_logo(kind, owner)
     if not data:
-        return FileResponse(open(STATIC / DEFAULT_LOGOS[kind], 'rb'), content_type='image/png')
+        return FileResponse(open(STATIC / (NEUTRAL_LOGOS if owner else DEFAULT_LOGOS)[kind], 'rb'), content_type='image/png')
     response = HttpResponse(bytes(data), content_type='image/png')
     response['Cache-Control'] = 'public, max-age=86400'
     response['X-Content-Type-Options'] = 'nosniff'

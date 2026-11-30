@@ -264,6 +264,12 @@ def release_problem(client, month, now=None):
 
 
 def render_snapshot(report):
+    from .tenancy import for_client
+    with for_client(report.client):  # versión congelada con la marca de la empresa del cliente
+        return _render_snapshot(report)
+
+
+def _render_snapshot(report):
     from .monthly_pdf import render_monthly_pdf
     context = customer_context(report.client, report.month, report)
     html = render_to_string('monthly_report.html', {**context, 'report_base': 'report_snapshot_base.html',
@@ -472,13 +478,8 @@ def customer_monthly_pdf(request, pk):
 def share_url(report):
     """Enlace público firmado del informe (lo crea o lo renueva si caducó o se revocó)."""
     import uuid
-    from .mail_delivery import MailConfigurationError
-    from .models import MailSettings
-    from .report_sharing import validate_public_url
-    config = MailSettings.objects.order_by('pk').first()
-    if not config or not config.public_reports_url or not config.public_reports_verified:
-        raise MailConfigurationError('Configura y comprueba la URL pública HTTPS de informes en Correo del SOC.')
-    base = validate_public_url(config.public_reports_url)
+    from .tenancy import client_tenant, reports_base
+    base = reports_base(client_tenant(report.client))
     share, created = MonthlyReportShare.objects.get_or_create(
         report=report, defaults={'expires_at': timezone.now() + timedelta(days=LINK_DAYS)})
     if not created and (share.revoked or share.expires_at <= timezone.now()):
@@ -509,10 +510,12 @@ def public_monthly(request, token):
         share = resolve_share(token)
     except Http404:
         return private_headers(render(request, 'report_link_unavailable.html', status=404))
+    from .tenancy import for_client
     version = latest_version(share.report)
-    return private_headers(version_page(request, version, reverse('monthly_public_pdf', args=[token]),
-                                        base='customer_report_base.html', expires_at=share.expires_at,
-                                        extra={'report_title': 'Informe mensual'}))
+    with for_client(share.report.client):  # la marca de la empresa del cliente
+        return private_headers(version_page(request, version, reverse('monthly_public_pdf', args=[token]),
+                                            base='customer_report_base.html', expires_at=share.expires_at,
+                                            extra={'report_title': 'Informe mensual'}))
 
 
 @require_GET
@@ -524,13 +527,15 @@ def public_monthly_pdf(request, token):
         share = resolve_share(token)
     except Http404:
         return private_headers(render(request, 'report_link_unavailable.html', status=404))
-    return private_headers(version_pdf(latest_version(share.report), _filename(latest_version(share.report))))
+    from .tenancy import for_client
+    with for_client(share.report.client):
+        return private_headers(version_pdf(latest_version(share.report), _filename(latest_version(share.report))))
 
 
 def send_pending(limit=5, now=None):
     """Trabajo «Avisos operativos»: un único intento por envío en cola."""
     from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
-    from .models import MailSettings
+    from .tenancy import for_client, reply_address
     now = now or timezone.now()
     MonthlyReport._base_manager.filter(send_status='sending', attempted_at__lt=now - timedelta(minutes=10)).update(
         send_status='uncertain', send_error='El envío se interrumpió; comprobar en «Entrega y avisos» antes de reenviar.')
@@ -544,14 +549,13 @@ def send_pending(limit=5, now=None):
         if not MonthlyReport._base_manager.filter(pk=report.pk, send_status='queued').update(send_status='sending', attempted_at=now):
             continue
         try:
-            url, expires_at = share_url(report)
-            config = MailSettings.objects.order_by('pk').first()
-            context = {'client': client, 'month_label': month_label(report.month), 'url': url, 'expires_at': expires_at,
-                       'logo_url': logo_url('light', absolute=True),
-                       'reply_address': config.reply_to_email or config.from_email}
-            provider = send_customer_email(report.sent_to, f'{brand().short_name} · Informe mensual de seguridad · {client.name} · {month_label(report.month)}',
-                                           render_to_string('monthly_email.txt', context), render_to_string('monthly_email.html', context),
-                                           report_copy=True, delivery_context={'client': client, 'kind': 'monthly'})
+            with for_client(client):  # marca, dominio y correo de la empresa del cliente
+                url, expires_at = share_url(report)
+                context = {'client': client, 'month_label': month_label(report.month), 'url': url, 'expires_at': expires_at,
+                           'logo_url': logo_url('light', absolute=True), 'reply_address': reply_address()}
+                provider = send_customer_email(report.sent_to, f'{brand().short_name} · Informe mensual de seguridad · {client.name} · {month_label(report.month)}',
+                                               render_to_string('monthly_email.txt', context), render_to_string('monthly_email.html', context),
+                                               report_copy=True, delivery_context={'client': client, 'kind': 'monthly'})
         except MailConfigurationError as exc:
             MonthlyReport._base_manager.filter(pk=report.pk).update(send_status='failed', send_error=str(exc)[:240])
         except MailDeliveryError:

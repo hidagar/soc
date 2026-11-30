@@ -14,6 +14,12 @@ class Tenant(models.Model):
     slug = models.SlugField('Identificador', max_length=40, unique=True)
     is_platform = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
+    # Dirección pública propia (https://soc.empresa.es): enlaces de correos, informes e invitaciones de sus clientes.
+    # Vacía: la de la instalación (SOC_PUBLIC_ORIGIN). El dominio debe estar también en ALLOWED_HOSTS y en el proxy.
+    public_origin = models.URLField('Dirección pública', max_length=200, blank=True)
+    # Avisos internos de la empresa (solicitudes, decisiones de clientes, plazos). Vacío en la plataforma: el de
+    # «Copias y recuperación».
+    operational_email = models.EmailField('Correo de operaciones', blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

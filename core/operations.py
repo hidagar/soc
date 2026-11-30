@@ -638,17 +638,24 @@ def platform_health():
         OperationalIssue.objects.filter(key='platform:backup-external',active=True).update(active=False,resolved_at=now)
 
 def notify_issues(now=None):
+    """Aviso por correo de las incidencias operativas críticas. Las de un equipo van al correo de operaciones de la
+    empresa de su cliente; las de la plataforma, al de «Copias y recuperación». Ninguna empresa recibe las de otra."""
     from .invitations import origin
     from .mail_delivery import send_report_email
+    from .tenancy import by_tenant, operational_email, using
     now = now or timezone.now()
-    cfg = RecoverySettings.objects.filter(pk=1,notify_enabled=True).first()
-    if not cfg or not cfg.operational_email:
-        return 0
     # Persistently actionable, team-only notices; ordinary quiet security feeds are excluded.
-    issues = list(OperationalIssue.objects.filter(active=True,notified_at__isnull=True,severity='critical',opened_at__lt=now-timedelta(minutes=5)).exclude(key__startswith='urgent-ack:')[:30])
+    issues = list(OperationalIssue.objects.filter(active=True,notified_at__isnull=True,severity='critical',opened_at__lt=now-timedelta(minutes=5)).exclude(key__startswith='urgent-ack:').select_related('device__site')[:30])
     if not issues:
         return 0
-    plain = 'Incidencias operativas del SOC:\n\n'+'\n'.join(i.title+' — '+(str(i.device) if i.device else 'Plataforma') for i in issues)+'\n\nRevisar '+origin()+'/operations/health/'
-    send_report_email(cfg.operational_email,f'{brand().product_name}: revisión operativa necesaria',plain,'<p>Hay incidencias operativas que requieren revisión en el panel SOC.</p>')
-    OperationalIssue.objects.filter(pk__in=[i.pk for i in issues]).update(notified_at=now)
-    return len(issues)
+    notified = []
+    for tenant, group in by_tenant(issues, lambda i: i.device.site.client_id if i.device_id else None):
+        recipient = operational_email(tenant)
+        if not recipient:
+            continue
+        with using(tenant):
+            plain = 'Incidencias operativas del SOC:\n\n'+'\n'.join(i.title+' — '+(str(i.device) if i.device else 'Plataforma') for i in group)+'\n\nRevisar '+origin()+'/operations/health/'
+            send_report_email(recipient,f'{brand().product_name}: revisión operativa necesaria',plain,'<p>Hay incidencias operativas que requieren revisión en el panel SOC.</p>')
+        notified += [i.pk for i in group]
+    OperationalIssue.objects.filter(pk__in=notified).update(notified_at=now)
+    return len(notified)

@@ -23,7 +23,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from .branding import get as brand
-from .models import AuditEvent, AuthAttempt, MfaProfile, StaffAccess, WorkerState
+from .models import AuditEvent, AuthAttempt, MfaProfile, StaffAccess, Tenant, WorkerState
 from .keyring import multifernet
 from .scope import actor_scope, customer_scope
 
@@ -127,7 +127,17 @@ def audit(action, obj=None, details=None, user=None):
         digest = hmac.new(settings.SECRET_KEY.encode(),b'soc-audit-v1|'+json.dumps(record, sort_keys=True, separators=(',',':')).encode(),hashlib.sha256).hexdigest()
         return AuditEvent.objects.create(actor=user if user and user.is_authenticated else None,
             actor_name=record['actor_name'], action=record['action'], object_type=record['object_type'],
-            object_id=record['object_id'], details=safe, previous_hash=record['previous_hash'], digest=digest, created_at=stamp)
+            object_id=record['object_id'], details=safe, previous_hash=record['previous_hash'], digest=digest, created_at=stamp,
+            tenant=_audit_tenant(user))
+
+def _audit_tenant(user):
+    """Empresa en cuya auditoría aparece el evento: la del actor o, en un trabajo, la que fijó (`tenancy.using`)."""
+    from .tenancy import active_tenant, tenant_of
+    try:
+        tenant = tenant_of(user) if user is not None and getattr(user, 'is_authenticated', False) else None
+        return tenant or active_tenant.get() or Tenant.objects.filter(is_platform=True).first()
+    except Exception:
+        return None
 
 def audit_chain(after_pk=0, previous='', deadline=None):
     """Comprueba la cadena desde el evento `after_pk` (excluido), cuyo resumen es `previous`.
@@ -291,12 +301,13 @@ class SocSecurityMiddleware:
             if not allowed:
                 return HttpResponseForbidden('Esta cuenta solo puede acceder al portal de su empresa.')
         # Toda la empresa: gestionar sus usuarios y crear clientes (un gestor limitado no vería el cliente creado).
-        tenant_views={'staff','staff_edit','mfa_reset','client_new'}
+        # Fase 2: también los ajustes propios de cada empresa (marca, su bot de Telegram, su SendGrid, su WhatsApp y su
+        # auditoría); cada vista resuelve la fila de la empresa activa y nunca la de otra.
+        tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
+            'whatsapp_settings','audit_log'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
-        platform_views={'mail_settings','verify_public_reports','audit_log','audit_anchor_send','recovery','delivery_settings',
+        platform_views={'audit_anchor_send','recovery','delivery_settings',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
-            'whatsapp_settings',  # número emisor de WhatsApp de toda la instalación
-            'company_settings',  # marca y claves de toda la instalación
             'tenants'}  # empresas de la instalación
         name_now = request.resolver_match.url_name if request.resolver_match else ''
         if name_now in tenant_views and not (access and access.all_clients):
@@ -366,6 +377,8 @@ class SocSecurityMiddleware:
         platform_token = platform_scope.set(bool(ids is not None and not public and access and access.role != 'customer'
                                                  and platform_access(request.user)))
         actor_token = actor_scope.set(request.user if request.user.is_authenticated else None)
+        from .tenancy import active_tenant, request_tenant
+        tenant_token = active_tenant.set(request_tenant(request))
         try:
             response = self.get_response(request)
             if request.method == 'POST' and request.path in ('/login/','/admin/login/'):
@@ -390,6 +403,7 @@ class SocSecurityMiddleware:
             return response
         finally:
             actor_scope.reset(actor_token)
+            active_tenant.reset(tenant_token)
             platform_scope.reset(platform_token)
             customer_scope.reset(scope_token)
 

@@ -89,7 +89,7 @@ class DeliveryEvidenceTests(TestCase):
     def test_readonly_provider_permission_failure_is_explicit(self):
         from urllib.error import HTTPError
         from .delivery_provider import diagnose
-        with patch('core.delivery_provider.MailSettings.objects.first',return_value=type('Config',(),{'region':'global','encrypted_api_key':'private'})()),patch('core.delivery_provider.decrypt_sendgrid_key',return_value='private'),patch('core.delivery_provider.request.build_opener') as opener:
+        with patch('core.tenancy.own_row',return_value=type('Config',(),{'region':'global','encrypted_api_key':'private'})()),patch('core.delivery_provider.decrypt_sendgrid_key',return_value='private'),patch('core.delivery_provider.request.build_opener') as opener:
             opener.return_value.open.side_effect=HTTPError('https://api.sendgrid.com',403,'Forbidden',None,None)
             state=diagnose()
         self.assertEqual(state.details['status'],'permission');self.assertNotIn('private',json.dumps(state.details))

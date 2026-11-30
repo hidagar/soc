@@ -48,8 +48,11 @@ def _errors():
 # --- Ajustes y destinatarios ------------------------------------------------------------------
 
 def settings():
+    """Número de WhatsApp de la empresa activa (en los envíos, la del cliente). Sin el suyo, una empresa que no es
+    la plataforma no envía por WhatsApp: nunca con el número de la plataforma."""
     from .models import WhatsAppSettings
-    return WhatsAppSettings.objects.filter(pk=1).first()
+    from .tenancy import own_row
+    return own_row(WhatsAppSettings)
 
 
 def ready():
@@ -296,13 +299,13 @@ def settings_view(request):
     from django.contrib import messages
     from django.http import HttpResponseForbidden
     from django.shortcuts import redirect, render
-    from .tenancy import platform_access
+    from .tenancy import new_row, own_row, tenant_wide
     from .chat_alerts import ChatConfigurationError, ChatDeliveryError, encrypt_target
     from .models import WhatsAppSettings
     from .security import audit
-    if not platform_access(request.user) or not request.user.has_perm('core.manage_connections'):
-        return HttpResponseForbidden('Requiere acceso global y permiso de conexiones.')
-    cfg = WhatsAppSettings.objects.filter(pk=1).first() or WhatsAppSettings(pk=1)
+    if not tenant_wide(request.user) or not request.user.has_perm('core.manage_connections'):
+        return HttpResponseForbidden('Requiere acceso a todos los clientes de la empresa y permiso de conexiones.')
+    cfg = own_row(WhatsAppSettings) or new_row(WhatsAppSettings)
     Form = _settings_form()
     form = Form(initial={'phone_number_id': cfg.phone_number_id, 'template_name': cfg.template_name, 'language': cfg.language,
                          'api_version': cfg.api_version, 'service_name': cfg.service_name})

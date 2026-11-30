@@ -6,6 +6,10 @@ que alguien las guarde en el panel. Quitar el valor del panel vuelve al del ento
 
 Solo se aceptan los nombres de `SETTINGS`: el panel no sirve para cambiar otras variables (base de datos, claves de
 cifrado, dominios), que siguen en la instalación porque dan acceso a todo lo demás.
+
+Multiempresa: los nombres de `TENANT_NAMES` (el bot de Telegram) son de cada empresa. La plataforma usa el suyo o el
+del entorno; otra empresa solo el que guarde en su panel, nunca el de la plataforma. El resto (Q-Feeds, CrowdSec, NVD,
+continuidad) son de la instalación y solo los cambia la plataforma.
 """
 import os
 import re
@@ -37,6 +41,18 @@ GROUPS = [
     ]),
 ]
 SETTINGS = {name: (label, secret, pattern) for _, items in GROUPS for name, label, secret, pattern in items}
+TENANT_NAMES = {'SOC_PORTAL_TELEGRAM_BOT_TOKEN'}
+ACTIVE = object()
+
+
+def _owner(name, tenant):
+    """Empresa dueña del valor: None para la instalación (y para la plataforma), la empresa en `TENANT_NAMES`."""
+    if tenant is ACTIVE:
+        from .tenancy import active_tenant
+        tenant = active_tenant.get()
+    if name not in TENANT_NAMES or tenant is None or tenant.is_platform:
+        return None
+    return tenant
 
 
 def _fernet():
@@ -44,21 +60,23 @@ def _fernet():
     return mail_fernet()
 
 
-def value(name, default=''):
-    """Valor del panel o, si no lo hay, del entorno."""
+def value(name, default='', tenant=ACTIVE):
+    """Valor del panel o, si no lo hay, del entorno. Con un nombre de empresa y una empresa que no es la plataforma,
+    solo el de su panel."""
     if name not in SETTINGS:
         raise KeyError(name)
-    stored = _stored(name)
+    owner = _owner(name, tenant)
+    stored = _stored(name, owner)
     if stored is not None:
         return stored
-    return os.environ.get(name, default)
+    return default if owner is not None else os.environ.get(name, default)
 
 
-def _stored(name):
+def _stored(name, owner=None):
     from cryptography.fernet import InvalidToken
     from .models import IntegrationSetting
     try:
-        row = IntegrationSetting.objects.filter(name=name).only('encrypted_value').first()
+        row = IntegrationSetting.objects.filter(name=name, tenant=owner).only('encrypted_value').first()
     except Exception:  # base no disponible
         return None
     if row is None:
@@ -71,12 +89,13 @@ def _stored(name):
         return None  # sin la clave de cifrado (SOC_PORTAL_MAIL_KEY): se usa el entorno
 
 
-def source(name):
+def source(name, tenant=ACTIVE):
     """'panel', 'entorno' o '' (sin configurar)."""
     from .models import IntegrationSetting
-    if IntegrationSetting.objects.filter(name=name).exists():
+    owner = _owner(name, tenant)
+    if IntegrationSetting.objects.filter(name=name, tenant=owner).exists():
         return 'panel'
-    return 'entorno' if os.environ.get(name, '').strip() else ''
+    return 'entorno' if owner is None and os.environ.get(name, '').strip() else ''
 
 
 def validate(name, raw):
@@ -91,31 +110,46 @@ def validate(name, raw):
     return text
 
 
-def save(name, raw, user):
+def editable(name, tenant):
+    """Una empresa que no es la plataforma solo cambia los nombres de `TENANT_NAMES`."""
+    return name in SETTINGS and (tenant is None or tenant.is_platform or name in TENANT_NAMES)
+
+
+def save(name, raw, user, tenant=ACTIVE):
     from .models import IntegrationSetting
     text = validate(name, raw)
     IntegrationSetting.objects.update_or_create(
-        name=name, defaults={'encrypted_value': _fernet().encrypt(text.encode('utf-8')).decode('ascii'), 'updated_by': user})
+        name=name, tenant=_owner(name, tenant),
+        defaults={'encrypted_value': _fernet().encrypt(text.encode('utf-8')).decode('ascii'), 'updated_by': user})
 
 
-def clear(name):
+def clear(name, tenant=ACTIVE):
     from .models import IntegrationSetting
-    return IntegrationSetting.objects.filter(name=name).delete()[0]
+    return IntegrationSetting.objects.filter(name=name, tenant=_owner(name, tenant)).delete()[0]
 
 
-def rows():
-    """Para la página: grupo, nombre, etiqueta, si es secreto, de dónde sale y el valor visible (nunca un secreto)."""
+def rows(tenant=ACTIVE):
+    """Para la página: grupo, nombre, etiqueta, si es secreto, de dónde sale y el valor visible (nunca un secreto).
+    Una empresa que no es la plataforma solo ve sus nombres (`TENANT_NAMES`)."""
     from .models import IntegrationSetting
-    stored = {r.name: r for r in IntegrationSetting.objects.select_related('updated_by')}
+    if tenant is ACTIVE:
+        from .tenancy import active_tenant
+        tenant = active_tenant.get()
+    platform = tenant is None or tenant.is_platform
+    stored = {r.name: r for r in IntegrationSetting.objects.filter(tenant=None if platform else tenant)
+              .select_related('updated_by')}
     groups = []
     for group, items in GROUPS:
         entries = []
         for name, label, secret, _ in items:
+            if not platform and name not in TENANT_NAMES:
+                continue
             row = stored.get(name)
-            env = bool(os.environ.get(name, '').strip())
-            shown = '' if secret else (value(name) if row or env else '')
+            env = platform and bool(os.environ.get(name, '').strip())
+            shown = '' if secret else (value(name, tenant=tenant) if row or env else '')
             entries.append({'name': name, 'label': label, 'secret': secret, 'source': 'panel' if row else 'entorno' if env else '',
                             'shown': shown, 'updated_at': row.updated_at if row else None,
                             'updated_by': row.updated_by.get_username() if row and row.updated_by else ''})
-        groups.append((group, entries))
+        if entries:
+            groups.append((group, entries))
     return groups

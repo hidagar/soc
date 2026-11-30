@@ -433,6 +433,7 @@ def portal_url():
 def send_pending(limit=5, now=None):
     """Un correo por cliente con todos sus avisos en cola: varias CVE del mismo firewall no son varios correos."""
     from .mail_delivery import MailConfigurationError, MailDeliveryError, send_customer_email
+    from .tenancy import for_client
     now = now or timezone.now()
     manager = VulnerabilityAdvisory._base_manager
     manager.filter(notice_status='sending', notice_attempted_at__lt=now - timedelta(minutes=10)).update(
@@ -457,14 +458,15 @@ def send_pending(limit=5, now=None):
             manager.filter(pk__in=ids, notice_status='sending', notice_attempted_at=now).update(notice_status='queued')
             continue  # otro proceso tomó alguno: se repite entero en la siguiente pasada
         record = min((e.record for e in rows), key=lambda r: SEVERITY_ORDER.get(r.severity, 9))
-        context = {'client': client, 'severity': SEVERITY_LABEL.get(record.severity, '').lower(), 'count': len(ready),
-                   'kev': any(e.record.kev_added for e in rows), 'devices': len({e.device_id for e in rows}), 'url': portal_url()}
         try:
-            context['logo_url'] = logo_url('light', absolute=True)
-            provider = send_customer_email(ready[0].notice_recipient, f'Aviso de vulnerabilidad · {brand().name}',
-                                           render_to_string('vulnerability_email.txt', context),
-                                           render_to_string('vulnerability_email.html', context),
-                                           delivery_context={'client': client, 'kind': 'vulnerability'})
+            with for_client(client):  # marca, dominio y correo de la empresa del cliente
+                context = {'client': client, 'severity': SEVERITY_LABEL.get(record.severity, '').lower(), 'count': len(ready),
+                           'kev': any(e.record.kev_added for e in rows), 'devices': len({e.device_id for e in rows}),
+                           'url': portal_url(), 'logo_url': logo_url('light', absolute=True)}
+                provider = send_customer_email(ready[0].notice_recipient, f'Aviso de vulnerabilidad · {brand().name}',
+                                               render_to_string('vulnerability_email.txt', context),
+                                               render_to_string('vulnerability_email.html', context),
+                                               delivery_context={'client': client, 'kind': 'vulnerability'})
         except MailConfigurationError:
             manager.filter(pk__in=ids).update(notice_status='failed', notice_error='El correo del SOC no está configurado y probado.')
         except MailDeliveryError:

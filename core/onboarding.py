@@ -71,7 +71,7 @@ class MethodForm(forms.Form):
 
 def public_host():
     from urllib.parse import urlsplit
-    from .invitations import origin
+    from .invitations import installation_origin as origin
     return urlsplit(origin()).hostname or ''
 
 def source_conflict(source, device):

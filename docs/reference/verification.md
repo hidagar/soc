@@ -86,6 +86,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_menu_search.py](../../core/test_menu_search.py) | 5 |
 | [core/test_monthly_report.py](../../core/test_monthly_report.py) | 15 |
 | [core/test_multitenant.py](../../core/test_multitenant.py) | 13 |
+| [core/test_multitenant_independence.py](../../core/test_multitenant_independence.py) | 15 |
 | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) | 1 |
 | [core/test_navigation.py](../../core/test_navigation.py) | 3 |
 | [core/test_network_coverage.py](../../core/test_network_coverage.py) | 20 |
@@ -253,3 +254,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0100_whatsapp_y_webhook.py](../../core/migrations/0100_whatsapp_y_webhook.py)
 - [core/migrations/0101_ajustes_empresa.py](../../core/migrations/0101_ajustes_empresa.py)
 - [core/migrations/0102_multiempresa.py](../../core/migrations/0102_multiempresa.py)
+- [core/migrations/0103_multiempresa_fase2.py](../../core/migrations/0103_multiempresa_fase2.py)

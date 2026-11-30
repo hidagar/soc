@@ -1,6 +1,6 @@
 """Página «Administración › Ajustes de la empresa»: marca y claves de los servicios externos.
 
-Requiere acceso global, permiso de conexiones y MFA reciente (FRESH_MFA_VIEWS). Cada cambio queda en la auditoría con
+Cada empresa tiene la suya: requiere acceso a todos sus clientes, permiso de conexiones y MFA reciente (FRESH_MFA_VIEWS). Cada cambio queda en la auditoría con
 los nombres de los campos, nunca con los valores de las claves. Las claves no se vuelven a mostrar: se ve si están en
 el panel o en el entorno, cuándo y quién las cambió.
 """
@@ -19,8 +19,8 @@ from .security import audit
 class BrandForm(forms.ModelForm):
     logo_dark_file = forms.FileField(label='Logo sobre fondo oscuro (menú y cabecera del portal)', required=False)
     logo_light_file = forms.FileField(label='Logo sobre fondo claro (informes, PDF y correos)', required=False)
-    remove_dark = forms.BooleanField(label='Volver al logo de ib-red (fondo oscuro)', required=False)
-    remove_light = forms.BooleanField(label='Volver al logo de ib-red (fondo claro)', required=False)
+    remove_dark = forms.BooleanField(label='Volver al logo predeterminado (fondo oscuro)', required=False)
+    remove_light = forms.BooleanField(label='Volver al logo predeterminado (fondo claro)', required=False)
 
     class Meta:
         model = CompanySettings
@@ -64,10 +64,15 @@ class BrandForm(forms.ModelForm):
 @login_required
 @never_cache
 def view(request):
-    from .tenancy import platform_access
-    if not platform_access(request.user) or not request.user.has_perm('core.manage_connections'):
-        return HttpResponseForbidden('Requiere acceso global y permiso de conexiones.')
-    row = CompanySettings.objects.filter(pk=1).first() or CompanySettings(pk=1)
+    from .tenancy import active_tenant, new_row, own_row, tenant_wide
+    if not tenant_wide(request.user) or not request.user.has_perm('core.manage_connections'):
+        return HttpResponseForbidden('Requiere acceso a todos los clientes de la empresa y permiso de conexiones.')
+    tenant = active_tenant.get()
+    platform = tenant is None or tenant.is_platform
+    row = own_row(CompanySettings) or new_row(CompanySettings)
+    if not platform and not row.pk:  # empresa nueva: el formulario empieza con su marca neutra, no con la de ib-red
+        for field, value in branding._defaults(tenant).items():
+            setattr(row, field, value)
     form = BrandForm(instance=row)
     if request.method == 'POST':
         action = request.POST.get('action', '')
@@ -88,9 +93,25 @@ def view(request):
                 messages.success(request, 'Marca guardada. Se aplica en el panel, el portal, los informes y los correos '
                                           '(en el resto de procesos, en menos de un minuto).')
                 return redirect('company_settings')
+        elif action == 'operational' and not platform:
+            from django.core.exceptions import ValidationError
+            from django.core.validators import validate_email
+            value = request.POST.get('operational_email', '').strip()
+            try:
+                if value:
+                    validate_email(value)
+            except ValidationError:
+                messages.error(request, 'El correo de operaciones no es válido.')
+                return redirect('company_settings')
+            tenant.operational_email = value
+            tenant.save(update_fields=['operational_email'])
+            branding.invalidate()
+            audit('tenant.settings', tenant, {'fields': ['operational_email']})
+            messages.success(request, 'Correo de operaciones guardado.')
+            return redirect('company_settings')
         elif action in ('integration_save', 'integration_clear'):
             name = request.POST.get('name', '')
-            if name not in integration_settings.SETTINGS:
+            if not integration_settings.editable(name, tenant):
                 return HttpResponseForbidden('Ajuste no válido.')
             if action == 'integration_clear':
                 if integration_settings.clear(name):
@@ -115,4 +136,5 @@ def view(request):
         else:
             return HttpResponseForbidden('Acción no válida.')
     return render(request, 'company_settings.html', {'form': form, 'row': row, 'brand_now': branding.get(),
-                                                     'groups': integration_settings.rows()})
+                                                     'groups': integration_settings.rows(), 'is_platform': platform,
+                                                     'tenant': tenant})

@@ -49,7 +49,7 @@ def decrypt_sendgrid_key(value):
         raise MailConfigurationError("No se puede leer la clave API de SendGrid guardada.") from exc
 
 
-def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", delivery_context=None):
+def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", delivery_context=None, reply_to=None):
     base = {
         MailSettings.Region.GLOBAL: "https://api.sendgrid.com",
         MailSettings.Region.EU: "https://api.eu.sendgrid.com",
@@ -65,8 +65,9 @@ def send_via_sendgrid(config, recipient, subject, plain, html, *, copy_to="", de
             {"type": "text/html", "value": html},
         ],
     }
-    if config.reply_to_email:
-        payload["reply_to"] = {"email": config.reply_to_email}
+    reply = config.reply_to_email if reply_to is None else reply_to
+    if reply:
+        payload["reply_to"] = {"email": reply}
     if copy_to and copy_to.casefold() != recipient.casefold():
         payload["personalizations"][0]["bcc"] = [{"email": copy_to}]
     payload["tracking_settings"] = {"click_tracking": {"enable": False, "enable_text": False}, "open_tracking": {"enable": False}}
@@ -110,12 +111,23 @@ def send_test_email(config, recipient):
 
 
 def send_customer_email(recipient, subject, plain, html, *, report_copy=False, delivery_context=None):
-    config = MailSettings.objects.order_by("pk").first()
-    if config:
-        if not config.enabled or not config.last_test_ok:
+    """Envía con la cuenta de la empresa del cliente (`delivery_context['client']`) o de la empresa activa.
+
+    Una empresa sin cuenta propia usa la de la plataforma con su marca, pero sin la copia oculta de la plataforma y
+    con respuesta a su propio correo de soporte: lo que envía una empresa no llega a otra.
+    """
+    from .tenancy import active_tenant, client_tenant, is_platform, mail_config, using
+    client = (delivery_context or {}).get("client")
+    tenant = client_tenant(client) if client is not None else active_tenant.get()
+    with using(tenant):
+        config = mail_config(tenant)
+        if not config or not config.enabled or not config.last_test_ok:
             raise MailConfigurationError("El correo del SOC no está configurado y probado.")
-        return send_via_sendgrid(config, recipient, subject, plain, html, copy_to=config.report_copy_email if report_copy else "", delivery_context=delivery_context)
-    raise MailConfigurationError("El correo del SOC no está configurado y probado.")
+        borrowed = not is_platform(tenant) and config.tenant_id != tenant.pk
+        copy_to = "" if borrowed or not report_copy else config.report_copy_email
+        reply_to = (brand().support_email or "") if borrowed else None
+        return send_via_sendgrid(config, recipient, subject, plain, html, copy_to=copy_to, delivery_context=delivery_context,
+                                 reply_to=reply_to)
 
 
 def send_report_email(recipient, subject, plain, html, *, report=None):

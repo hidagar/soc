@@ -47,7 +47,7 @@ def client_config(peer):
 def endpoint_host():
     """Nombre público de esta instalación (SOC_PUBLIC_ORIGIN): el mismo al que se redirige el UDP 51820."""
     from urllib.parse import urlsplit
-    from .invitations import origin
+    from .invitations import installation_origin as origin
     return urlsplit(origin()).hostname or 'localhost'
 
 def active_peers():

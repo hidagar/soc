@@ -68,10 +68,13 @@ class MultiTenantTests(TestCase):
 
     def test_installation_pages_are_only_for_the_platform(self):
         self.login(self.acme_manager)
-        for name in ('mail_settings', 'audit_log', 'recovery', 'company_settings', 'whatsapp_settings', 'tenants',
-                     'sla_settings', 'delivery_settings', 'soc_reputation'):
+        for name in ('recovery', 'tenants', 'sla_settings', 'delivery_settings', 'soc_reputation'):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+        # Fase 2: marca, correo, WhatsApp y auditoría son de cada empresa (test_multitenant_independence.py).
+        for name in ('mail_settings', 'audit_log', 'company_settings', 'whatsapp_settings'):
+            with self.subTest(page=name):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 200)
         self.assertEqual(self.client.get('/admin/').status_code, 403)
         self.login(self.platform_manager)
         for name in ('mail_settings', 'tenants', 'company_settings', 'sla_settings'):

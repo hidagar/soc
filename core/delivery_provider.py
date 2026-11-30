@@ -9,7 +9,9 @@ from cryptography.hazmat.primitives import serialization
 
 def url():
     from .invitations import origin
-    return origin()+'/reports/delivery-events/'
+    from .tenancy import using
+    with using(None):  # el webhook de eventos de SendGrid es de la instalación
+        return origin()+'/reports/delivery-events/'
 
 def fingerprint(value):
     key=verification_key(value)
@@ -19,7 +21,8 @@ def diagnose():
     state,_=WorkerState.objects.get_or_create(name='delivery-provider')
     state.last_run_at=timezone.now()
     try:
-        config=MailSettings.objects.first()
+        from .tenancy import own_row
+        config=own_row(MailSettings,None)
         if not config:raise ValueError('missing mail configuration')
         base={'global':'https://api.sendgrid.com','eu':'https://api.eu.sendgrid.com'}[config.region]
         key=decrypt_sendgrid_key(config.encrypted_api_key)

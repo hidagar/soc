@@ -62,19 +62,28 @@ La [referencia generada](reference/environment.md) enlaza cada variable a sus le
 
 ### Ajustes de la empresa (marca y claves de servicios)
 
-«Administración › Ajustes de la empresa» (acceso global, `manage_connections` y MFA reciente; `core/company_settings.py`, modelos `CompanySettings` e `IntegrationSetting`, migración 0101):
+«Administración › Ajustes de la empresa» (acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; `core/company_settings.py`, modelos `CompanySettings` e `IntegrationSetting`, migraciones 0101 y 0103). Cada empresa de la instalación tiene los suyos ([empresas independientes](security.md#empresas-independientes-fase-2)):
 - **Marca:**
   - nombre, nombre corto, nombre del servicio, correo y teléfono de soporte, web, pie legal, color principal y dos logos (fondo oscuro y fondo claro);
   - se aplica en el panel, el portal del cliente, los informes y sus PDF, los correos (asunto, remitente y logo), los avisos por chat y webhook, el emisor del código MFA, las políticas de UniFi, los paneles de Wazuh del cliente y las evidencias de cumplimiento;
-  - lo que se deja vacío vuelve al valor de ib-red, así que una instalación sin ajustes se ve igual que antes;
-  - los logos se aceptan en PNG, JPEG o WebP (no SVG), de hasta 1 MB y 2000 px; se guardan re-codificados en PNG, sin metadatos, y se sirven en `/marca/logo/<dark|light>.png`, una dirección pública porque la usan los correos;
+  - en la plataforma, lo que se deja vacío vuelve al valor predeterminado, así que una instalación sin ajustes se ve igual que antes; en otra empresa, a una marca neutra con su nombre;
+  - los logos se aceptan en PNG, JPEG o WebP (no SVG), de hasta 1 MB y 2000 px; se guardan re-codificados en PNG, sin metadatos, y se sirven en `/marca/logo/<dark|light>.png` (plataforma) o `/marca/<empresa>/logo/<dark|light>.png`, direcciones públicas porque las usan los correos;
   - el color se aplica como variable CSS (`--brand`) sobre el verde de ib-red.
-- **Claves de servicios:** Q-Feeds (clave y listas), CrowdSec (API local, Service API, motor y cupos CTI), NVD, bot de Telegram, monitor exterior y correo del ancla de auditoría.
+- **Claves de servicios:** Q-Feeds (clave y listas), CrowdSec (API local, Service API, motor y cupos CTI), NVD, bot de Telegram, monitor exterior y correo del ancla de auditoría. Una empresa que no es la plataforma solo ve y guarda su bot de Telegram; el resto es de la instalación.
   - Las claves se guardan cifradas con `SOC_PORTAL_MAIL_KEY` y no se vuelven a mostrar; la página indica si cada una está «En el panel», «En el entorno» o «Sin configurar».
   - Sin valor en el panel se usa la variable de entorno del mismo nombre (`integration_settings.value`), así que las instalaciones anteriores siguen igual. «Quitar del panel» vuelve a la del entorno.
   - El panel no admite otras variables: base de datos, `SECRET_KEY`, claves de cifrado y dominios se quedan en la instalación, porque dan acceso a todo lo demás.
   - La auditoría (`company.brand`, `company.integration`) guarda los nombres de los campos, nunca los valores.
 - **Direcciones:** las que antes eran fijas (`soc.ibred.es` en la VPN, el webhook de SendGrid, el envío a Zenarmor, el correo de incidencias y los paneles de Wazuh) salen ahora de `SOC_PUBLIC_ORIGIN`.
+- **Correo de operaciones** (empresas que no son la plataforma): avisos internos de solicitudes, decisiones de clientes e incidencias críticas de sus equipos. La plataforma usa el de «Copias y recuperación».
+
+### Empresas: dominio propio y correo de operaciones
+
+«Administración › Empresas» (solo la plataforma) fija para cada empresa:
+- **Dirección pública** (`Tenant.public_origin`): `https://` y solo el dominio, distinto del de la instalación y del de otra empresa. Se usa en los enlaces de sus correos, informes, invitaciones y en su página de acceso, que muestra su marca. Antes de ponerla: apuntar el DNS al servidor, añadir el dominio a `SOC_PORTAL_ALLOWED_HOSTS` y a `SOC_PORTAL_CSRF_ORIGINS` (con `https://`) en `/etc/soc-portal/portal.env`, y al proxy con su certificado. La página avisa si el dominio aún no está en `ALLOWED_HOSTS`. Los equipos (VPN, listas de bloqueo, relé de logs) siguen usando `SOC_PUBLIC_ORIGIN`.
+- **Correo de operaciones** (`Tenant.operational_email`): también lo puede cambiar la propia empresa en sus ajustes.
+
+Cada empresa configura además su SendGrid en «Correo del SOC» (sin él, sale por el de la plataforma con su marca y sin copia a la plataforma) y su número en «WhatsApp del SOC» (sin él, sin avisos por WhatsApp).
 
 ### Otros datos del panel
 

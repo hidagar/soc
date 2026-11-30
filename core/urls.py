@@ -213,6 +213,7 @@ urlpatterns = [
     path("empresa/", company_settings.view, name="company_settings"),
     path("empresas/", tenant_views.tenants, name="tenants"),
     path("marca/logo/<str:kind>.png", branding.logo, name="brand_logo"),
+    path("marca/<slug:tenant>/logo/<str:kind>.png", branding.logo, name="tenant_brand_logo"),
     path("alerts/", views.urgent_alert_list, name="urgent_alert_list"),
     path("clients/", views.client_list, name="client_list"),
     path("clients/new/", views.client_form, name="client_new"),

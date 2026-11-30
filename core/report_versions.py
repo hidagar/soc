@@ -26,6 +26,12 @@ PDF_PLACEHOLDER = '__SOC_REPORT_PDF_URL__'
 
 
 def render_snapshot(report):
+    from .tenancy import for_client
+    with for_client(report.client):  # versión congelada con la marca de la empresa del cliente
+        return _render_snapshot(report)
+
+
+def _render_snapshot(report):
     from .report_pdf import render_report_pdf
     from .service_development import customer_report_context
     context = customer_report_context(report)

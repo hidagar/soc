@@ -13,7 +13,8 @@ Garantías, las mismas que el correo urgente (AGENTS.md, invariante 6):
 - Solo salen avisos creados después de activar el canal y dentro del plazo de envío inmediato.
 
 La URL de Teams lleva su firma: se guarda cifrada (clave del correo) y nunca se muestra ni registra.
-El token del bot de Telegram vive en el entorno (SOC_PORTAL_TELEGRAM_BOT_TOKEN), nunca en la base,
+El token del bot de Telegram es de cada empresa («Ajustes de la empresa»; la plataforma también puede tenerlo en el
+entorno, SOC_PORTAL_TELEGRAM_BOT_TOKEN), nunca en el canal,
 y va en la ruta de la API: los errores se describen con texto propio, sin la URL ni la respuesta.
 """
 import json
@@ -270,6 +271,12 @@ def _telegram_error(exc):
 
 
 def send(channel, alert, notice=None):
+    from .tenancy import for_client
+    with for_client(channel.client):  # marca, bot de Telegram y WhatsApp de la empresa del cliente
+        return _send(channel, alert, notice)
+
+
+def _send(channel, alert, notice=None):
     if channel.kind == ChatChannel.Kind.TEAMS:
         return send_teams(channel, teams_payload(alert))
     if channel.kind == ChatChannel.Kind.WHATSAPP:
@@ -282,6 +289,12 @@ def send(channel, alert, notice=None):
 
 
 def send_test(channel):
+    from .tenancy import for_client
+    with for_client(channel.client):
+        return _send_test(channel)
+
+
+def _send_test(channel):
     if channel.kind == ChatChannel.Kind.WHATSAPP:
         from . import chat_whatsapp
         return chat_whatsapp.send_test(channel)
@@ -507,7 +520,13 @@ def _channel(client, kind):
 @never_cache
 def configure(request, pk):
     """Teams, Telegram, WhatsApp y webhook de un cliente. Cambiar o probar exige permiso sobre clientes y MFA reciente."""
+    from .tenancy import for_client
     client = get_object_or_404(Client, pk=pk)
+    with for_client(client):  # el bot de Telegram y el número de WhatsApp son los de la empresa del cliente
+        return _configure(request, client)
+
+
+def _configure(request, client):
     channels = {c.kind: c for c in ChatChannel.objects.filter(client=client)}
     teams, telegram = channels.get(ChatChannel.Kind.TEAMS), channels.get(ChatChannel.Kind.TELEGRAM)
     whatsapp, webhook = channels.get(ChatChannel.Kind.WHATSAPP), channels.get(ChatChannel.Kind.WEBHOOK)
@@ -582,16 +601,16 @@ def configure(request, pk):
             audit('client.chat', client, {'fields': [kind], 'status': 'test_ok' if channel.last_test_ok else 'test_failed'})
             return target
         elif action == 'find' and kind == ChatChannel.Kind.TELEGRAM:
-            from .tenancy import platform_access
-            if not platform_access(request.user):
-                return HttpResponseForbidden('Ver los grupos del bot requiere acceso global: muestra los de todos los clientes.')
+            from .tenancy import tenant_wide
+            if not tenant_wide(request.user):  # el bot es de la empresa: muestra los grupos de todos sus clientes
+                return HttpResponseForbidden('Ver los grupos del bot requiere acceso a todos los clientes de la empresa.')
             try:
                 chats = recent_telegram_chats()
             except (ChatConfigurationError, ChatDeliveryError) as exc:
                 messages.error(request, str(exc))
                 return target
     from . import chat_whatsapp
-    from .tenancy import platform_access
+    from .tenancy import tenant_wide
     numbers = []
     if whatsapp and whatsapp.encrypted_target:
         try:
@@ -606,8 +625,8 @@ def configure(request, pk):
         'telegram_ready': telegram_ready(), 'whatsapp_ready': chat_whatsapp.ready(), 'whatsapp_numbers': numbers,
         'webhook_secret': request.session.pop(SECRET_ONCE, None) if request.method == 'GET' else None,
         'chats': chats, 'notices': notices,
-        'can_change': request.user.has_perm('core.change_client'), 'can_find': platform_access(request.user),
-        'can_whatsapp_settings': platform_access(request.user) and request.user.has_perm('core.manage_connections'),
+        'can_change': request.user.has_perm('core.change_client'), 'can_find': tenant_wide(request.user),
+        'can_whatsapp_settings': tenant_wide(request.user) and request.user.has_perm('core.manage_connections'),
     })
 
 

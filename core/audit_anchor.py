@@ -30,7 +30,8 @@ ISSUE_MISSING = 'platform:audit-anchor-missing'
 
 def recipient():
     configured = integration_value('SOC_PORTAL_AUDIT_ANCHOR_EMAIL', '').strip()
-    config = MailSettings.objects.order_by('pk').first()
+    from .tenancy import own_row
+    config = own_row(MailSettings, None)  # la auditoría y su ancla son de la plataforma
     for value in (configured, config.report_copy_email if config else ''):
         try:
             validate_email(value)

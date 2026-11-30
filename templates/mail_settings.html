@@ -5,6 +5,7 @@
 <header class="page-head"><div><p class="eyebrow">Informes y avisos</p><h1>Correo del SOC</h1><p class="muted">Configura SendGrid para enviar informes semanales y avisos urgentes a cada cliente.</p></div></header>
 <section class="card editor">
   <h2>Estado del envío</h2>
+  {% if uses_platform %}<p class="notice">Mientras no actives vuestra propia cuenta de SendGrid, los correos de vuestros clientes salen por la de la plataforma, con vuestra marca, sin copia oculta a la plataforma y con respuesta a vuestro correo de soporte. Los enlaces de los informes usan vuestro dominio si la plataforma lo ha configurado en «Empresas».</p>{% endif %}
   {% if config and config.enabled and config.last_test_ok %}<p><span class="pill connected">Activo</span> SendGrid aceptó la última prueba{% if config.last_tested_at %} el {{ config.last_tested_at|date:'d/m/Y H:i' }}{% endif %}. Comprueba también la llegada al buzón de prueba.</p>
   {% elif config and config.encrypted_api_key %}<p><span class="pill pending">Pendiente</span> Hay una clave guardada. Envía una prueba para activar los correos semanales.</p>
   {% else %}<p><span class="pill paused">Sin configurar</span> Los informes se pueden consultar en el panel, pero no se enviarán por SendGrid.</p>{% endif %}

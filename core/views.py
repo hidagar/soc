@@ -204,8 +204,14 @@ def urgent_alert_list(request):
     return render(request, "urgent_alerts.html", {
         "alerts": alerts[:100], "clients": Client.objects.all(), "selected_client": client_id,
         "monitor": monitor, "monitor_stale": bool(monitor and timezone.now() - monitor.last_checked_at > timedelta(minutes=5)),
-        "mail_ready": MailSettings.objects.filter(pk=1, enabled=True, last_test_ok=True).exists(),
+        "mail_ready": _mail_ready(),
     })
+
+
+def _mail_ready():
+    from .tenancy import mail_config
+    config = mail_config()
+    return bool(config and config.enabled and config.last_test_ok)
 
 
 @login_required
@@ -213,7 +219,9 @@ def urgent_alert_list(request):
 def mail_settings(request):
     if not request.user.has_perm("core.manage_connections"):
         return HttpResponseForbidden("Tu cuenta no tiene permiso para gestionar el correo de informes.")
-    config = MailSettings.objects.filter(pk=1).first()
+    from .tenancy import active_tenant, is_platform, new_row, own_row
+    # Cada empresa su cuenta de SendGrid. Sin la suya, sus correos salen por la de la plataforma con su marca.
+    config = own_row(MailSettings)
     if request.method == "POST" and request.POST.get("action") == "disable":
         if config:
             config.enabled = False
@@ -231,7 +239,8 @@ def mail_settings(request):
             delivery_changed = not config or bool(form.cleaned_data.get("api_key")) or bool(set(form.changed_data) & {"region", "from_email"})
             url_changed = not config or "public_reports_url" in form.changed_data
             config = form.save(commit=False)
-            config.pk = 1
+            if config.pk is None:
+                config.tenant = new_row(MailSettings).tenant
             if delivery_changed:
                 config.enabled = False
                 config.last_test_ok = False
@@ -266,7 +275,9 @@ def mail_settings(request):
                 return redirect("mail_settings")
         elif valid:
             form.add_error(None, "Acción no reconocida.")
-    return render(request, "mail_settings.html", {"form": form, "config": config})
+    tenant = active_tenant.get()
+    return render(request, "mail_settings.html", {"form": form, "config": config, "tenant_platform": is_platform(tenant),
+                                                  "uses_platform": not is_platform(tenant) and not (config and config.enabled)})
 
 
 @login_required
@@ -904,10 +915,14 @@ def weekly_report(request, client_pk):
         if request.user.has_perm("core.manage_connections"):
             from .report_sharing import share_path
             share = getattr(report, "customer_share", None)
-            config = MailSettings.objects.order_by("pk").first()
             context["share"] = share
-            if share and not share.revoked and share.expires_at > timezone.now() and config and config.public_reports_url:
-                context["customer_link"] = config.public_reports_url.rstrip("/") + share_path(share)
+            if share and not share.revoked and share.expires_at > timezone.now():
+                from .mail_delivery import MailConfigurationError
+                from .tenancy import client_tenant, reports_base
+                try:
+                    context["customer_link"] = reports_base(client_tenant(client)) + share_path(share)
+                except (MailConfigurationError, ValueError):
+                    pass
         return render(request, "weekly_report.html", context)
     next_monday = monday + timedelta(days=7)
     start = timezone.make_aware(datetime.combine(monday, datetime.min.time()))

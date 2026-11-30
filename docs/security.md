@@ -82,25 +82,36 @@ Nginx consulta `/security/wazuh/check/` con un secreto interno. El backend compr
 Una instalación puede dar servicio a varias empresas (integradores o MSSP), cada una con sus clientes y sus usuarios (`Tenant`, `core/tenancy.py`, migración 0102). La empresa que ya operaba la instalación es la **plataforma**, y una instalación con una sola empresa funciona como antes.
 - **Ámbito:** el middleware calcula los clientes visibles con `tenancy.scope_ids`: con «todos los clientes», los de su empresa; si no, los asignados que sean de su empresa. Así los modelos acotados por cliente (`ScopedManager`) quedan aislados sin cambiar cada vista. Solo un superusuario no tiene ámbito.
 - **Filas sin cliente** (avisos de la plataforma, bloqueos para todos los clientes): solo las ve quien opera la plataforma (`platform_scope`), nunca otra empresa.
-- **Dos niveles:** `tenant_wide` (todos los clientes de su empresa: gestionar sus usuarios, crear clientes, dar acceso al portal) y `platform_access` (superusuario o gestor de todos los clientes de la empresa plataforma). Solo el segundo abre lo que es de toda la instalación:
-  - correo, copias y recuperación;
-  - auditoría y plazos de atención;
-  - eventos de entrega;
-  - marca, claves, WhatsApp y empresas;
+- **Dos niveles:** `tenant_wide` (todos los clientes de su empresa: gestionar sus usuarios, crear clientes, dar acceso al portal y, desde la fase 2, su marca, su bot de Telegram, su SendGrid, su WhatsApp y su auditoría) y `platform_access` (superusuario o gestor de todos los clientes de la empresa plataforma). Solo el segundo abre lo que es de toda la instalación:
+  - copias y recuperación;
+  - plazos de atención y eventos de entrega (webhook de SendGrid);
+  - la cadena de auditoría completa y su ancla diaria;
+  - claves de Q-Feeds, CrowdSec, NVD y continuidad, y la página «Empresas»;
   - trabajos y versión en «Salud del SOC»;
   - Wazuh general (rol de lectura de todos los índices);
   - reputación propia del SOC y bloqueos para todos los clientes;
-  - suscripciones de CrowdSec y grupos del bot de Telegram;
+  - suscripciones de CrowdSec;
   - asignar agentes sin cliente y la administración técnica.
 - **Wazuh:** un usuario con todos los clientes de otra empresa entra por el panel de cada cliente de su empresa, como los usuarios limitados.
 - **Usuarios:** un gestor ve y edita solo los usuarios de su empresa; los que crea son de su empresa y solo puede asignarles clientes de ella. La plataforma elige la empresa al crear un usuario. Los responsables elegibles en incidencias y acciones son de la empresa del cliente.
 - **Clientes:** se crean en la empresa de quien los da de alta; el código se comprueba en todas las empresas, porque nombra los grupos de Wazuh de la instalación.
 - **Empresa desactivada:** sus usuarios y los portales de sus clientes reciben 403; los datos se conservan.
-- **Pendiente (fase 2):** marca, claves de servicios, correo, WhatsApp, Telegram, dominio y avisos operativos propios de cada empresa; hasta entonces son los de la plataforma, y los avisos internos (solicitudes, decisiones) van al correo de operaciones de la plataforma. La auditoría es de toda la instalación (solo plataforma).
+
+### Empresas independientes (fase 2)
+
+Cada empresa tiene lo suyo y nunca usa ni ve lo de otra (migración 0103, `core/test_multitenant_independence.py`):
+- **Empresa activa** (`tenancy.active_tenant`): el middleware la fija con la del usuario o, sin sesión, con la del dominio (`Tenant.public_origin`). Los trabajos la fijan por cliente con `tenancy.for_client(cliente)` antes de preparar correos, avisos por chat, versiones de informes, PDF y paneles de Wazuh. Los informes por enlace y la activación de cuentas usan la empresa del cliente o de la persona invitada (con un enlace inventado, la del dominio: no revela de qué empresa es una cuenta).
+- **Marca** (`CompanySettings.tenant`): la plataforma usa la suya o la predeterminada; otra empresa sin marca propia, una neutra con su nombre, color gris azulado y un escudo genérico (`static/brand/neutral-*.png`), nunca la de la plataforma. Los logos propios se sirven en `/marca/<empresa>/logo/<tipo>.png`.
+- **Claves:** el bot de Telegram es de cada empresa (`IntegrationSetting.tenant`); una empresa sin el suyo no envía por Telegram, nunca con el de la plataforma ni con el del entorno. Q-Feeds, CrowdSec, NVD y continuidad siguen siendo de la instalación y una empresa no los ve ni los cambia.
+- **Correo** (`MailSettings.tenant`): cada empresa puede tener su cuenta de SendGrid, remitente, copia oculta y URL de informes. Sin la suya activada, sus correos salen por la de la plataforma con su marca, **sin la copia oculta de la plataforma** y con respuesta a su correo de soporte. La cuenta de la plataforma no se muestra a otra empresa.
+- **WhatsApp** (`WhatsAppSettings.tenant`): cada empresa su número; sin él, sus clientes no reciben avisos por WhatsApp.
+- **Dominio propio** (`Tenant.public_origin`, solo HTTPS, sin ruta, distinto del de la instalación y de otras empresas): enlaces de correos, informes, invitaciones y portal. Lo configura la plataforma en «Empresas» y exige añadirlo a `SOC_PORTAL_ALLOWED_HOSTS` y al proxy con su certificado. Lo que conecta un equipo (VPN, listas de bloqueo, relé de logs, exportaciones de Zenarmor y Q-Feeds) usa siempre el dominio de la instalación (`installation_origin`).
+- **Avisos internos** (solicitudes nuevas, decisiones de clientes, incidencias críticas de sus equipos): al correo de operaciones de la empresa del cliente (`Tenant.operational_email`); los de la plataforma y los de filas sin cliente, al de «Copias y recuperación». Un envío agrupa solo los de una empresa.
+- **Auditoría:** cada evento guarda la empresa del actor o la que fijó el trabajo (`AuditEvent.tenant`, fuera de la huella para no cambiar la cadena firmada). Un gestor ve solo los de su empresa y no ve la cadena ni el ancla; la plataforma ve todos. Los eventos anteriores a la fase 2 quedan en la plataforma.
 
 ## Ajustes de la empresa
 
-La marca y las claves de servicios se cambian en el panel con acceso global, `manage_connections` y MFA reciente. Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/`, la única ruta pública nueva, que solo devuelve el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.
+La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.
 
 ## Llamadas a direcciones de clientes (webhook)
 

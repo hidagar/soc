@@ -20,17 +20,17 @@ def brand_logo(kind, absolute=False):
 
 
 @register.simple_tag
-def soc_origin():
-    """Dirección pública de esta instalación (SOC_PUBLIC_ORIGIN), p. ej. https://soc.example.com."""
-    from core.invitations import origin
-    return origin()
+def soc_origin(installation=False):
+    """Dirección pública de la empresa activa (su dominio propio) o de la instalación (SOC_PUBLIC_ORIGIN), p. ej.
+    https://soc.example.com. Con `installation=True`, siempre la de la instalación (la que usan los equipos)."""
+    from core.invitations import installation_origin, origin
+    return installation_origin() if installation else origin()
 
 
 @register.simple_tag
-def soc_host():
+def soc_host(installation=False):
     from urllib.parse import urlsplit
-    from core.invitations import origin
-    return urlsplit(origin()).hostname or ''
+    return urlsplit(soc_origin(installation)).hostname or ''
 
 
 @register.simple_tag

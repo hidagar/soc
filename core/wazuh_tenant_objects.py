@@ -12,6 +12,11 @@ def load(name):
     return module
 
 def sync_objects(client):
+    from .tenancy import for_client
+    with for_client(client):  # logo, nombre y enlaces de la empresa del cliente en su panel de Wazuh
+        return _sync_objects(client)
+
+def _sync_objects(client):
     sync=load('sync_wazuh_dashboards');design=load('soc_dashboard_design')
     n=names(client.pk);auth=sync.credentials()
     def api(kind,oid,body=None):

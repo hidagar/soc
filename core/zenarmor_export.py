@@ -42,7 +42,7 @@ def configure(row,api):
         return stream
     before=read()
     from urllib.parse import urlsplit
-    from .invitations import origin
+    from .invitations import installation_origin as origin
     allowed=set(available_destinations())|{urlsplit(origin()).hostname or ''}
     if before['enabled'] and before['syslogServerIpAddress'] not in allowed:
         raise ExportError('Zenarmor ya envía a otro servidor. Se conserva ese destino; requiere revisión del operador.')
