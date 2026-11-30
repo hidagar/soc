@@ -45,6 +45,7 @@ install -d -m 0700 /srv/soc-portal/data
 chown socportal:socportal /srv/soc-portal/data /srv/soc-portal/staticfiles
 chmod 0700 /srv/soc-portal/data
 code_items=(manage.py requirements.txt core socportal templates static deploy)
+[[ -f "$upload_dir/VERSION" ]] && code_items+=(VERSION)  # versión del producto (core/updates.py)
 if git -c safe.directory="$upload_dir" -C "$upload_dir" rev-parse --git-dir >/dev/null 2>&1; then
   # Checkout Git: instalar exactamente el commit y registrarlo, como deploy/update.sh.
   [[ -z "$(git -c safe.directory="$upload_dir" -C "$upload_dir" status --porcelain --untracked-files=no)" ]] \

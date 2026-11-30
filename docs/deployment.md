@@ -33,6 +33,43 @@ Al terminar, abrir `https://<nombre o IP>:8443/primer-arranque/` con el código 
 
 No hace: certificado válido (el del portal es autofirmado), el motor HTTPS de Wazuh (`install_https_engine.sh`), el proxy SSO de Wazuh por nombre (`configurar_wazuh_nginx.sh`), la VPN de sedes, ni restaurar datos. Probado con `--plan` y pruebas de los scripts; la instalación real en una VM limpia está pendiente de ensayo.
 
+## Versiones firmadas
+
+Para las instalaciones vendidas, que no tienen acceso al repositorio. La versión del producto está en el archivo `VERSION` (AAAA.MM.N), que se instala con el código (`core/updates.py`).
+
+**Publicar (quien vende),** en el checkout Git, con `VERSION` cambiado y confirmado:
+
+```sh
+python manage.py version_publicar --clave ~/licencias/clave-privada.pem --numero 2026.12.1 \
+    --notas "Resumen de la versión" [--seguridad] --url-base https://descargas.ejemplo.es/soc/ --salida dist/
+```
+
+- `soc-2026.12.1.tar.gz`: el código del commit (lo mismo que instala `update.sh`).
+- `soc-2026.12.1.manifest`: versión, commit, SHA-256, tamaño, fecha, notas y si es de seguridad, firmado con la misma clave que las licencias. Un contexto distinto impide que una firma de licencia valga como versión.
+- `ultima.manifest`: el mismo, con la dirección del paquete. Se sube a la web de descargas después del paquete y su manifiesto.
+
+**Aviso en cada instalación:** con `SOC_PORTAL_UPDATE_URL` (la dirección de `ultima.manifest`), el trabajo «Comprobación de versiones» la descarga una vez al día por HTTPS verificado, sin redirecciones y con 64 KB como máximo, y comprueba la firma. Si hay una versión posterior, la plataforma ve un aviso (más fuerte si es de seguridad) y «Administración › Actualizaciones» muestra las notas y los comandos. Nunca descarga ni instala el paquete por su cuenta.
+
+**Instalar (en el servidor, como root):**
+
+```sh
+sudo /srv/soc-portal/deploy/update.sh --paquete /var/tmp/soc-2026.12.1.tar.gz
+```
+
+Busca el manifiesto junto al paquete (o `--manifiesto`). Antes de parar nada, comprueba cuatro cosas:
+- la firma, con las claves del código **ya instalado**, nunca con las del paquete;
+- la huella y el tamaño;
+- que el paquete contiene la versión de su manifiesto;
+- que no es anterior a la instalada (`--permitir-anterior` para forzarlo; mejor `--rollback`).
+
+Después sigue el procedimiento de siempre: copia, migración, comprobación y reversión con `--rollback`.
+
+Requisitos:
+- la clave pública del fabricante en `core/license_keys.py` de la versión instalada;
+- una versión instalada que ya incluya `version_verificar` (desde 2026.11.30).
+
+La primera instalación de un comprador se verifica con la huella SHA-256 que publique el fabricante, porque aún no hay código instalado con el que comprobar la firma. La instalación propia, desde Git, sigue con `update.sh` sin `--paquete`. Ensayado con pruebas de las órdenes y de la verificación; el modo `--paquete` de `update.sh` está pendiente de ensayo en un servidor.
+
 ## Instalación de demostración
 
 Para enseñar el producto sin datos reales: una VM aparte, nunca la de producción.

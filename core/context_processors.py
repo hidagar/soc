@@ -8,11 +8,12 @@ def _demo():
 
 
 def _license_notice(user):
-    """Aviso de licencia (evaluación, caducidad) solo para quien opera la plataforma."""
+    """Avisos de licencia (evaluación, caducidad) y de versión nueva, solo para quien opera la plataforma."""
     if not user.is_authenticated or not platform_access(user):
         return ''
     from .licensing import notice
-    return notice()
+    from .updates import notice as update_notice
+    return ' '.join(text for text in (notice(), update_notice()) if text)
 
 
 def connection_permissions(request):

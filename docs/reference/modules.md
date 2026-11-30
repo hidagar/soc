@@ -161,6 +161,8 @@ La descripción procede del docstring cuando existe. Los nombres de símbolos ay
 | [core/unifi_policy_details.py](../../core/unifi_policy_details.py) | Bounded display of observed UniFi port/protocol types; not a flow evaluator. — `addresses`, `ports`, `protocol` |
 | [core/unifi_policy_history.py](../../core/unifi_policy_history.py) | Differences between complete observations, without attributing unknown IDs/actors. — `rules`, `changes`, `track`, `presentation` |
 | [core/unifi_zone_scope.py](../../core/unifi_zone_scope.py) | Readonly official UniFi Integration API. Catalogue order is not a flow verdict. — `identity`, `name`, `boolean`, `integer`, `sequence`, `integration_json`, `catalogue`, `resources`, `project`, `collect`, `snapshot` |
+| [core/update_views.py](../../core/update_views.py) | Página «Administración › Actualizaciones» (quien opera la plataforma): versión instalada y la última publicada. — `updates_view` |
+| [core/updates.py](../../core/updates.py) | Versiones firmadas y aviso de actualización. — `ReleaseError`, `installed_version`, `parse_version`, `sign_manifest`, `verify_manifest`, `verify_package`, `check`, `status`, `notice` |
 | [core/urgent_alerts.py](../../core/urgent_alerts.py) | Near-real-time, customer-scoped alerts from verified Wazuh event sources. — `scan_events`, `content`, `deliver_pending` |
 | [core/urls.py](../../core/urls.py) |  |
 | [core/vendor_capabilities.py](../../core/vendor_capabilities.py) | Capacidades por fabricante: cada función del SOC es común y se aplica con un adaptador por fabricante. — `capability`, `for_device`, `device_rows`, `overview` |

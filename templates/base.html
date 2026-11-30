@@ -33,7 +33,7 @@
   </aside>
   <main class="main" id="contenido" tabindex="-1">
     {% if soc_demo %}<p class="notice demo-notice" role="status"><strong>Demostración:</strong> todos los clientes, equipos y datos son ficticios. No se envían correos ni avisos.</p>{% endif %}
-    {% if soc_license_notice %}<p class="notice" role="status">{{ soc_license_notice }}{% if request.resolver_match.url_name != 'license' %} <a href="{% url 'license' %}">Ver la licencia</a>{% endif %}</p>{% endif %}
+    {% if soc_license_notice %}<p class="notice" role="status">{{ soc_license_notice }}{% if request.resolver_match.url_name != 'license' and request.resolver_match.url_name != 'updates' %} <a href="{% url 'license' %}">Licencia</a> · <a href="{% url 'updates' %}">Actualizaciones</a>{% endif %}</p>{% endif %}
     {% if messages %}<div class="messages" role="status" aria-live="polite">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
     {% if intel_tabs %}<nav class="page-tabs no-print" aria-label="Inteligencia y bloqueo">{% for tab in intel_tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>{% endif %}
     {% block content %}{% endblock %}

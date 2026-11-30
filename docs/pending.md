@@ -9,7 +9,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 ## Lo primero
 
 1. **Arreglar el `git push origin main` del servidor** (usuario). No llega a GitHub desde #92: `main` se ha avanzado desde aquí, con permiso, hasta lo desplegado. Revisar las credenciales de escritura del usuario `ibred` (clave SSH o token con permiso de escritura en `hidagar/soc`).
-2. **Generar la clave de licencias** (#116 ya desplegado): en tu ordenador, `python manage.py licencia_claves --salida ~/licencias/clave-privada.pem`, guardar una copia cifrada y pasarme la clave **pública** para `core/license_keys.py` ([licencias](licensing.md)). Desplegar #117 (modo demostración, sin migración) no cambia la instalación actual; la demostración va en otra VM con `instalar_soc.sh --demo`.
+2. **Generar la clave del fabricante** (licencias y versiones): en tu ordenador, `python manage.py licencia_claves --salida ~/licencias/clave-privada.pem`, guardar una copia cifrada y pasarme la clave **pública** para `core/license_keys.py` ([licencias](licensing.md)). Desplegar #118 (versiones firmadas, sin migración) no cambia la instalación actual, que se sigue actualizando desde Git. Para vender: una web de descargas HTTPS donde publicar los paquetes y `ultima.manifest`.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
    - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
@@ -177,7 +177,9 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 - Hecho el 30/11: instalador completo (`deploy/instalar_soc.sh`), asistente de primer arranque y «Primeros pasos».
 - Instalador, siguiente: ensayarlo en una VM limpia de punta a punta (usuario); certificado válido con Let's Encrypt; motor HTTPS de Wazuh y proxy SSO por nombre dentro del instalador; copia y restauración de una instalación a otra VM.
 - Hecho el 30/11: licencia por instalación con módulos y límites, y módulos por empresa.
-- Versiones firmadas con aviso de actualización; panel central de instalaciones (que también podría renovar licencias).
+- Hecho el 30/11: versiones firmadas con aviso de actualización (`version_publicar`, `update.sh --paquete`).
+- Ensayar `update.sh --paquete` en un servidor de prueba con dos versiones publicadas (usuario y código).
+- Panel central de instalaciones (que también podría renovar licencias).
 - Hecho el 30/11: modo demostración con datos ficticios (`instalar_soc.sh --demo` y `demo_datos`).
 - Hecho el 29/11: multiempresa, fase 1 (empresas, aislamiento de clientes, usuarios y datos, nivel plataforma, página «Empresas»).
 - Hecho el 30/11: multiempresa, fase 2 (marca, bot de Telegram, SendGrid, WhatsApp, dominio, correo de operaciones y auditoría por empresa).

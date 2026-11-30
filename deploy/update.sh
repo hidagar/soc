@@ -2,6 +2,9 @@
 # Actualiza una instalación existente del portal desde el checkout Git.
 #
 #   sudo deploy/update.sh                   despliega el commit actual del checkout
+#   sudo deploy/update.sh --paquete soc-VERSION.tar.gz [--manifiesto soc-VERSION.manifest] [--permitir-anterior]
+#                                           despliega una versión firmada (instalaciones sin Git): comprueba la firma
+#                                           con las claves del código ya instalado, la huella y que no sea anterior
 #   sudo deploy/update.sh --rollback DIR    restaura código y base de una copia previa
 #                         [--ignore-keys]  aunque falten claves con que se hizo la copia
 #
@@ -15,7 +18,7 @@ VENV=/opt/soc-portal-venv
 ENV_FILE=/etc/soc-portal/portal.env
 BACKUPS=/var/backups/soc-portal
 LOG=/var/log/soc-portal-deploy.log
-CODE_ITEMS=(manage.py requirements.txt requirements-postgresql.txt core socportal templates static deploy)
+CODE_ITEMS=(manage.py requirements.txt requirements-postgresql.txt core socportal templates static deploy VERSION)
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 # Fase para el manejador de salida: checks (nada parado) → stopped (parado, sin cambios) → changed → finished.
 PHASE=checks
@@ -276,7 +279,10 @@ while (( $# )); do
     --yes) ASSUME_YES=1 ;;
     --rollback) MODE=rollback; ROLLBACK_DIR=${2:-}; shift ;;
     --ignore-keys) IGNORE_KEYS=1 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    --paquete) PACKAGE=${2:-}; shift ;;
+    --manifiesto) MANIFEST=${2:-}; shift ;;
+    --permitir-anterior) ALLOW_OLDER=1 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 1 ;;
   esac
   shift
@@ -335,27 +341,53 @@ if [[ "$MODE" == rollback ]]; then
 fi
 
 # --- Despliegue ---------------------------------------------------------------
-REPO=$(cd "$(dirname "$0")/.." && pwd)
-git_repo() { git -c safe.directory="$REPO" -C "$REPO" "$@"; }
-git_repo rev-parse --git-dir >/dev/null 2>&1 || die "$REPO no es un checkout Git."
-[[ -z "$(git_repo status --porcelain --untracked-files=no)" ]] || die "El checkout tiene cambios sin commit. Haz commit o descártalos antes de desplegar."
-
-COMMIT=$(git_repo rev-parse HEAD)
-BRANCH=$(git_repo rev-parse --abbrev-ref HEAD)
 CURRENT=$(cat "$APP/.deployed-commit" 2>/dev/null || echo desconocido)
-[[ "$BRANCH" == main ]] || log "AVISO: la rama actual es '$BRANCH', no 'main'."
-# root no tiene las credenciales de GitHub: consultar el remoto como dueño del checkout.
-REMOTE=$(runuser -u "$(stat -c %U "$REPO")" -- env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes' \
-  timeout 30 git -C "$REPO" ls-remote origin "refs/heads/$BRANCH" 2>/dev/null | cut -f1 || true)
-if [[ -z "$REMOTE" ]]; then
-  log "AVISO: no se ha podido consultar origin/$BRANCH; se despliega el commit local."
-elif [[ "$REMOTE" != "$COMMIT" ]]; then
-  log "AVISO: el checkout no coincide con origin/$BRANCH. ¿Falta 'git pull'?"
-fi
-
-# El código se toma del commit, nunca de archivos sueltos del árbol de trabajo.
+CURRENT_VERSION=$(cat "$APP/VERSION" 2>/dev/null || echo desconocida)
 STAGE=$(mktemp -d /var/tmp/soc-release.XXXXXX)
-git_repo archive "$COMMIT" "${CODE_ITEMS[@]}" | tar -x -C "$STAGE"
+if [[ -n "${PACKAGE:-}" ]]; then
+  # Versión firmada: la firma se comprueba con las claves del código YA instalado, nunca con las del paquete.
+  [[ -f "$PACKAGE" ]] || die "No existe el paquete $PACKAGE."
+  MANIFEST=${MANIFEST:-${PACKAGE%.tar.gz}.manifest}
+  [[ -f "$MANIFEST" ]] || die "Falta el manifiesto firmado ($MANIFEST)."
+  CHECK=$(mktemp -d /var/tmp/soc-package.XXXXXX)
+  install -m 0644 "$PACKAGE" "$CHECK/paquete.tar.gz"
+  install -m 0644 "$MANIFEST" "$CHECK/paquete.manifest"
+  chmod 0755 "$CHECK"
+  VERIFIED=$(as_portal "$VENV/bin/python manage.py version_verificar --paquete $CHECK/paquete.tar.gz --manifiesto $CHECK/paquete.manifest") \
+    || { rm -rf "$CHECK"; die "El paquete no supera la comprobación de firma y huella. No se ha tocado producción."; }
+  read -r NEW_VERSION COMMIT <<< "$VERIFIED"
+  if [[ "${ALLOW_OLDER:-0}" != 1 && "$CURRENT_VERSION" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]; then
+    [[ "$(printf '%s\n%s\n' "$CURRENT_VERSION" "$NEW_VERSION" | sort -V | tail -n1)" == "$NEW_VERSION" ]] \
+      || die "La versión $NEW_VERSION es anterior a la instalada ($CURRENT_VERSION). Para volver atrás, --rollback o --permitir-anterior."
+  fi
+  # Contenido ya comprobado por firma y huella; aun así, sin dueños ni rutas absolutas.
+  tar -x -z -C "$STAGE" -f "$CHECK/paquete.tar.gz" --no-same-owner --no-same-permissions
+  rm -rf "$CHECK"
+  [[ "$(cat "$STAGE/VERSION" 2>/dev/null)" == "$NEW_VERSION" ]] || die "El paquete no contiene la versión de su manifiesto."
+  BRANCH="versión $NEW_VERSION"
+else
+  REPO=$(cd "$(dirname "$0")/.." && pwd)
+  git_repo() { git -c safe.directory="$REPO" -C "$REPO" "$@"; }
+  git_repo rev-parse --git-dir >/dev/null 2>&1 || die "$REPO no es un checkout Git (para una versión firmada: --paquete)."
+  [[ -z "$(git_repo status --porcelain --untracked-files=no)" ]] || die "El checkout tiene cambios sin commit. Haz commit o descártalos antes de desplegar."
+
+  COMMIT=$(git_repo rev-parse HEAD)
+  BRANCH=$(git_repo rev-parse --abbrev-ref HEAD)
+  [[ "$BRANCH" == main ]] || log "AVISO: la rama actual es '$BRANCH', no 'main'."
+  # root no tiene las credenciales de GitHub: consultar el remoto como dueño del checkout.
+  REMOTE=$(runuser -u "$(stat -c %U "$REPO")" -- env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes' \
+    timeout 30 git -C "$REPO" ls-remote origin "refs/heads/$BRANCH" 2>/dev/null | cut -f1 || true)
+  if [[ -z "$REMOTE" ]]; then
+    log "AVISO: no se ha podido consultar origin/$BRANCH; se despliega el commit local."
+  elif [[ "$REMOTE" != "$COMMIT" ]]; then
+    log "AVISO: el checkout no coincide con origin/$BRANCH. ¿Falta 'git pull'?"
+  fi
+
+  # El código se toma del commit, nunca de archivos sueltos del árbol de trabajo. VERSION, si el commit lo tiene.
+  items=()
+  for item in "${CODE_ITEMS[@]}"; do git_repo cat-file -e "$COMMIT:$item" 2>/dev/null && items+=("$item"); done
+  git_repo archive "$COMMIT" "${items[@]}" | tar -x -C "$STAGE"
+fi
 chmod -R a+rX "$STAGE"
 install -d -o socportal -g socportal -m 0700 "$STAGE/data"  # base vacía solo para las comprobaciones
 
@@ -375,9 +407,9 @@ UNITS_CHANGED=$(for unit in "$STAGE"/deploy/systemd/* "$STAGE"/deploy/*.service 
 done || true)
 
 echo
-echo "  Versión instalada : $CURRENT"
-echo "  Versión a instalar: $COMMIT ($BRANCH)"
-if [[ "$CURRENT" =~ ^[0-9a-f]{40}$ ]] && git_repo cat-file -e "$CURRENT" 2>/dev/null; then
+echo "  Versión instalada : $CURRENT_VERSION · $CURRENT"
+echo "  Versión a instalar: $(cat "$STAGE/VERSION" 2>/dev/null || echo sin versión) · $COMMIT ($BRANCH)"
+if [[ -z "${PACKAGE:-}" && "$CURRENT" =~ ^[0-9a-f]{40}$ ]] && git_repo cat-file -e "$CURRENT" 2>/dev/null; then
   echo "  Commits nuevos:"; git_repo log --oneline "$CURRENT..$COMMIT" | sed 's/^/    /'
 fi
 echo "  Migraciones nuevas: ${NEW_MIGRATIONS:-ninguna}" | tr '\n' ' '; echo

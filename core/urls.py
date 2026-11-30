@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import first_run, license_views, tenant_views
+from . import first_run, license_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -216,6 +216,7 @@ urlpatterns = [
     path("primer-arranque/", first_run.setup, name="first_run"),
     path("primeros-pasos/", first_run.checklist, name="setup_checklist"),
     path("licencia/", license_views.license_view, name="license"),
+    path("actualizaciones/", update_views.updates_view, name="updates"),
     path("marca/logo/<str:kind>.png", branding.logo, name="brand_logo"),
     path("marca/<slug:tenant>/logo/<str:kind>.png", branding.logo, name="tenant_brand_logo"),
     path("alerts/", views.urgent_alert_list, name="urgent_alert_list"),

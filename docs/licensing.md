@@ -58,6 +58,8 @@ En un servidor del comprador, quien es root puede cambiar el código: la licenci
    Envía el archivo al cliente. Para renovar, firma otra con la nueva fecha; la nueva sustituye a la anterior al subirla.
 3. **Cambiar de clave:** añade la nueva a `VENDOR_PUBLIC_KEYS` sin quitar la anterior mientras haya licencias firmadas con ella.
 
+La misma clave firma las [versiones](deployment.md#versiones-firmadas) (`version_publicar`), con otro contexto de firma.
+
 `SOC_PORTAL_LICENSE_PUBLIC_KEYS` (separadas por comas) añade claves públicas desde el entorno, para pruebas o una instalación concreta.
 
 ## Para quien opera la instalación

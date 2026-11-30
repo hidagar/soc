@@ -20,6 +20,8 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | [core/management/commands/sync_wazuh_sources.py](../../core/management/commands/sync_wazuh_sources.py) | Sin argumentos propios |
 | [core/management/commands/transfer_database.py](../../core/management/commands/transfer_database.py) | parser.add_argument('--source', required=True, help='Copia SQLite de origen (se abre en solo lectura)'); parser.add_argument('--check', action='store_true', help='Solo comprobación previa; no escribe nada'); parser.add_argument('--replace-target', action='store_true', help='Confirma que se vacían las tablas del destino PostgreSQL antes de copiar') |
 | [core/management/commands/unifi_bloqueo_comprobar.py](../../core/management/commands/unifi_bloqueo_comprobar.py) | parser.add_argument('--equipo', help='Nombre o número del equipo UniFi (por defecto, todos los vinculados).') |
+| [core/management/commands/version_publicar.py](../../core/management/commands/version_publicar.py) | parser.add_argument('--clave', required=True); parser.add_argument('--numero', required=True, help='Número de versión (AAAA.MM.N), igual que VERSION.'); parser.add_argument('--notas', default=''); parser.add_argument('--seguridad', action='store_true'); parser.add_argument('--url-base', default=''); parser.add_argument('--salida', required=True) |
+| [core/management/commands/version_verificar.py](../../core/management/commands/version_verificar.py) | parser.add_argument('--paquete', required=True); parser.add_argument('--manifiesto', required=True) |
 | [core/management/commands/weekly_soc_reports.py](../../core/management/commands/weekly_soc_reports.py) | parser.add_argument('--week', help='Lunes de la semana (AAAA-MM-DD); por defecto, la última semana completa'); parser.add_argument('--send', action='store_true', help='Enviar por SendGrid los informes activados') |
 
 ## Dispatcher
@@ -57,6 +59,7 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | `connectivity` | 900 | Conexión a Internet |
 | `vulnerabilities` | 3600 | Avisos de vulnerabilidad |
 | `policy_proposals` | 21600 | Políticas propuestas |
+| `update_check` | 3600 | Comprobación de versiones |
 
 ## Unidades incluidas
 
