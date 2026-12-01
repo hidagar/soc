@@ -260,6 +260,8 @@ def content(alert):
         return {"alert": alert, "client": client, "headline": headline, "meaning": meaning, "actions": actions,
                 "action_label": "permitida" if allowed else "no pudo actuar", "action_title": "Resultado del antivirus",
                 "signature_title": "Amenaza"}
+    elif alert.kind == UrgentAlert.Kind.M365:
+        return _m365_content(alert, client)
     elif alert.kind == UrgentAlert.Kind.ENDPOINT_ACCESS:
         meaning = ("El equipo registró varios intentos de acceso fallidos desde una dirección de Internet y después un "
                    "acceso correcto desde esa misma dirección. Puede ser el propio usuario, que se equivocó de contraseña, "
@@ -287,6 +289,49 @@ def content(alert):
     action_label = {"allowed": "permitida", "blocked": "bloqueada"}.get(alert.action, "sin confirmar")
     return {"alert": alert, "client": client, "headline": headline, "meaning": meaning,
             "actions": actions, "action_label": action_label, "action_title": "Acción del firewall", "signature_title": "Registro"}
+
+
+M365_TEXT = {
+    'impossible_travel': ("Inicio de sesión de Microsoft 365 desde dos países en muy poco tiempo",
+                          "La misma cuenta inició sesión desde dos países distintos con muy poco tiempo entre medias. Puede ser una "
+                          "VPN o un servicio en la nube, o que otra persona tenga la contraseña. Esto no confirma que la cuenta esté comprometida.",
+                          ["Confirmar con el usuario si fue él (viaje, VPN, móvil) y desde dónde.",
+                           "Si no lo reconoce: cambiar la contraseña, cerrar todas sus sesiones en Microsoft 365 y avisar al SOC.",
+                           "Comprobar que la cuenta tiene MFA y que no hay reglas de correo nuevas."]),
+    'mfa_removed': ("Se ha quitado el MFA de una cuenta de Microsoft 365",
+                    "Se desactivó la verificación en dos pasos o se borraron los métodos de verificación de una cuenta. Si nadie "
+                    "de vuestro equipo lo hizo a propósito, es un paso habitual de quien quiere quedarse con una cuenta.",
+                    ["Confirmar con vuestro administrador de Microsoft 365 si fue un cambio previsto.",
+                     "Si no lo fue: volver a exigir el MFA, cambiar la contraseña de la cuenta y avisar al SOC."]),
+    'admin_role': ("Nuevo administrador en Microsoft 365",
+                   "Una cuenta ha recibido un rol de administrador. Con él se puede cambiar cualquier cosa del inquilino.",
+                   ["Confirmar que el cambio estaba previsto y quién lo hizo.",
+                    "Si no lo reconocéis: quitar el rol, cambiar la contraseña de quien lo concedió y avisar al SOC."]),
+    'mail_forwarding': ("Regla que reenvía el correo fuera de la empresa",
+                        "Se creó una regla o un reenvío que envía el correo de un buzón a otra dirección. Es una técnica habitual "
+                        "para espiar el correo o preparar un fraude de facturas, aunque también puede ser un cambio legítimo.",
+                        ["Confirmar con el dueño del buzón si creó la regla y si conoce la dirección de destino.",
+                         "Si no: borrar la regla o el reenvío, cambiar la contraseña, cerrar sus sesiones y avisar al SOC."]),
+}
+
+
+def _m365_content(alert, client):
+    kind = alert.interpretation.get('m365_kind', '')
+    headline, meaning, actions = M365_TEXT.get(kind, (
+        "Aviso de seguridad de Microsoft 365", "El SOC ha detectado un comportamiento que conviene revisar en vuestro Microsoft 365. "
+        "Esto no confirma que haya una cuenta comprometida.", ["Revisar el aviso con el SOC."]))
+    details = alert.interpretation.get('details') or {}
+    extra = []
+    if details.get('from_country') and alert.interpretation.get('country'):
+        extra.append(f"Países: {details['from_country']} y {alert.interpretation['country']}, con {details.get('minutes', '?')} minutos de diferencia.")
+    if details.get('role'):
+        extra.append(f"Rol: {details['role']}" + (f" para {details['target']}." if details.get('target') else "."))
+    if details.get('destinations'):
+        extra.append('Destino: ' + ', '.join(str(v) for v in details['destinations'].values())[:300] + '.')
+    if details.get('target') and kind == 'mfa_removed':
+        extra.append(f"Cuenta afectada: {details['target']}.")
+    return {"alert": alert, "client": client, "headline": headline, "meaning": ' '.join([meaning, *extra]), "actions": list(actions),
+            "action_label": "pendiente de revisar", "action_title": "Estado", "signature_title": "Qué se detectó"}
 
 
 def _message(alert):

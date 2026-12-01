@@ -3,7 +3,7 @@
 <h1 style="margin:0 0 5px">{{ headline }}</h1><p style="color:#526579;margin:0 0 20px">{{ client.name }}{% if alert.site_name %} · {{ alert.site_name }}{% endif %} · {{ alert.observed_at|date:'d/m/Y H:i' }} ({% soc_hour_phrase %})</p>
 <div style="border-left:5px solid #c77b2a;background:#fff5e6;padding:16px 19px;margin:20px 0"><p style="margin:0">{{ meaning }}</p></div>
 <h2 style="font-size:18px">Equipo y evidencia</h2>
-<table style="border-collapse:collapse;width:100%"><tr><td style="padding:8px;border-bottom:1px solid #d8e3e8;width:34%">Equipo</td><td style="padding:8px;border-bottom:1px solid #d8e3e8"><b>{{ alert.asset_name }}</b>{% if alert.destination_ip %} · {{ alert.destination_ip }}{% endif %}</td></tr>
+<table style="border-collapse:collapse;width:100%"><tr><td style="padding:8px;border-bottom:1px solid #d8e3e8;width:34%">{% if alert.kind == 'm365' %}Cuenta{% else %}Equipo{% endif %}</td><td style="padding:8px;border-bottom:1px solid #d8e3e8"><b>{{ alert.asset_name }}</b>{% if alert.destination_ip %} · {{ alert.destination_ip }}{% endif %}</td></tr>
 {% if alert.destination_port %}<tr><td style="padding:8px;border-bottom:1px solid #d8e3e8">Puerto de destino</td><td style="padding:8px;border-bottom:1px solid #d8e3e8">{{ alert.destination_port }}</td></tr>{% endif %}
 {% if alert.external_ip %}<tr><td style="padding:8px;border-bottom:1px solid #d8e3e8">IP de origen</td><td style="padding:8px;border-bottom:1px solid #d8e3e8">{{ alert.external_ip }}</td></tr>{% endif %}
 {% if alert.action %}<tr><td style="padding:8px;border-bottom:1px solid #d8e3e8">{{ action_title }}</td><td style="padding:8px;border-bottom:1px solid #d8e3e8">{{ action_label }}</td></tr>{% endif %}

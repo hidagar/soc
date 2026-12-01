@@ -137,7 +137,7 @@ def facts(alert, info):
         asset += f' ({alert.destination_ip}' + (f':{alert.destination_port}' if alert.destination_port else '') + ')'
     rows = [('Cliente', alert.client.name + (f' · {alert.site_name}' if alert.site_name else '')),
             ('Detectado', f'{when:%d/%m/%Y} a las {when:%H:%M} ({hour_phrase()})'),
-            ('Equipo', asset)]
+            ('Cuenta' if alert.kind == 'm365' else 'Equipo', asset)]
     if alert.external_ip:
         rows.append(('Origen observado', alert.external_ip))
     if alert.signature:

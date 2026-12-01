@@ -66,6 +66,7 @@ def portal_links(client, preview=False):
                 'policies': reverse('customer_preview_policies', args=[client.pk]),
                 'endpoints': reverse('customer_preview_endpoints', args=[client.pk]),
                 'compliance': reverse('customer_preview_compliance', args=[client.pk]),
+                'm365': reverse('customer_preview_m365', args=[client.pk]),
                 'help': reverse('customer_preview_help', args=[client.pk])}
     return {'preview': False, 'home': reverse('customer_home'), 'firewalls': reverse('customer_firewalls'),
             'detections': reverse('customer_detections'), 'map': reverse('customer_map'),
@@ -73,7 +74,7 @@ def portal_links(client, preview=False):
             'tasks': reverse('customer_tasks'), 'index': reverse('customer_index'),
             'vulnerabilities': reverse('customer_vulnerabilities'), 'requests': reverse('customer_requests'),
             'policies': reverse('customer_policies'), 'endpoints': reverse('customer_endpoints'),
-            'compliance': reverse('customer_compliance'), 'help': reverse('customer_help')}
+            'compliance': reverse('customer_compliance'), 'm365': reverse('customer_m365'), 'help': reverse('customer_help')}
 
 
 def portal_client(request):

@@ -866,6 +866,7 @@ Fuente: [core/models.py](../../core/models.py).
 | `weekly_reports_enabled` | BooleanField |  |
 | `customer_live_map_enabled` | BooleanField |  |
 | `customer_endpoints_enabled` | BooleanField |  |
+| `customer_m365_enabled` | BooleanField |  |
 | `customer_portal_detail_enabled` | BooleanField |  |
 | `urgent_email` | EmailField | blank=True |
 | `urgent_alerts_enabled` | BooleanField |  |

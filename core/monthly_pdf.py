@@ -77,6 +77,18 @@ def render_monthly_pdf(context):
                 (f"{row['outages']} caída{'s' if row['outages'] != 1 else ''}" + (f", la última el {row['last']:%d/%m %H:%M}" if row['last'] else ''))
                 if row['reports'] else 'no informa de caídas') + '.'))
         story.append(p('El fabricante no informa de cuándo vuelve la conexión, así que no se indica la duración.', 'SOCSmall'))
+    m365 = context.get('m365')
+    if m365:
+        story.append(p('Microsoft 365', 'SOCHeading'))
+        if m365['total']:
+            story.append(p(f"{m365['total']} detección{'es' if m365['total'] != 1 else ''} en vuestro Microsoft 365 durante el mes"
+                           + (f", {m365['high']} importante{'s' if m365['high'] != 1 else ''}" if m365['high'] else '')
+                           + (f"; {m365['incidents']} acabaron en incidencia" if m365['incidents'] else '') + '.'))
+            for label, n in m365['by_kind']:
+                story.append(p(f'· {label}: {n}.'))
+        else:
+            story.append(p('Sin detecciones en vuestro Microsoft 365 durante el mes.'))
+        story.append(p('Una detección no significa que una cuenta esté comprometida; el detalle está en el portal.', 'SOCSmall'))
     service = context.get('service') or {}
     if service.get('any'):
         story.append(p('Trabajo del SOC con vuestra empresa', 'SOCHeading'))

@@ -553,3 +553,17 @@ Se guardan su identificador y su secreto, cifrado y sin volver a mostrarse. Si s
 
 El país sale de la base GeoIP local; sin ella no se aplican las reglas de país. Las pruebas usan eventos con el formato de la API, pero la recogida no se ha probado contra un inquilino real.
 
+**Avisos urgentes (01/12/2026).** Las detecciones de gravedad alta (viaje imposible, MFA desactivado, nuevo administrador y reenvío del correo) generan un aviso urgente si el cliente los tiene activados. Sale por correo y por los canales de chat y webhook del cliente, uno por detección.
+- **Qué lleva:** qué ha pasado, la cuenta, el detalle que ayuda a decidir (países, rol, destino del reenvío) y qué hacer.
+- **Qué no lleva:** la dirección IP ni los datos internos del SOC.
+- **Agrupación:** se agrupa como el resto de avisos (por cliente, tipo y cuenta).
+
+**Portal del cliente.** Con «Portal: Microsoft 365» en «Servicios del cliente» y el inquilino conectado, el cliente ve «Microsoft 365»:
+- el estado de la conexión;
+- sus detecciones de 30 días, con la fecha, la cuenta, el país, el detalle en una línea y si el SOC la revisó;
+- sin direcciones IP, claves ni notas internas (invariante 3).
+
+La vista previa del SOC muestra exactamente lo mismo.
+
+**Informe mensual.** Con ese mismo permiso, el informe (HTML y PDF) añade cuántas detecciones hubo en el mes, cuántas importantes, cuántas acabaron en incidencia y su reparto por tipo, sin cuentas ni direcciones.
+

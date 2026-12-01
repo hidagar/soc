@@ -249,3 +249,96 @@ class M365Tests(TestCase):
         self.assertIn('Revisar con el cliente', incident.description)
         detection.refresh_from_db()
         self.assertEqual((detection.review, detection.incident), ('incident', incident))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SOC_MFA_REQUIRED=False)
+class M365AlertsAndPortalTests(TestCase):
+    def setUp(self):
+        self.company = Client.objects.create(name='Talleres Ejemplo', code='talleres', urgent_alerts_enabled=True,
+                                             urgent_email='it@talleres.test', customer_m365_enabled=True)
+        self.other = Client.objects.create(name='Otro Cliente', code='otro', customer_m365_enabled=True)
+        self.connection = M365Connection.objects.create(client=self.company, ms_tenant_id=uuid.uuid4(), status='active',
+                                                        assigned_at=timezone.now() - timedelta(days=3), last_ok_at=timezone.now())
+        other_connection = M365Connection.objects.create(client=self.other, ms_tenant_id=uuid.uuid4(), status='active',
+                                                         assigned_at=timezone.now() - timedelta(days=3))
+        self.event = {'CreationTime': stamp(timezone.now() - timedelta(minutes=10))}
+        m365._detect(other_connection, 'ajena', 'mfa_removed', 'high', self.event, 'secreto@otro.test', '192.0.2.9', '',
+                     {'operation': 'Disable Strong Authentication.'})
+
+    def detect(self, key, kind, severity, details, user='ana@talleres.test'):
+        return m365._detect(self.connection, key, kind, severity, self.event, user, '203.0.113.10', 'ES', details)
+
+    def test_high_detections_become_urgent_alerts_once(self):
+        from .models import UrgentAlert
+        from .urgent_alerts import _message
+        self.detect('forward-1', 'mail_forwarding', 'high',
+                    {'operation': 'New-InboxRule', 'mailbox': 'ana', 'destinations': {'forwardto': 'fuera@externo.test'}})
+        self.detect('forward-1', 'mail_forwarding', 'high', {'operation': 'New-InboxRule'})  # la misma: no se repite
+        self.detect('country-1', 'foreign_login', 'medium', {'operation': 'UserLoggedIn'})  # media: sin aviso urgente
+        alert = UrgentAlert.objects.get(client=self.company)
+        self.assertEqual((alert.kind, alert.asset_name, alert.status), ('m365', 'ana@talleres.test', 'pending'))
+        self.assertNotIn('203.0.113.10', str(alert.interpretation))
+        subject, plain, html = _message(alert)
+        self.assertIn('Regla que reenvía el correo fuera de la empresa', plain)
+        self.assertIn('fuera@externo.test', plain)
+        self.assertIn('Cuenta: ana@talleres.test', plain)
+        from .chat_alerts import facts
+        from .urgent_alerts import content
+        self.assertIn(('Cuenta', 'ana@talleres.test'), facts(alert, content(alert)))
+
+    def test_no_alert_without_urgent_alerts_enabled(self):
+        from .models import UrgentAlert
+        self.company.urgent_alerts_enabled = False
+        self.company.save()
+        self.detect('role-1', 'admin_role', 'high', {'operation': 'Add member to role.', 'role': 'Global Administrator'})
+        self.assertFalse(UrgentAlert.objects.filter(client=self.company).exists())
+
+    def customer(self, client):
+        user = get_user_model().objects.create_user(f'cliente-{client.code}', email=f'c@{client.code}.test')
+        StaffAccess.objects.create(user=user, role='customer').clients.add(client)
+        self.client.force_login(user)
+        session = self.client.session
+        session.update({'soc_mfa_user': user.pk, 'soc_mfa_at': time.time()})
+        session.save()
+        return user
+
+    def test_the_customer_sees_its_detections_without_internal_data(self):
+        self.detect('travel-1', 'impossible_travel', 'high', {'operation': 'UserLoggedIn', 'from_country': 'FR', 'minutes': 30})
+        self.customer(self.company)
+        page = self.client.get(reverse('customer_m365'))
+        self.assertContains(page, 'Viaje imposible')
+        self.assertContains(page, 'ana@talleres.test')
+        self.assertContains(page, 'antes en FR hace 30 min')
+        self.assertContains(page, 'En revisión por el SOC')
+        self.assertNotContains(page, '203.0.113.10')
+        self.assertNotContains(page, 'travel-1')
+        self.assertNotContains(page, 'secreto@otro.test')
+        self.assertContains(self.client.get(reverse('customer_home')), reverse('customer_m365'))
+        self.company.customer_m365_enabled = False
+        self.company.save()
+        self.assertEqual(self.client.get(reverse('customer_m365')).status_code, 404)
+
+    def test_soc_preview(self):
+        admin = get_user_model().objects.create_superuser('admin', 'a@example.test', 'x')
+        StaffAccess.objects.create(user=admin, role='manager', all_clients=True)
+        self.client.force_login(admin)
+        session = self.client.session
+        session.update({'soc_mfa_user': admin.pk, 'soc_mfa_at': time.time()})
+        session.save()
+        self.assertContains(self.client.get(reverse('customer_preview_m365', args=[self.company.pk])), 'Vista previa como Talleres Ejemplo')
+
+    def test_monthly_report_section(self):
+        from .monthly_pdf import render_monthly_pdf
+        from datetime import datetime, time as dt_time
+        from .monthly_report import customer_context
+        month = timezone.localdate().replace(day=1)
+        self.event = {'CreationTime': stamp(timezone.make_aware(datetime.combine(month, dt_time(12, 0))))}  # dentro del mes
+        self.detect('role-2', 'admin_role', 'high', {'operation': 'Add member to role.', 'role': 'Global Administrator'})
+        self.detect('country-2', 'foreign_login', 'medium', {'operation': 'UserLoggedIn'})
+        context = customer_context(self.company, month)
+        self.assertEqual((context['m365']['total'], context['m365']['high']), (2, 1))
+        self.assertIn(('Nuevo administrador', 1), context['m365']['by_kind'])
+        self.assertTrue(render_monthly_pdf(context).startswith(b'%PDF'))
+        self.company.customer_m365_enabled = False
+        self.company.save()
+        self.assertIsNone(customer_context(self.company, month)['m365'])
