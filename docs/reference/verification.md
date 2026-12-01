@@ -86,7 +86,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_listas_guiadas.py](../../core/test_listas_guiadas.py) | 5 |
 | [core/test_log_redaction.py](../../core/test_log_redaction.py) | 6 |
 | [core/test_login_ip_throttle.py](../../core/test_login_ip_throttle.py) | 5 |
-| [core/test_m365.py](../../core/test_m365.py) | 8 |
+| [core/test_m365.py](../../core/test_m365.py) | 13 |
 | [core/test_mantenimiento.py](../../core/test_mantenimiento.py) | 7 |
 | [core/test_menu_search.py](../../core/test_menu_search.py) | 5 |
 | [core/test_monthly_report.py](../../core/test_monthly_report.py) | 15 |
@@ -268,3 +268,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0106_panel_central.py](../../core/migrations/0106_panel_central.py)
 - [core/migrations/0107_datos_regionales.py](../../core/migrations/0107_datos_regionales.py)
 - [core/migrations/0108_microsoft365.py](../../core/migrations/0108_microsoft365.py)
+- [core/migrations/0109_m365_avisos_portal.py](../../core/migrations/0109_m365_avisos_portal.py)

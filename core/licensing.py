@@ -46,7 +46,7 @@ VIEW_MODULES = {
     **dict.fromkeys(('blocklists', 'blocklist_detail', 'blocklist_qfeeds', 'crowdsec_lists', 'crowdsec_list_action'),
                     'listas_bloqueo'),
     **dict.fromkeys(('vulnerabilities', 'customer_vulnerabilities', 'customer_preview_vulnerabilities'), 'vulnerabilidades'),
-    **dict.fromkeys(('m365_settings', 'client_m365', 'm365_detections'), 'microsoft365'),
+    **dict.fromkeys(('m365_settings', 'client_m365', 'm365_detections', 'customer_m365', 'customer_preview_m365'), 'microsoft365'),
 }
 EVALUATION_CLIENTS = 2
 HEADER, FOOTER = '-----BEGIN SOC LICENSE-----', '-----END SOC LICENSE-----'

@@ -162,7 +162,12 @@ def _portal_base(client,preview,section):
     return {'client':client,'portal_section':section,'portal':portal_links(client,preview),'wazuh_ready':wazuh_ready(client),
             'has_vulnerabilities':VulnerabilityAdvisory.objects.filter(client=client).exists(),
             'has_policies':has_policies(client),
-            'has_compliance':ComplianceSnapshot.objects.filter(client=client,published_at__isnull=False).exists()}
+            'has_compliance':ComplianceSnapshot.objects.filter(client=client,published_at__isnull=False).exists(),
+            'has_m365':_has_m365(client)}
+
+def _has_m365(client):
+    from .m365 import portal_enabled
+    return portal_enabled(client)
 
 def customer_home_context(client,preview=False):
     """Inicio del portal del cliente; la vista previa del SOC usa el mismo contenido sin enlaces de respuesta."""

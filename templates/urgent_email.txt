@@ -6,7 +6,7 @@ Detectado el {{ alert.observed_at|date:'d/m/Y' }} a las {{ alert.observed_at|dat
 QUÉ HA PASADO
 {{ meaning }}
 
-Equipo: {{ alert.asset_name }}{% if alert.destination_ip %} ({{ alert.destination_ip }}){% endif %}.
+{% if alert.kind == 'm365' %}Cuenta{% else %}Equipo{% endif %}: {{ alert.asset_name }}{% if alert.destination_ip %} ({{ alert.destination_ip }}){% endif %}.
 {% if alert.destination_port %}Puerto de destino: {{ alert.destination_port }}.
 {% endif %}{% if alert.external_ip %}IP de origen observada: {{ alert.external_ip }}.
 {% endif %}{% if alert.signature %}{{ signature_title }}: {{ alert.signature }}.

@@ -262,12 +262,54 @@ def _props(items, key='Name', value='Value'):
 
 def _detect(connection, key, kind, severity, event, user, ip, country, details):
     from .models import M365Detection
-    _, created = M365Detection.objects.get_or_create(
+    row, created = M365Detection.objects.get_or_create(
         connection=connection, detection_key=key[:120],
         defaults={'client_scope_id': connection.client_id, 'kind': kind, 'severity': severity,
                   'observed_at': _parse_time(event.get('CreationTime')) or timezone.now(), 'user': user[:254],
                   'ip': ip, 'country': country, 'details': details})
+    if created and severity == 'high':
+        queue_urgent(connection, row)
     return int(created)
+
+
+# Lo que el aviso y el portal enseñan al cliente de cada detección: nunca la IP ni los datos internos del SOC.
+CUSTOMER_DETAILS = {'impossible_travel': ('from_country', 'minutes'), 'admin_role': ('role', 'target'),
+                    'mfa_removed': ('target',), 'app_consent': ('application',), 'mail_forwarding': ('mailbox', 'destinations'),
+                    'mailbox_access': ('mailbox', 'grantee'), 'login_failures': ('count',)}
+
+
+def customer_details(row):
+    return {k: row.details[k] for k in CUSTOMER_DETAILS.get(row.kind, ()) if k in row.details}
+
+
+def queue_urgent(connection, row, now=None):
+    """Aviso urgente (correo y chat) de una detección grave, si el cliente los tiene activados. Uno por detección."""
+    import hashlib
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    from .licensing import module_allowed
+    from .models import UrgentAlert
+    from .tenancy import client_tenant
+    from .urgent_alerts import MAX_AGE
+    client = connection.client
+    if not client.active or not client.urgent_alerts_enabled or not module_allowed(client_tenant(client), 'microsoft365'):
+        return None
+    recipient = client.urgent_email or client.report_email
+    try:
+        validate_email(recipient)
+    except ValidationError:
+        return None
+    now = now or timezone.now()
+    uid = hashlib.sha256(f'm365\x00{connection.pk}\x00{row.detection_key}'.encode()).hexdigest()
+    fingerprint = hashlib.sha256(f'{client.pk}\x00m365\x00{row.kind}\x00{row.user.lower()}'.encode()).hexdigest()
+    alert, _ = UrgentAlert._base_manager.get_or_create(event_uid=uid, defaults={
+        'client': client, 'fingerprint': fingerprint, 'kind': UrgentAlert.Kind.M365,
+        'status': UrgentAlert.Status.EXPIRED if now - row.observed_at > MAX_AGE else UrgentAlert.Status.PENDING,
+        'observed_at': row.observed_at, 'asset_name': row.user[:160] or 'Cuenta sin identificar',
+        'signature': row.get_kind_display()[:240], 'action': row.kind, 'recipient': recipient,
+        'interpretation': {'engine': 'microsoft365', 'm365_kind': row.kind, 'country': row.country,
+                           'details': customer_details(row), 'soc_priority': 'critical', 'priority_label': 'Crítica'}})
+    return alert
 
 
 def process(connection, events, now=None):
@@ -355,3 +397,75 @@ def _target(event):
         if isinstance(item, dict) and item.get('Type') in (5, '5', 'UserPrincipalName', 'Other') and item.get('ID'):
             return str(item['ID'])[:200]
     return str(event.get('ObjectId', ''))[:200]
+
+
+# --- Portal del cliente -----------------------------------------------------------------------------------------
+
+PORTAL_DAYS = 30
+PORTAL_REVIEW = {'pending': 'En revisión por el SOC', 'reviewed': 'Revisada por el SOC', 'incident': 'Incidencia abierta'}
+
+
+def detail_text(row):
+    """Detalle de una detección para el cliente, en una línea."""
+    d, parts = customer_details(row), []
+    if row.country:
+        parts.append(f'País: {row.country}')
+    if d.get('from_country'):
+        parts.append(f"antes en {d['from_country']} hace {d.get('minutes', '?')} min")
+    if d.get('role'):
+        parts.append(d['role'] + (f" para {d['target']}" if d.get('target') else ''))
+    elif d.get('target'):
+        parts.append(f"Cuenta afectada: {d['target']}")
+    if d.get('application'):
+        parts.append(f"Aplicación: {d['application']}")
+    if d.get('mailbox'):
+        parts.append(f"Buzón: {d['mailbox']}")
+    for value in (d.get('destinations') or {}).values():
+        parts.append(f'destino {value}')
+    if d.get('grantee'):
+        parts.append(f"acceso para {d['grantee']}")
+    if d.get('count'):
+        parts.append(f"{d['count']} intentos fallidos en una hora")
+    return ' · '.join(parts)
+
+
+def portal_enabled(client):
+    from .licensing import module_allowed
+    from .models import M365Connection
+    from .tenancy import client_tenant
+    return bool(client.customer_m365_enabled and module_allowed(client_tenant(client), 'microsoft365')
+                and M365Connection._base_manager.filter(client=client, ms_tenant_id__isnull=False).exists())
+
+
+def customer_context(client, preview=False, now=None):
+    """Lo que ve el cliente de su Microsoft 365: estado de la conexión y sus detecciones de 30 días, con la cuenta, el país
+    y el estado de revisión. Sin direcciones IP, claves de detección ni notas internas (invariante 3)."""
+    from collections import Counter
+    from .models import M365Connection, M365Detection
+    from .service_development import _portal_base
+    now = now or timezone.now()
+    connection = M365Connection._base_manager.filter(client=client).first()
+    rows = list(M365Detection._base_manager.filter(client_scope_id=client.pk, observed_at__gte=now - timedelta(days=PORTAL_DAYS))
+                .order_by('-observed_at')[:100])
+    detections = [{'observed_at': r.observed_at, 'kind': r.get_kind_display(), 'high': r.severity == 'high', 'user': r.user,
+                   'country': r.country, 'review': PORTAL_REVIEW.get(r.review, ''), 'detail': detail_text(r)} for r in rows]
+    counts = Counter(r.get_kind_display() for r in rows)
+    return {**_portal_base(client, preview, 'm365'), 'connection_state': (
+                'Conectado' if connection and connection.status in ('active', 'error') else 'En pausa' if connection else 'Sin conectar'),
+            'last_ok_at': connection.last_ok_at if connection else None, 'detections': detections,
+            'counts': sorted(counts.items(), key=lambda kv: -kv[1]), 'high': sum(1 for d in detections if d['high']),
+            'pending': sum(1 for r in rows if r.review == 'pending'), 'portal_days': PORTAL_DAYS}
+
+
+def month_summary(client, start, end):
+    """Para el informe mensual: cuántas detecciones de Microsoft 365 hubo y de qué tipo, y cuántas acabaron en incidencia.
+    Solo si el cliente ve Microsoft 365 en su portal; sin cuentas ni direcciones."""
+    from collections import Counter
+    from .models import M365Detection
+    if not portal_enabled(client):
+        return None
+    rows = list(M365Detection._base_manager.filter(client_scope_id=client.pk, observed_at__gte=start, observed_at__lt=end))
+    kinds = Counter(r.get_kind_display() for r in rows)
+    return {'total': len(rows), 'high': sum(1 for r in rows if r.severity == 'high'),
+            'incidents': sum(1 for r in rows if r.review == 'incident'),
+            'by_kind': sorted(kinds.items(), key=lambda kv: -kv[1])}

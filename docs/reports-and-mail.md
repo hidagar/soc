@@ -48,6 +48,10 @@ Tipo «Malware en un equipo» (`endpoint_malware`). Se crea al llegar el evento 
 - **Qué lleva:** equipo, sede, hora, amenaza, gravedad de Defender y resultado del antivirus, con pasos para el cliente. **No** lleva la ruta del archivo, el proceso ni el usuario, que siguen siendo datos internos del SOC.
 - **Cuántos:** como mucho uno por detección. Las detecciones contenidas (cuarentena, eliminación) no generan aviso; se revisan en la cola del SOC.
 
+### Avisos urgentes de Microsoft 365
+
+Tipo «Microsoft 365» (`m365`). Se crea con las detecciones de gravedad alta de Microsoft 365 (viaje imposible, MFA desactivado, nuevo administrador y reenvío del correo) si el cliente tiene activados los avisos urgentes y el módulo `microsoft365`. El aviso dice «Cuenta» en lugar de «Equipo» y no lleva la IP. Ver [Microsoft 365](integrations.md#microsoft-365-y-entra-id-30112026).
+
 ### Avisos urgentes por Teams, Telegram, WhatsApp y webhook
 
 Los avisos urgentes pueden llegar también a un canal de Microsoft Teams, a un grupo de Telegram, a hasta cinco números de WhatsApp o a un webhook del cliente (`core/chat_alerts.py`, `core/chat_whatsapp.py`, `core/chat_webhook.py`). El correo sigue saliendo igual; el chat es una copia con el mismo contenido (`urgent_alerts.content`): qué ha pasado, equipo, origen, acción del firewall y qué hacer. Las URL del registro se desactivan (`hxxp://`) y los corchetes se cambian para que no haya enlaces pulsables.

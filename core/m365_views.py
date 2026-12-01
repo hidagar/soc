@@ -224,3 +224,27 @@ def detections_view(request):
         'rows': rows, 'state': state, 'pending': M365Detection.objects.filter(review='pending').count(),
         'connections': M365Connection.objects.select_related('client').order_by('client__name'),
         'can_open_incident': request.user.has_perm('core.add_incident')})
+
+
+@login_required
+@never_cache
+@require_GET
+def customer_view(request):
+    from django.http import Http404
+    from .service_development import customer_client
+    client = customer_client(request)
+    if not m365.portal_enabled(client):
+        raise Http404
+    return render(request, 'customer_m365.html', m365.customer_context(client))
+
+
+@login_required
+@never_cache
+@require_GET
+def customer_preview(request, pk):
+    from django.http import Http404
+    from .customer_preview import _render, preview_client
+    client = preview_client(request, pk, 'microsoft365')
+    if not m365.portal_enabled(client):
+        raise Http404
+    return _render(request, 'customer_m365.html', m365.customer_context(client, preview=True))
