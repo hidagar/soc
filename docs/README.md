@@ -9,7 +9,7 @@ Guía técnica del código incluido en este repositorio. Estado funcional al **3
 | Visión general | [qué hace hoy el Centro SOC](capacidades.md) → [trabajo pendiente](pending.md) |
 | IA o nuevo desarrollador | [AGENTS.md](../AGENTS.md) → [traspaso](handoff.md) → [capacidades](capacidades.md) → [arquitectura](architecture.md) → [desarrollo](development.md) |
 | Backend | [modelo de datos](domain-model.md), [base de datos](database.md), [ingesta](ingestion.md), [seguridad](security.md), [pruebas](testing.md) |
-| Integraciones | [conectores](integrations.md), [configuración](configuration.md), [operación](operations.md) |
+| Integraciones | [conectores](integrations.md), [configuración](configuration.md), [operación](operations.md), [receta de n8n](n8n.md) |
 | Frontend e informes | [interfaz y marca](frontend.md), [informes y correo](reports-and-mail.md) |
 | Operación / NOC | [operación](operations.md), [diagnóstico](troubleshooting.md), [despliegue](deployment.md), [recuperación](recovery.md), [licencias](licensing.md) |
 | Planificación | [capacidades](capacidades.md), [registro de cambios](changelog.md), [trabajo pendiente](pending.md), [estado y traspaso](handoff.md), [hoja de ruta](roadmap.md), [decisiones](decisions.md) |

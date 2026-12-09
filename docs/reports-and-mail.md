@@ -134,6 +134,9 @@ Los avisos urgentes pueden llegar también a un canal de Microsoft Teams, a un g
 
 Revisar HTML, texto, PDF, logo y pruebas de scope al cambiar comunicaciones. Véase [frontend](frontend.md) e [inventario de pruebas](reference/verification.md).
 
+
+Para llevar los avisos a Jira, Slack o Teams sin programar, hay una [receta de n8n](n8n.md) que comprueba la firma, descarta los reintentos y abre el ticket.
+
 ## Avisos de actuaciones
 
 Con «Avisar por correo de las actuaciones del portal» activado en la ficha del cliente (desactivado por defecto), el cliente recibe un correo cuando una actuación publicada en su portal:

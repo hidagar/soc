@@ -1,0 +1,263 @@
+{
+  "name": "Avisos urgentes del SOC (webhook firmado)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "aviso-urgente-soc",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "8d58e9a0-61d2-442d-b31f-365bb0ac77d4",
+      "name": "Webhook del SOC",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "d22190b8-6f6e-4eeb-b112-3b18e8b58511"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Comprueba un aviso del webhook del SOC antes de usarlo (receta de n8n, docs/n8n.md).\n// Firma: X-SOC-Signature = \"sha256=\" + HMAC-SHA256(secreto, X-SOC-Timestamp + \".\" + cuerpo exacto recibido).\n// Devuelve {valid, reason, delivery, event, payload}. No usa nada de n8n: se prueba aparte (core/test_n8n_recipe.py).\nfunction verify(raw, headers, secret, now, tolerance = 300) {\n  const crypto = require('crypto');\n  const h = {};\n  for (const key of Object.keys(headers || {})) h[key.toLowerCase()] = String(headers[key]);\n  const stamp = h['x-soc-timestamp'] || '';\n  const given = h['x-soc-signature'] || '';\n  if (!secret || secret.startsWith('PEGA_AQUI')) return { valid: false, reason: 'Falta el secreto del webhook en n8n.' };\n  if (!/^[0-9]{9,12}$/.test(stamp)) return { valid: false, reason: 'Falta X-SOC-Timestamp.' };\n  if (Math.abs(now - Number(stamp)) > tolerance) return { valid: false, reason: 'Marca de tiempo fuera de margen (¿reenvío antiguo?).' };\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret)\n    .update(Buffer.concat([Buffer.from(stamp + '.', 'utf8'), Buffer.from(raw)])).digest('hex');\n  const a = Buffer.from(expected, 'utf8');\n  const b = Buffer.from(given, 'utf8');\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { valid: false, reason: 'Firma no válida.' };\n  let payload;\n  try {\n    payload = JSON.parse(Buffer.from(raw).toString('utf8'));\n  } catch (error) {\n    return { valid: false, reason: 'El cuerpo no es JSON.' };\n  }\n  return { valid: true, reason: '', delivery: h['x-soc-delivery'] || '', event: h['x-soc-event'] || '', payload };\n}\n\n// Texto del aviso para el ticket o el mensaje: el mismo contenido que el correo urgente del cliente.\nfunction summary(payload) {\n  const lines = [payload.headline || 'Aviso del SOC'];\n  if (payload.client) lines.push('Cliente: ' + payload.client + (payload.site ? ' · ' + payload.site : ''));\n  if (payload.priority) lines.push('Prioridad: ' + payload.priority);\n  for (const fact of payload.facts || []) lines.push(fact.label + ': ' + fact.value);\n  if (payload.meaning) lines.push('', payload.meaning);\n  if ((payload.actions || []).length) lines.push('', 'Qué hacer:', ...payload.actions.map((action) => '- ' + action));\n  return lines.join('\\n');\n}\n\n// --- Nodo «Comprobar firma» (modo «Run Once for All Items») ---\n// El secreto «whsec_…» que mostró el SOC al guardar el webhook: mejor en la variable de entorno SOC_WEBHOOK_SECRET.\nlet secret = 'PEGA_AQUI_EL_SECRETO';\ntry { secret = $env.SOC_WEBHOOK_SECRET || secret; } catch (error) { /* acceso a variables bloqueado: usa la constante */ }\nconst item = $input.first();\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');  // cuerpo exacto (opción «Raw Body» del Webhook)\nconst result = verify(raw, item.json.headers, secret, Math.floor(Date.now() / 1000));\nif (!result.valid) return [{ json: { valid: false, reason: result.reason } }];\n// Un reintento del mismo aviso trae el mismo X-SOC-Delivery: no se abre otro ticket (48 h de memoria).\nconst memory = $getWorkflowStaticData('global');\nmemory.deliveries = memory.deliveries || {};\nconst now = Date.now();\nfor (const [key, seen] of Object.entries(memory.deliveries)) if (now - seen > 48 * 3600 * 1000) delete memory.deliveries[key];\nconst duplicate = Boolean(result.delivery && memory.deliveries[result.delivery]);\nif (result.delivery) memory.deliveries[result.delivery] = now;\nconst payload = result.payload;\nconst action = duplicate ? 'ignore' : (payload.type === 'urgent_alert' ? 'alert' : 'ignore');\nreturn [{ json: { valid: true, action, duplicate, event: result.event, delivery: result.delivery, alert: payload,\n                  title: ('[SOC] ' + (payload.headline || 'Aviso') + ' · ' + (payload.client || '')).slice(0, 250),\n                  summary: summary(payload) } }];\n"
+      },
+      "id": "039b881b-287e-4a1c-b1da-5bc00911a2cd",
+      "name": "Comprobar firma",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "31f50797-5e95-42e2-a221-7eede24b2a1d",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "88fd45fd-b052-49cd-b365-c7c0c7b10a7f",
+      "name": "¿Firma válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.reason }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "26ebd534-b93e-42ba-9133-c8ab636a9533",
+      "name": "Rechazar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "bc4e4980-dd86-4b99-95cb-e7f57fcd9bf4",
+              "leftValue": "={{ $json.action }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "alert"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1f7712c2-3185-4cb6-a784-18e9e8b66534",
+      "name": "¿Aviso nuevo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Comprobar firma').item.json.title + '\\n' + $('Comprobar firma').item.json.summary }) }}",
+        "options": {}
+      },
+      "id": "9ed52813-5ced-4721-871e-513ed0dc8824",
+      "name": "Mensaje en Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.JIRA_URL }}/rest/api/3/issue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { project: { key: $env.JIRA_PROJECT || 'SOC' }, issuetype: { name: 'Task' }, summary: $('Comprobar firma').item.json.title, description: { type: 'doc', version: 1, content: [{ type: 'codeBlock', content: [{ type: 'text', text: $('Comprobar firma').item.json.summary }] }] } } }) }}",
+        "options": {}
+      },
+      "id": "6d3369d2-966c-49ab-bb6c-83cfa37abd41",
+      "name": "Ticket en Jira",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, delivery: $('Comprobar firma').item.json.delivery }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "11c8bb1f-1806-49c6-8f74-5d719b5e0a98",
+      "name": "Aceptar (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook del SOC": {
+      "main": [
+        [
+          {
+            "node": "Comprobar firma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprobar firma": {
+      "main": [
+        [
+          {
+            "node": "¿Firma válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Firma válida?": {
+      "main": [
+        [
+          {
+            "node": "¿Aviso nuevo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rechazar (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Aviso nuevo?": {
+      "main": [
+        [
+          {
+            "node": "Mensaje en Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aceptar (200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje en Slack": {
+      "main": [
+        [
+          {
+            "node": "Ticket en Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket en Jira": {
+      "main": [
+        [
+          {
+            "node": "Aceptar (200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

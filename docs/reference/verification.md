@@ -94,6 +94,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_multitenant.py](../../core/test_multitenant.py) | 13 |
 | [core/test_multitenant_independence.py](../../core/test_multitenant_independence.py) | 16 |
 | [core/test_multitenant_phase3.py](../../core/test_multitenant_phase3.py) | 13 |
+| [core/test_n8n_recipe.py](../../core/test_n8n_recipe.py) | 4 |
 | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) | 1 |
 | [core/test_navigation.py](../../core/test_navigation.py) | 3 |
 | [core/test_network_coverage.py](../../core/test_network_coverage.py) | 20 |
