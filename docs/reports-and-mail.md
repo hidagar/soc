@@ -43,6 +43,25 @@ Solo cuenta lo que el cliente ya ve en su portal (invariante 3): avisos publicad
 
 Desde el 09/12/2026, si el cliente ve su plan de seguridad, el informe añade «Plan de seguridad»: mejoras visibles hechas en el mes, pendientes (y cuántas a su cargo), las que están fuera de plazo, las revisiones del mes con su analista y la próxima revisión. Ver [plan de seguridad](operations.md#plan-de-seguridad-del-cliente).
 
+### Tiempos de atención (métricas de servicio)
+
+Desde el 09/12/2026 el informe mensual añade «Tiempos de atención» (`core/service_metrics.py`, mejora M7 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026)), en el portal, el enlace y el PDF:
+- **Incidencias:** las comunicadas al cliente que entraron en el SOC en el mes, con la mediana y la media del acuse, el diagnóstico y la resolución. Si los plazos de atención están activos, también cuántas cumplieron cada plazo. Debajo va una tabla con cada caso (título publicado, gravedad y sus tres tiempos) para poder rehacer las cifras.
+- **Solicitudes:** mediana de la primera respuesta y de la resolución de las suyas del mes.
+- **Avisos urgentes:** mediana desde la detección hasta el envío. Se mide hasta que el servicio de correo lo aceptó, no hasta que llegó (invariante 6).
+
+Cómo se mide:
+- Solo con los momentos registrados, en tiempo natural desde la entrada en el SOC.
+- Un caso resuelto cuenta como acusado y diagnosticado al resolverse si no se anotó antes, como en los plazos de atención.
+- La resolución no cuenta el tiempo que el caso esperó al cliente.
+
+Lo que no aplica se dice:
+- sin casos, «no hay tiempos que medir», nunca «0 minutos»;
+- los hitos no alcanzados se cuentan aparte como pendientes y no entran en la mediana;
+- «dentro de plazo» solo aparece con los plazos activos y para los casos creados después de activarlos.
+
+En el SOC, «Respuesta › Métricas de servicio» muestra lo mismo por cliente y mes, con todas las incidencias o solo las comunicadas (como el informe), y el detalle de cada caso con los plazos incumplidos.
+
 ### Avisos urgentes del antivirus de los equipos
 
 Tipo «Malware en un equipo» (`endpoint_malware`). Se crea al llegar el evento de Defender cuando una detección queda **permitida** (por el usuario o por una exclusión) o el antivirus **no pudo actuar**. Solo se crea si el equipo está asignado al cliente y el cliente tiene activados los avisos urgentes. Ver [antivirus de equipos](integrations.md#antivirus-de-equipos-vía-agente-wazuh-23112026).

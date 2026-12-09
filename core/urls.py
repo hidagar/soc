@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import central, first_run, license_views, m365_views, plan_views, response_views, surface_views, sweep_views, tenant_views, update_views
+from . import central, first_run, license_views, m365_views, metrics_views, plan_views, response_views, surface_views, sweep_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -236,6 +236,7 @@ urlpatterns = [
     path("incidents/<int:pk>/nis2/", response_views.incident_nis2, name="incident_nis2"),
     path("cliente/respuesta/", response_views.customer_view, name="customer_response"),
     path("operations/superficie/", surface_views.surface_list, name="surface_list"),
+    path("operations/metricas/", metrics_views.metrics_view, name="service_metrics"),
     path("clients/<int:pk>/superficie/", surface_views.surface_view, name="surface"),
     path("cliente/superficie/", surface_views.customer_view, name="customer_surface"),
     path("cliente/superficie/autorizar/", surface_views.customer_authorize, name="customer_surface_authorize"),

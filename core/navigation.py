@@ -54,6 +54,7 @@ def _staff_groups(user, global_access):
             _item("Avisos urgentes", "urgent_alert_list", ["acknowledge_alert"]),
             _item("Acciones y seguimiento", "action_list", ["action_new", "action_edit"]),
             _item("Entrega y atención", "delivery_status", ["delivery_settings"]),
+            _item("Métricas de servicio", "service_metrics", visible=perm("core.manage_operations")),
         ]),
         ("deteccion", "Detección e investigación", [
             _item("Detecciones prioritarias", "intelligence"),

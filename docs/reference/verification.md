@@ -128,6 +128,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_security_review.py](../../core/test_security_review.py) | 6 |
 | [core/test_security_score.py](../../core/test_security_score.py) | 9 |
 | [core/test_service_development.py](../../core/test_service_development.py) | 18 |
+| [core/test_service_metrics.py](../../core/test_service_metrics.py) | 4 |
 | [core/test_session_policy.py](../../core/test_session_policy.py) | 1 |
 | [core/test_site_client_context.py](../../core/test_site_client_context.py) | 4 |
 | [core/test_site_delete.py](../../core/test_site_delete.py) | 8 |

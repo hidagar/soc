@@ -191,6 +191,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `incidents/<int:pk>/nis2/` | `incident_nis2` | `response_views.incident_nis2` |
 | `cliente/respuesta/` | `customer_response` | `response_views.customer_view` |
 | `operations/superficie/` | `surface_list` | `surface_views.surface_list` |
+| `operations/metricas/` | `service_metrics` | `metrics_views.metrics_view` |
 | `clients/<int:pk>/superficie/` | `surface` | `surface_views.surface_view` |
 | `cliente/superficie/` | `customer_surface` | `surface_views.customer_view` |
 | `cliente/superficie/autorizar/` | `customer_surface_authorize` | `surface_views.customer_authorize` |

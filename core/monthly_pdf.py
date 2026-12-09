@@ -13,6 +13,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from django.utils import timezone
 
 
 def render_monthly_pdf(context):
@@ -91,7 +92,6 @@ def render_monthly_pdf(context):
                        + (f", {plan['client_pending']} a vuestro cargo" if plan['client_pending'] else '') + '.'
                        + (f" Fuera de plazo: {', '.join(plan['late'])}." if plan['late'] else '')))
         for review in plan['reviews']:
-            from django.utils import timezone
             story.append(p(f"Revisión del plan el {timezone.localtime(review['reviewed_at']):%d/%m/%Y}"
                            + (f" con {review['reviewer']}" if review['reviewer'] else '') + '.'))
         story.append(p((f"Vuestro analista: {plan['analyst']}. " if plan['analyst'] else '')
@@ -128,6 +128,41 @@ def render_monthly_pdf(context):
                 story.append(p(f'· Aplicado: {title}'))
             for title in c['awaiting']:
                 story.append(p(f'· Pendiente de vuestra decisión: {title}'))
+    metrics = context.get('metrics') or {}
+    if metrics.get('any'):
+        story.append(p('Tiempos de atención', 'SOCHeading'))
+        cases = metrics['cases']
+        if cases:
+            story.append(p(f"{len(cases)} incidencia{'s' if len(cases) != 1 else ''} comunicada{'s' if len(cases) != 1 else ''} "
+                           f"que entr{'aron' if len(cases) != 1 else 'ó'} en el SOC este mes. Tiempo desde que entró cada una:"))
+            head = ['Hito', 'Mediana', 'Media', 'Casos'] + (['Dentro de plazo'] if metrics['sla_active'] else [])
+            rows = [[p(h, 'SOCSmall') for h in head]]
+            for m in metrics['milestones']:
+                values = [m['label'], (m['stats'] or {}).get('median_label', '—'), (m['stats'] or {}).get('mean_label', '—'),
+                          f"{(m['stats'] or {}).get('count', 0)}" + (f" · {m['pending']} pendiente{'s' if m['pending'] != 1 else ''}" if m['pending'] else '')]
+                if metrics['sla_active']:
+                    values.append(f"{m['met']} de {m['measured']}" if m['measured'] else '—')
+                rows.append([p(v, 'SOCSmall') for v in values])
+            story.append(table(rows, [42*mm, 28*mm, 28*mm, 40*mm, 32*mm][:len(head)]))
+            rows = [[p(h, 'SOCSmall') for h in ('Incidencia', 'Gravedad', 'Acuse', 'Diagnóstico', 'Resolución')]]
+            for c in cases:
+                rows.append([p(f"{c['title']} ({timezone.localtime(c['created_at']):%d/%m %H:%M})", 'SOCSmall'), p(c['severity'], 'SOCSmall')]
+                            + [p(c['labels'][k], 'SOCSmall') for k in ('acknowledge', 'investigate', 'resolve')])
+            story.append(Spacer(1, 3*mm))
+            story.append(table(rows, [68*mm, 22*mm, 26*mm, 26*mm, 26*mm]))
+        else:
+            story.append(p('Ninguna incidencia comunicada entró en el SOC este mes: no hay tiempos de incidencias que medir.'))
+        r, a = metrics['requests'], metrics['alerts']
+        if r['count']:
+            story.append(p(f"Solicitudes: {r['count']} en el mes. Primera respuesta: "
+                           + (f"mediana {r['first']['median_label']}" if r['first'] else 'ninguna todavía')
+                           + (f" ({r['first_pending']} sin respuesta aún)" if r['first_pending'] else '') + '. Resolución: '
+                           + (f"mediana {r['resolve']['median_label']}" if r['resolve'] else 'ninguna resuelta todavía') + '.'))
+        if a['count']:
+            story.append(p(f"Avisos urgentes: {a['count']} en el mes. Desde la detección hasta el envío: "
+                           + (f"mediana {a['sent']['median_label']}" if a['sent'] else 'ninguno enviado') + '.'))
+        story.append(p('Tiempo natural desde que cada caso entró en el SOC. La resolución no cuenta el tiempo que el caso esperó '
+                       'vuestra respuesta. El aviso se mide hasta que el servicio de correo lo aceptó, no hasta que llegó.', 'SOCSmall'))
     story.append(p('Evolución por semanas', 'SOCHeading'))
     rows = [[p(label, 'SOCSmall') for label in ('Semana', 'Detecciones', 'Bloqueadas', 'Permitidas', 'Sin confirmar', 'Firewalls con datos')]]
     for week in context['weeks']:
