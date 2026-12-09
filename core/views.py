@@ -872,9 +872,15 @@ def incident_detail(request, pk):
     for e in visible_evidences:
         e.context_note=describe(review(contexts.get(e.device_id),e.source_ip,e.destination_ip,e.destination_port,e.flow)) if not e.asset_id else ''
     from .sla import evaluate as sla_rows
-    return render(request, "incident_detail.html", {"incident": incident,'evidences':visible_evidences,'sla_rows':sla_rows(incident),
+    from .licensing import module_allowed
+    from .tenancy import client_tenant
+    context={"incident": incident,'evidences':visible_evidences,'sla_rows':sla_rows(incident),
         'evidence_total':evidences.count(),'blocked_total':evidences.filter(action='blocked').count(),
-        'allowed_total':evidences.filter(action='allowed').count(),'unknown_total':evidences.exclude(action__in=('blocked','allowed')).count()})
+        'allowed_total':evidences.filter(action='allowed').count(),'unknown_total':evidences.exclude(action__in=('blocked','allowed')).count()}
+    if module_allowed(client_tenant(incident.client),'cumplimiento'):  # notificación NIS2 (core/response_plan.py)
+        from .response_views import incident_context
+        context.update(incident_context(incident),nis2_enabled=True)
+    return render(request, "incident_detail.html", context)
 
 
 @login_required

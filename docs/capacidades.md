@@ -111,7 +111,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 
 | Capacidad | Estado | Detalle |
 |---|---|---|
-| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, plan de seguridad, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
+| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, plan de seguridad, plan de respuesta, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
 | «Ver como cliente» en solo lectura para el SOC, auditado | En producción | [Guía de uso](user-guide.md) |
 | Informe semanal con versiones publicadas inmutables, PDF y rectificación | En producción | [Informes y correo](reports-and-mail.md#versiones-publicadas-inmutables) |
 | Informe mensual para dirección (valoración, vulnerabilidades, solicitudes, cambios, bloqueo, conexión) | En producción | [Informes y correo](reports-and-mail.md#informe-mensual-para-dirección) |
@@ -119,7 +119,8 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Índice de seguridad de 0 a 100 con 8 factores y plan de mejora | En producción; valores por revisar con clientes | [Operación](operations.md#índice-de-seguridad-del-cliente) |
 | Conexión a Internet por sede (caídas notificadas por UniFi) | En producción | [Operación](operations.md#conexión-a-internet-por-sede) |
 | Evidencias de cumplimiento NIS2 y ENS: once medidas con referencias, congeladas con huella SHA-256 y publicables en el portal | Desplegado, por revisar con un cliente piloto | [Operación](operations.md#evidencias-de-cumplimiento-nis2-y-ens) |
-| Plan de seguridad por cliente: analista asignado, mejoras con responsable, fecha y medida NIS2/ENS, historial, revisiones periódicas, portal, informe mensual y bandeja de trabajo | En rama (#124) | [Operación](operations.md#plan-de-seguridad-del-cliente) |
+| Plan de seguridad por cliente: analista asignado, mejoras con responsable, fecha y medida NIS2/ENS, historial, revisiones periódicas, portal, informe mensual y bandeja de trabajo | Desplegado | [Operación](operations.md#plan-de-seguridad-del-cliente) |
+| Plan de respuesta a incidentes: contactos de crisis, activos críticos, escalado y autoridad, versiones congeladas con huella e imprimibles, ejercicios con mejoras al plan de seguridad y notificación NIS2 de cada incidencia con sus plazos (24 h, 72 h, un mes) en la bandeja y el portal | En rama (#125) | [Operación](operations.md#plan-de-respuesta-a-incidentes-y-notificación-nis2) |
 
 ## 9. Operación y continuidad
 

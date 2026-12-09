@@ -1847,6 +1847,112 @@ Fuente: [core/request_models.py](../../core/request_models.py).
 | `scan_result` | CharField | max_length=200; blank=True |
 | `scan_engine` | CharField | max_length=120; blank=True |
 | `scanned_at` | DateTimeField | null=True; blank=True |
+## ResponsePlan
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | OneToOneField | → 'core.Client'; on_delete=models.CASCADE |
+| `nis2_status` | CharField | max_length=16 |
+| `authority` | CharField | max_length=200; blank=True |
+| `authority_contact` | CharField | max_length=300; blank=True |
+| `activation` | TextField | blank=True; max_length=3000 |
+| `escalation` | TextField | blank=True; max_length=3000 |
+| `communication` | TextField | blank=True; max_length=3000 |
+| `recovery` | TextField | blank=True; max_length=3000 |
+| `review_months` | PositiveSmallIntegerField |  |
+| `next_review` | DateField | null=True; blank=True |
+| `published` | BooleanField |  |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## CrisisContact
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `name` | CharField | max_length=150 |
+| `role` | CharField | max_length=150 |
+| `organization` | CharField | max_length=150; blank=True |
+| `phone` | CharField | max_length=40; blank=True |
+| `email` | EmailField | blank=True |
+| `availability` | CharField | max_length=120; blank=True |
+| `decides` | BooleanField |  |
+| `position` | PositiveSmallIntegerField |  |
+## CriticalAsset
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `name` | CharField | max_length=150 |
+| `description` | CharField | max_length=300; blank=True |
+| `impact` | CharField | max_length=8 |
+| `recovery_target` | CharField | max_length=80; blank=True |
+| `owner` | CharField | max_length=150; blank=True |
+| `position` | PositiveSmallIntegerField |  |
+## ResponsePlanVersion
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `number` | PositiveIntegerField |  |
+| `note` | CharField | max_length=300; blank=True |
+| `data` | JSONField |  |
+| `digest` | CharField | max_length=64 |
+| `created_at` | DateTimeField |  |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## ResponseExercise
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `held_on` | DateField |  |
+| `kind` | CharField | max_length=12 |
+| `scenario` | CharField | max_length=300 |
+| `participants` | CharField | max_length=500; blank=True |
+| `result` | TextField | max_length=4000 |
+| `internal_note` | TextField | blank=True; max_length=3000 |
+| `visible` | BooleanField |  |
+| `improvements` | ManyToManyField | → 'core.PlanItem'; blank=True |
+| `created_at` | DateTimeField |  |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## IncidentNotification
+
+Fuente: [core/response_models.py](../../core/response_models.py).
+
+Ámbito declarado: `'incident__client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `incident` | OneToOneField | → 'core.Incident'; on_delete=models.CASCADE |
+| `significant` | CharField | max_length=8 |
+| `reason` | TextField | blank=True; max_length=2000 |
+| `aware_at` | DateTimeField |  |
+| `early_warning_at` | DateTimeField | null=True; blank=True |
+| `notification_at` | DateTimeField | null=True; blank=True |
+| `final_at` | DateTimeField | null=True; blank=True |
+| `reference` | CharField | max_length=120; blank=True |
+| `decided_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `decided_at` | DateTimeField | null=True; blank=True |
+| `updated_at` | DateTimeField |  |
 ## SecurityScore
 
 Fuente: [core/score_models.py](../../core/score_models.py).

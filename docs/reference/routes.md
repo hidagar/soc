@@ -186,6 +186,12 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `operations/planes/` | `security_plans` | `plan_views.plans_view` |
 | `clients/<int:pk>/plan/` | `security_plan` | `plan_views.plan_view` |
 | `cliente/plan/` | `customer_plan` | `plan_views.customer_view` |
+| `clients/<int:pk>/respuesta/` | `response_plan` | `response_views.response_view` |
+| `clients/<int:pk>/respuesta/v<int:number>/` | `response_plan_version` | `response_views.version_view` |
+| `incidents/<int:pk>/nis2/` | `incident_nis2` | `response_views.incident_nis2` |
+| `cliente/respuesta/` | `customer_response` | `response_views.customer_view` |
+| `cliente/respuesta/v<int:number>/` | `customer_response_version` | `response_views.customer_version` |
+| `clients/<int:pk>/customer-view/respuesta/` | `customer_preview_response` | `response_views.customer_preview` |
 | `clients/<int:pk>/customer-view/plan/` | `customer_preview_plan` | `plan_views.customer_preview` |
 | `clients/<int:pk>/customer-view/microsoft365/` | `customer_preview_m365` | `m365_views.customer_preview` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |

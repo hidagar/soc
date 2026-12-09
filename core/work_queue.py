@@ -79,6 +79,7 @@ def work_queue(request):
         'endpoint_access': _endpoint_access(request, selected),
         'file_changes': _file_changes(request, selected),
         'plan_queue': _plans(request, selected),
+        'response_queue': _responses(request, selected),
     })
 
 
@@ -117,6 +118,19 @@ def _plans(request, selected):
     from .security_plan import review_queue
     data = review_queue(int(selected) if selected.isdigit() else None)
     return data if data['reviews'] or data['items'] else None
+
+
+def _responses(request, selected):
+    """Plazos NIS2 abiertos, incidencias de entidades NIS2 sin decidir y planes de respuesta por revisar."""
+    if not request.user.has_perm('core.manage_operations'):
+        return None
+    from .licensing import module_allowed
+    from .tenancy import active_tenant
+    if not module_allowed(active_tenant.get(), 'cumplimiento'):
+        return None
+    from .response_plan import review_queue
+    data = review_queue(int(selected) if selected.isdigit() else None)
+    return data if data['deadlines'] or data['undecided'] or data['reviews'] else None
 
 
 def _threat_destinations(request, selected):

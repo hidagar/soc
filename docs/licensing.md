@@ -7,7 +7,7 @@ Cómo se vende y se controla el uso de una instalación del Centro SOC: licencia
 - **Titular y caducidad**, con días de gracia (30 por defecto).
 - **Módulos** contratados:
   - `equipos`: antivirus, accesos, configuración, integridad y vulnerabilidades de PC y servidores;
-  - `cumplimiento`: evidencias NIS2 y ENS y plan de seguridad;
+  - `cumplimiento`: evidencias NIS2 y ENS, plan de seguridad y plan de respuesta;
   - `avisos_chat`: Teams, Telegram, WhatsApp y webhook;
   - `informe_mensual`;
   - `listas_bloqueo`: listas de bloqueo, Q-Feeds, CrowdSec, MISP y barrido de indicadores;

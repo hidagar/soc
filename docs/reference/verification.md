@@ -120,6 +120,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_reputation.py](../../core/test_reputation.py) | 39 |
 | [core/test_request_attachments.py](../../core/test_request_attachments.py) | 8 |
 | [core/test_request_sla.py](../../core/test_request_sla.py) | 6 |
+| [core/test_response_plan.py](../../core/test_response_plan.py) | 5 |
 | [core/test_retention.py](../../core/test_retention.py) | 5 |
 | [core/test_roadmap_456.py](../../core/test_roadmap_456.py) | 22 |
 | [core/test_roadmap_first.py](../../core/test_roadmap_first.py) | 20 |
@@ -273,3 +274,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0109_m365_avisos_portal.py](../../core/migrations/0109_m365_avisos_portal.py)
 - [core/migrations/0110_barrido_indicadores.py](../../core/migrations/0110_barrido_indicadores.py)
 - [core/migrations/0111_plan_seguridad.py](../../core/migrations/0111_plan_seguridad.py)
+- [core/migrations/0112_plan_respuesta.py](../../core/migrations/0112_plan_respuesta.py)

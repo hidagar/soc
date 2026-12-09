@@ -217,6 +217,46 @@ No se borran: se descartan. Cada alta y cada cambio queda en su historial (qué 
 
 «Ver como cliente» muestra exactamente lo mismo. El cliente no edita el plan: comenta o pide cambios desde «Solicitudes».
 
+## Plan de respuesta a incidentes y notificación NIS2
+
+`core/response_plan.py`, `core/response_views.py`, modelos `ResponsePlan`, `CrisisContact`, `CriticalAsset`, `ResponsePlanVersion`, `ResponseExercise` e `IncidentNotification` (migración 0112), módulo de licencia `cumplimiento`. Es la mejora M4 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Dónde:** «Plan de respuesta» en la ficha del cliente (permiso `manage_operations`).
+
+**Borrador del plan:**
+- situación ante NIS2 (por determinar, esencial, importante o no sujeta);
+- CSIRT o autoridad a la que notificar y cómo;
+- cuándo se activa el plan, escalado y decisiones, comunicación y recuperación;
+- revisión cada 6 meses o cada año;
+- «Mostrar la versión vigente en el portal del cliente».
+
+Además, los **contactos de crisis** (papel, empresa, teléfono, correo, disponibilidad y si puede decidir) y los **activos y servicios críticos** (impacto, tiempo máximo sin servicio y responsable). Se editan y se quitan del borrador sin tocar lo aprobado.
+
+**Versiones:** «Aprobar versión» congela el borrador con su número, una nota de qué cambia y su SHA-256 canónico (`response.version`), y fija la próxima revisión. Las versiones no se editan. Cada una se imprime o se guarda en PDF desde el navegador como evidencia, con la huella y si sigue coincidiendo. La página avisa si el borrador tiene cambios sin aprobar.
+
+**Ejercicios:** ejercicio de mesa, prueba técnica o lecciones de un incidente real, con escenario, participantes, resultado (lo ve el cliente si se marca) y nota interna. «Añadir una mejora al plan de seguridad» crea una mejora en el [plan de seguridad](#plan-de-seguridad-del-cliente) enlazada al ejercicio. La página avisa si el último ejercicio tiene más de un año.
+
+**Notificación NIS2 de cada incidencia** («Notificación NIS2» en la ficha de la incidencia, permiso `change_incident`):
+- si el incidente es significativo, por qué, y el momento en que se tuvo conocimiento (por defecto, la detección);
+- cuándo se enviaron la alerta temprana, la notificación y el informe final, y la referencia de la autoridad;
+- plazos del art. 23: alerta temprana en 24 horas, notificación en 72 horas e informe final un mes después de la notificación (o del plazo de 72 horas si aún no se ha enviado);
+- no admite envíos de un incidente no significativo, fechas futuras, anteriores al conocimiento ni un informe final sin notificación;
+- cada cambio queda en la auditoría (`incident.nis2`).
+
+Quien notifica es la entidad; el SOC registra la decisión y las fechas y avisa de los plazos.
+
+**Bandeja de trabajo:** «Notificación NIS2 y planes de respuesta» con:
+- los plazos abiertos de incidentes significativos;
+- las incidencias altas o críticas de los últimos 30 días de entidades esenciales o importantes que aún no tienen decisión;
+- los planes cuya revisión ha vencido.
+
+**Cliente** (invariante 3), con el plan marcado y al menos una versión aprobada:
+- página «Plan de respuesta» con la versión vigente para imprimir, las anteriores, los contactos y los ejercicios marcados;
+- «Notificaciones a la autoridad» de sus incidencias **publicadas** que son significativas, con el título que se le publicó, los plazos y la referencia;
+- en el inicio del portal, «Notificar un incidente a la autoridad» mientras quede alguna parte pendiente.
+
+El borrador sin aprobar, las notas internas y las incidencias no publicadas no se le muestran.
+
 ## Conexión a Internet por sede
 
 `core/connectivity.py`.

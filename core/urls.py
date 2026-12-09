@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import central, first_run, license_views, m365_views, plan_views, sweep_views, tenant_views, update_views
+from . import central, first_run, license_views, m365_views, plan_views, response_views, sweep_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -231,6 +231,12 @@ urlpatterns = [
     path("operations/planes/", plan_views.plans_view, name="security_plans"),
     path("clients/<int:pk>/plan/", plan_views.plan_view, name="security_plan"),
     path("cliente/plan/", plan_views.customer_view, name="customer_plan"),
+    path("clients/<int:pk>/respuesta/", response_views.response_view, name="response_plan"),
+    path("clients/<int:pk>/respuesta/v<int:number>/", response_views.version_view, name="response_plan_version"),
+    path("incidents/<int:pk>/nis2/", response_views.incident_nis2, name="incident_nis2"),
+    path("cliente/respuesta/", response_views.customer_view, name="customer_response"),
+    path("cliente/respuesta/v<int:number>/", response_views.customer_version, name="customer_response_version"),
+    path("clients/<int:pk>/customer-view/respuesta/", response_views.customer_preview, name="customer_preview_response"),
     path("clients/<int:pk>/customer-view/plan/", plan_views.customer_preview, name="customer_preview_plan"),
     path("clients/<int:pk>/customer-view/microsoft365/", m365_views.customer_preview, name="customer_preview_m365"),
     path("marca/logo/<str:kind>.png", branding.logo, name="brand_logo"),
