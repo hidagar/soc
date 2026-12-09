@@ -567,3 +567,31 @@ La vista previa del SOC muestra exactamente lo mismo.
 
 **Informe mensual.** Con ese mismo permiso, el informe (HTML y PDF) añade cuántas detecciones hubo en el mes, cuántas importantes, cuántas acabaron en incidencia y su reparto por tipo, sin cuentas ni direcciones.
 
+
+## Barrido retrospectivo de indicadores y MISP (09/12/2026)
+
+Cuando el SOC conoce una IP o red maliciosa nueva, busca si ya apareció en los últimos 90 días de algún cliente (`core/ioc_sweep.py`, `core/misp.py`, `core/sweep_views.py`, módulo de licencia `listas_bloqueo`). Es la mejora M2 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Fuentes de indicadores** (solo IP y redes públicas, de /16 o más pequeñas en IPv4 y /32 en IPv6; las evidencias no tienen dominios ni hashes, así que se ignoran):
+- **Q-Feeds:** la copia local vigente de toda la instalación. Solo crea hallazgos que no estén ya en la revisión de 7 días de «Detecciones prioritarias», para no revisar dos veces lo mismo.
+- **MISP de la empresa:** «Administración › MISP», ver abajo.
+- **Boletines:** en «Detección e investigación › Barrido de indicadores», «Añadir indicadores de un boletín» acepta IP y redes una por línea, por comas o «desactivadas» con `[.]`, con una nota de dónde salen. Se guardan para la empresa y se barren al momento.
+
+**Barrido** (trabajo `ioc_sweep`, cada hora, tras leer las MISP):
+- Cruza los indicadores con las IP de las evidencias de 90 días y con las de las detecciones de Microsoft 365.
+- Los indicadores de una empresa (MISP y boletines) solo se barren en sus clientes; Q-Feeds, en todos.
+- Se guardan tres tipos de hallazgo: conexión saliente de un equipo del cliente hacia el indicador, tráfico entrante que el firewall dejó pasar e inicio de sesión de Microsoft 365 desde esa IP.
+- Un escaneo bloqueado no se guarda: sería ruido. Las IP propias del SOC y las privadas tampoco cuentan.
+- Repetir el barrido actualiza fechas y cifras sin duplicar hallazgos. Un hallazgo revisado vuelve a «Por revisar» si aparece tráfico nuevo después de la revisión.
+
+**Revisión.** Cada hallazgo muestra el cliente, la IP (enlazada a «Investigar IP y eventos»), el indicador o la red que la contiene, qué tráfico hubo, cuántos eventos y cuántos permitidos, la fuente y las fechas. «Revisado» lo saca de la cola; «Abrir incidencia» crea una incidencia del cliente con esos datos (interna hasta que se publique, como cualquier otra) y la nota de que no confirma compromiso (invariante 4). Los clientes no ven esta página.
+
+**MISP** («Administración › MISP», acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente):
+- dirección HTTPS, clave de API de un usuario de solo lectura (cifrada, no se vuelve a mostrar), CA propia opcional en PEM, etiquetas opcionales y días (30 por defecto);
+- se piden a `/attributes/restSearch` los atributos `ip-src`, `ip-dst`, `ip-src|port` e `ip-dst|port` marcados para detección (`to_ids`) y publicados en esos días, por páginas de 1000 y hasta 50 páginas;
+- a MISP no se le envía nada de los clientes;
+- se lee cada hora y con «Leer ahora»; la página muestra la última lectura, cuántos indicadores hay y el error si lo hubo;
+- tras una lectura completa se quitan los indicadores que MISP ya no publica en esa ventana; si la lectura falla, no se quita nada;
+- una empresa que no es la plataforma solo puede usar una MISP publicada en Internet; la plataforma puede usar una interna (ver [seguridad](security.md#misp)).
+
+Las pruebas usan respuestas con el formato de MISP; la lectura no se ha probado contra una instancia real.

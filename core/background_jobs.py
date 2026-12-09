@@ -41,7 +41,8 @@ JOBS={
     'policy_proposals':(21600,'Políticas propuestas'),
     'update_check':(3600,'Comprobación de versiones'),  # descarga como mucho una vez al día
     'central_report':(3600,'Informe al panel central'),
-    'm365':(300,'Microsoft 365'),  # como mucho una vez al día y solo si está configurado
+    'm365':(300,'Microsoft 365'),
+    'ioc_sweep':(3600,'Barrido de indicadores'),  # como mucho una vez al día y solo si está configurado
 }
 BUDGET=180
 
@@ -199,6 +200,9 @@ def execute(name):
     if name=='security_score':
         from .security_score import record as record_scores
         return record_scores()
+    if name=='ioc_sweep':
+        from .ioc_sweep import run as run_sweep
+        return run_sweep()
     if name=='m365':
         from .m365 import collect as collect_m365
         return collect_m365()

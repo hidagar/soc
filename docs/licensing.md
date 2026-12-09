@@ -10,7 +10,7 @@ Cómo se vende y se controla el uso de una instalación del Centro SOC: licencia
   - `cumplimiento`: evidencias NIS2 y ENS;
   - `avisos_chat`: Teams, Telegram, WhatsApp y webhook;
   - `informe_mensual`;
-  - `listas_bloqueo`: listas de bloqueo, Q-Feeds y CrowdSec;
+  - `listas_bloqueo`: listas de bloqueo, Q-Feeds, CrowdSec, MISP y barrido de indicadores;
   - `vulnerabilidades`: de los firewalls.
 
   El resto va siempre incluido: firewalls, detecciones, incidencias, informe semanal, portal del cliente, solicitudes y multiempresa.

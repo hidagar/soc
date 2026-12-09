@@ -1830,6 +1830,64 @@ Fuente: [core/sla_models.py](../../core/sla_models.py).
 | `investigate_minutes` | PositiveIntegerField |  |
 | `resolve_minutes` | PositiveIntegerField |  |
 | `updated_at` | DateTimeField |  |
+## MispSource
+
+Fuente: [core/sweep_models.py](../../core/sweep_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE |
+| `url` | URLField | max_length=255 |
+| `encrypted_key` | TextField | blank=True |
+| `ca_certificate` | TextField | blank=True |
+| `tags` | CharField | max_length=300; blank=True |
+| `days` | PositiveSmallIntegerField |  |
+| `active` | BooleanField |  |
+| `last_sync_at` | DateTimeField | null=True; blank=True |
+| `last_ok_at` | DateTimeField | null=True; blank=True |
+| `last_error` | CharField | max_length=240; blank=True |
+| `last_count` | PositiveIntegerField |  |
+| `ignored` | PositiveIntegerField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `updated_at` | DateTimeField |  |
+## SweepIndicator
+
+Fuente: [core/sweep_models.py](../../core/sweep_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.CASCADE |
+| `source` | CharField | max_length=8 |
+| `kind` | CharField | max_length=4 |
+| `value` | CharField | max_length=64 |
+| `label` | CharField | max_length=200; blank=True |
+| `added_at` | DateTimeField |  |
+| `seen_at` | DateTimeField |  |
+| `added_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## SweepHit
+
+Fuente: [core/sweep_models.py](../../core/sweep_models.py).
+
+Ámbito declarado: `'client_scope_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client_scope_id` | PositiveBigIntegerField | db_index=True |
+| `source` | CharField | max_length=8 |
+| `indicator` | CharField | max_length=64 |
+| `ip` | GenericIPAddressField |  |
+| `label` | CharField | max_length=200; blank=True |
+| `role` | CharField | max_length=12 |
+| `events` | PositiveIntegerField |  |
+| `allowed` | PositiveIntegerField |  |
+| `first_seen` | DateTimeField |  |
+| `last_seen` | DateTimeField |  |
+| `review` | CharField | max_length=10; db_index=True |
+| `reviewed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `reviewed_at` | DateTimeField | null=True; blank=True |
+| `incident` | ForeignKey | → 'core.Incident'; on_delete=models.SET_NULL; null=True; blank=True |
+| `created_at` | DateTimeField |  |
+| `updated_at` | DateTimeField |  |
 ## Tenant
 
 Fuente: [core/tenant_models.py](../../core/tenant_models.py).

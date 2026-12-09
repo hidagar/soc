@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import central, first_run, license_views, m365_views, tenant_views, update_views
+from . import central, first_run, license_views, m365_views, sweep_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -225,6 +225,8 @@ urlpatterns = [
     path("clients/<int:pk>/microsoft365/", m365_views.client_view, name="client_m365"),
     path("m365/consentimiento/", m365_views.consent_callback, name="m365_consent"),
     path("operations/microsoft365/", m365_views.detections_view, name="m365_detections"),
+    path("operations/barrido/", sweep_views.sweep_view, name="sweep"),
+    path("misp/", sweep_views.misp_settings, name="misp_settings"),
     path("cliente/microsoft365/", m365_views.customer_view, name="customer_m365"),
     path("clients/<int:pk>/customer-view/microsoft365/", m365_views.customer_preview, name="customer_preview_m365"),
     path("marca/logo/<str:kind>.png", branding.logo, name="brand_logo"),

@@ -63,6 +63,7 @@ def _staff_groups(user, global_access):
             # Cinco páginas en una entrada: se cambia entre ellas con las pestañas de `intel_tabs`.
             _item("Inteligencia y bloqueo", "crowdsec_overview", [name for name, _, _, extra in INTEL_TABS for name in (name, *extra)]),
             _item("Seguridad VPN", "vpn_security"),
+            _item("Barrido de indicadores", "sweep", visible=perm("core.manage_operations")),
             _item("SOC general en Wazuh", "wazuh_sso_enter", external=True, visible=wazuh_general),
         ]),
         ("cobertura", "Cobertura y salud", [
@@ -112,6 +113,7 @@ def _staff_groups(user, global_access):
             _item("Ajustes de la empresa", "company_settings", visible=global_access and perm("core.manage_connections")),
             _item("WhatsApp del SOC", "whatsapp_settings", visible=global_access and perm("core.manage_connections")),
             _item("Aplicación de Microsoft 365", "m365_settings", visible=global_access and perm("core.manage_connections")),
+            _item("MISP", "misp_settings", visible=global_access and perm("core.manage_connections")),
             _item("Correo del SOC", "mail_settings", ["verify_public_reports"],
                   visible=global_access and perm("core.manage_connections")),
             _item("Copias y recuperación", "recovery", visible=platform and perm("core.manage_recovery")),

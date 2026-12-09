@@ -180,6 +180,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `clients/<int:pk>/microsoft365/` | `client_m365` | `m365_views.client_view` |
 | `m365/consentimiento/` | `m365_consent` | `m365_views.consent_callback` |
 | `operations/microsoft365/` | `m365_detections` | `m365_views.detections_view` |
+| `operations/barrido/` | `sweep` | `sweep_views.sweep_view` |
+| `misp/` | `misp_settings` | `sweep_views.misp_settings` |
 | `cliente/microsoft365/` | `customer_m365` | `m365_views.customer_view` |
 | `clients/<int:pk>/customer-view/microsoft365/` | `customer_preview_m365` | `m365_views.customer_preview` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
