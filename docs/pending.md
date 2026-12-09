@@ -190,18 +190,21 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
   - copias y restauración de una sola empresa (hoy de toda la instalación);
   - avisos de MFA fallidos de un usuario de otra empresa: hoy los ve la plataforma (sin datos de clientes).
 
-### Mejoras del servicio (análisis de Arctic Wolf, 30/11)
+### Mejoras del servicio (análisis de Arctic Wolf, 30/11, y de la infografía «Modern SOC», 09/12)
 
 Por orden; detalle y criterios de cierre en la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
 1. **M1 · Microsoft 365 y Entra ID:** desplegado (#121); avisos urgentes, portal e informe mensual en rama (#122). Falta del usuario: registrar la aplicación multiinquilino en el Entra ID de ib-red, guardarla en «Administración › Aplicación de Microsoft 365», conectar primero un inquilino propio o de prueba y, con datos reales, decidir si los umbrales (20 fallos por hora, 2 horas para el viaje imposible) encajan. Siguiente, en código y solo si se piden: registros de SharePoint y OneDrive.
-2. **M2 · Barrido retrospectivo de indicadores** en 90 días de evidencias de todos los clientes.
+2. **M2 · Barrido retrospectivo de indicadores** en 90 días de evidencias de todos los clientes, con MISP (y STIX/TAXII) como fuente además de Q-Feeds y CrowdSec. Del usuario: pedir acceso de lectura a una instancia MISP (comunidad sectorial, CCN-CERT o INCIBE) si interesa.
 3. **M3 · Plan de seguridad por cliente y analista asignado**, con revisiones periódicas.
 4. **M4 · Plan de respuesta a incidentes y ejercicios**, con los plazos de notificación NIS2.
 5. **M5 · Superficie de ataque externa** de IP y dominios autorizados por el cliente.
-6. **M6 · Asistente de IA para analistas** (borradores aprobados por una persona), tras decidir qué datos salen al proveedor del modelo.
+6. **M6 · Asistente de IA para analistas** (borradores aprobados por una persona), con un proveedor en la nube o un modelo abierto en el propio servidor (Ollama). Del usuario: decidir el modo y, para el local, si hay servidor con GPU.
 7. **M7 · Métricas de servicio** (tiempos medios) en el informe al cliente.
+8. **M8 · Consulta de reputación** de hashes, URL y dominios en VirusTotal, bajo demanda. Del usuario: contratar la licencia comercial (la API gratuita no permite uso comercial).
+9. **M9 · Guardia del SOC:** calendario de guardias y escalado de los avisos urgentes sin acusar al analista de guardia.
+10. **M10 · Receta de n8n** con el webhook firmado (Jira, Slack o Teams del cliente), solo documentación y un flujo de ejemplo.
 
-Descartado por ahora: respuesta autónoma en los equipos, integración con Jira o ServiceNow, formación antiphishing propia, garantía económica y aplicación móvil.
+Descartado por ahora: otro SIEM o panel (Graylog, Splunk, Elastic, Grafana), otra herramienta de casos (TheHive, Zammad), SOAR con acciones automáticas, sandbox de malware comercial, respuesta autónoma en los equipos, integración directa con Jira o ServiceNow (va por M10), formación antiphishing propia, garantía económica y aplicación móvil.
 
 ### Ideas propuestas sin empezar
 - Aviso de equipos nuevos en la red.
