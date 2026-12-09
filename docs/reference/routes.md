@@ -190,6 +190,12 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `clients/<int:pk>/respuesta/v<int:number>/` | `response_plan_version` | `response_views.version_view` |
 | `incidents/<int:pk>/nis2/` | `incident_nis2` | `response_views.incident_nis2` |
 | `cliente/respuesta/` | `customer_response` | `response_views.customer_view` |
+| `operations/superficie/` | `surface_list` | `surface_views.surface_list` |
+| `clients/<int:pk>/superficie/` | `surface` | `surface_views.surface_view` |
+| `cliente/superficie/` | `customer_surface` | `surface_views.customer_view` |
+| `cliente/superficie/autorizar/` | `customer_surface_authorize` | `surface_views.customer_authorize` |
+| `cliente/superficie/retirar/<int:pk>/` | `customer_surface_revoke` | `surface_views.customer_revoke` |
+| `clients/<int:pk>/customer-view/superficie/` | `customer_preview_surface` | `surface_views.customer_preview` |
 | `cliente/respuesta/v<int:number>/` | `customer_response_version` | `response_views.customer_version` |
 | `clients/<int:pk>/customer-view/respuesta/` | `customer_preview_response` | `response_views.customer_preview` |
 | `clients/<int:pk>/customer-view/plan/` | `customer_preview_plan` | `plan_views.customer_preview` |

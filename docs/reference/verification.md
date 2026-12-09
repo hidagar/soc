@@ -135,6 +135,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_sla_pause.py](../../core/test_sla_pause.py) | 4 |
 | [core/test_smoke_routes.py](../../core/test_smoke_routes.py) | 2 |
 | [core/test_soc_reputation.py](../../core/test_soc_reputation.py) | 6 |
+| [core/test_surface.py](../../core/test_surface.py) | 7 |
 | [core/test_syslog_adoption.py](../../core/test_syslog_adoption.py) | 10 |
 | [core/test_text_encoding.py](../../core/test_text_encoding.py) | 1 |
 | [core/test_threat_intel.py](../../core/test_threat_intel.py) | 15 |
@@ -275,3 +276,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0110_barrido_indicadores.py](../../core/migrations/0110_barrido_indicadores.py)
 - [core/migrations/0111_plan_seguridad.py](../../core/migrations/0111_plan_seguridad.py)
 - [core/migrations/0112_plan_respuesta.py](../../core/migrations/0112_plan_respuesta.py)
+- [core/migrations/0113_superficie_externa.py](../../core/migrations/0113_superficie_externa.py)

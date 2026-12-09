@@ -80,6 +80,7 @@ def work_queue(request):
         'file_changes': _file_changes(request, selected),
         'plan_queue': _plans(request, selected),
         'response_queue': _responses(request, selected),
+        'surface_queue': _surface(request, selected),
     })
 
 
@@ -131,6 +132,18 @@ def _responses(request, selected):
     from .response_plan import review_queue
     data = review_queue(int(selected) if selected.isdigit() else None)
     return data if data['deadlines'] or data['undecided'] or data['reviews'] else None
+
+
+def _surface(request, selected):
+    """Hallazgos de la superficie externa (altos y medios) sin revisar."""
+    if not request.user.has_perm('core.manage_operations'):
+        return []
+    from .licensing import module_allowed
+    from .tenancy import active_tenant
+    if not module_allowed(active_tenant.get(), 'vulnerabilidades'):
+        return []
+    from .surface import review_queue
+    return review_queue(int(selected) if selected.isdigit() else None)
 
 
 def _threat_destinations(request, selected):

@@ -4,3 +4,4 @@ cryptography==50.0.1
 paramiko==4.0.0
 reportlab==5.0.1
 maxminddb==3.2.0
+dnspython==2.7.0

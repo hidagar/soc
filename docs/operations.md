@@ -257,6 +257,43 @@ Quien notifica es la entidad; el SOC registra la decisión y las fechas y avisa 
 
 El borrador sin aprobar, las notas internas y las incidencias no publicadas no se le muestran.
 
+## Superficie de ataque externa
+
+`core/surface.py`, `core/surface_views.py`, modelos `SurfaceSettings`, `SurfaceTarget`, `SurfaceAuthorization`, `SurfaceRun` y `SurfaceFinding` (migración 0113), trabajo `surface` y módulo de licencia `vulnerabilidades`. Es la mejora M5 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Dónde:** «Superficie externa» en «Más acciones» de la ficha del cliente y la lista «Cobertura y salud › Superficie externa» (permiso `manage_operations`).
+
+**Objetivos:** IP públicas sueltas (hasta 16) y dominios (hasta 10) por cliente, con una nota de qué es cada uno. No se admiten redes ni direcciones internas.
+
+**Autorización** (sin ella no se revisa nada):
+- **En el portal:** el cliente indica su nombre y cargo, marca la casilla y confirma con verificación en dos pasos reciente.
+- **Por escrito:** el SOC registra quién autoriza, su cargo y el documento o correo donde consta.
+- **Alcance y vigencia:** cubre la lista de direcciones de ese momento, durante 12 meses como mucho. Una dirección añadida después aparece «Sin autorizar: no se revisa» y el portal pide autorizarla.
+- **Retirada:** el cliente (sin esperar al MFA, porque detener es seguro) o el SOC pueden retirarla, y desde ese momento esas direcciones no se revisan.
+
+Todo queda en la auditoría (`surface.authorize`, `surface.revoke`).
+
+**Qué se comprueba:**
+- **IP:** conexión TCP a 21 puertos fijos (FTP, SSH, Telnet, SMTP, web, SMB, bases de datos, RDP, VNC, Redis, Elasticsearch, MongoDB, Winbox, VPN PPTP y paneles de administración), con 2 s de espera y 6 conexiones a la vez. No se leen versiones ni se prueban contraseñas o vulnerabilidades.
+- **Dominios:** el certificado del HTTPS (válido y días hasta caducar: alta a 14 días o menos, media a 30 o menos), SPF (falta, varios, `+all`, `?all`) y DMARC (falta, `p=none`). Sin MX, la falta de SPF o DMARC es baja.
+- **No se prueban los puertos de las IP a las que apunta un dominio:** pueden ser de un hosting compartido, no del cliente.
+
+**Sin falsos «sin riesgo»** (invariante 4):
+- Si ningún puerto de una IP responde, el DNS no contesta o el HTTPS no es accesible, la revisión lo dice («no comprobado») y no cuenta como correcto.
+- Un hallazgo solo se da por corregido cuando la misma comprobación se completa y ya no aparece. Si vuelve, se reabre y pide revisión.
+- Web (80, 443) y correo (25) se muestran aparte como «Servicios publicados».
+
+**Frecuencia:** el trabajo `surface` corre cada 15 minutos y revisa un cliente por pasada:
+- primero, una revisión a medias;
+- después, la pedida con «Comprobar ahora»;
+- por último, las programadas (cada semana o cada mes).
+
+Cada pasada dura como mucho unos 100 s y una revisión larga continúa en la siguiente.
+
+**Bandeja de trabajo:** los hallazgos altos y medios sin revisar.
+
+**Cliente:** página «Desde Internet» del portal con sus direcciones y la autorización, lo que hay que corregir con qué hacer, los servicios publicados, qué se comprobó y qué no, y lo corregido en 90 días. En el inicio se le pide autorizar las direcciones pendientes.
+
 ## Conexión a Internet por sede
 
 `core/connectivity.py`.

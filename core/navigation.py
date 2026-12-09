@@ -81,6 +81,7 @@ def _staff_groups(user, global_access):
             _item("Políticas propuestas", "policies"),
             _item("Control de exposición", "exposure_list", ["exposure_detail", "exposure_interfaces",
                   "exposure_recheck", "unifi_policies"]),
+            _item("Superficie externa", "surface_list", ["surface"], visible=perm("core.manage_operations")),
         ]),
         ("clientes", "Clientes e infraestructura", [
             _item("Clientes y sedes", "client_list", ["client_new", "client_detail", "client_edit",

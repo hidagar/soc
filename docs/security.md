@@ -134,6 +134,19 @@ La aplicación de cada empresa solo tiene `ActivityFeed.Read`: lee la auditoría
 
 La MISP de cada empresa es de solo lectura: se le piden indicadores y no se le envía nada de los clientes. La clave de API se guarda cifrada y no se muestra; la página exige MFA reciente. La verificación TLS no se desactiva: una CA propia se añade pegando su certificado, que sustituye a las del sistema solo para esa conexión. Para que el panel no sirva para alcanzar la red interna del SOC, la dirección de una empresa que no es la plataforma debe resolverse solo a IP públicas y la conexión va a la IP comprobada, sin redirecciones (como el webhook); la plataforma puede usar una MISP interna. La respuesta se limita a 16 MB. Una lectura fallida no borra indicadores (invariante 5). Detalle en [integraciones](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026).
 
+## Superficie externa
+
+La revisión desde Internet de las IP y dominios de un cliente es una acción activa contra sistemas que no son del SOC, así que solo se hace con su autorización registrada:
+- en el portal, con MFA reciente, o por escrito con quién la da y el documento;
+- sobre una lista cerrada de direcciones, durante 12 meses como mucho, y revocable por el cliente sin esperar al MFA.
+
+Sin autorización vigente no sale ninguna conexión. Además:
+- **Objetivos:** se rechazan redes y direcciones internas; un dominio que resuelve a una red interna no se conecta. Los puertos de las IP a las que apunta un dominio no se prueban, porque pueden ser de terceros (hosting compartido).
+- **Alcance de las pruebas:** una conexión TCP a 21 puertos fijos, el certificado TLS (verificado, sin desactivar la comprobación) y consultas DNS públicas. Ni versiones, ni contraseñas, ni explotación.
+- **Carga:** acotada por cliente (16 IP y 10 dominios), con 6 conexiones a la vez y una revisión por semana o por mes.
+
+Detalle en [operación](operations.md#superficie-de-ataque-externa).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.

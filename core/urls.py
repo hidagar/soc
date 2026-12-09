@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import central, first_run, license_views, m365_views, plan_views, response_views, sweep_views, tenant_views, update_views
+from . import central, first_run, license_views, m365_views, plan_views, response_views, surface_views, sweep_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -235,6 +235,12 @@ urlpatterns = [
     path("clients/<int:pk>/respuesta/v<int:number>/", response_views.version_view, name="response_plan_version"),
     path("incidents/<int:pk>/nis2/", response_views.incident_nis2, name="incident_nis2"),
     path("cliente/respuesta/", response_views.customer_view, name="customer_response"),
+    path("operations/superficie/", surface_views.surface_list, name="surface_list"),
+    path("clients/<int:pk>/superficie/", surface_views.surface_view, name="surface"),
+    path("cliente/superficie/", surface_views.customer_view, name="customer_surface"),
+    path("cliente/superficie/autorizar/", surface_views.customer_authorize, name="customer_surface_authorize"),
+    path("cliente/superficie/retirar/<int:pk>/", surface_views.customer_revoke, name="customer_surface_revoke"),
+    path("clients/<int:pk>/customer-view/superficie/", surface_views.customer_preview, name="customer_preview_surface"),
     path("cliente/respuesta/v<int:number>/", response_views.customer_version, name="customer_response_version"),
     path("clients/<int:pk>/customer-view/respuesta/", response_views.customer_preview, name="customer_preview_response"),
     path("clients/<int:pk>/customer-view/plan/", plan_views.customer_preview, name="customer_preview_plan"),

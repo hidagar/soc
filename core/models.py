@@ -499,6 +499,7 @@ from .sweep_models import MispSource, SweepHit, SweepIndicator  # noqa: E402
 from .plan_models import PlanItem, PlanItemChange, PlanReview, SecurityPlan  # noqa: E402
 from .response_models import (CriticalAsset, CrisisContact, IncidentNotification, ResponseExercise,  # noqa: E402
                               ResponsePlan, ResponsePlanVersion)
+from .surface_models import SurfaceAuthorization, SurfaceFinding, SurfaceRun, SurfaceSettings, SurfaceTarget  # noqa: E402
 from .tenant_models import Tenant
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

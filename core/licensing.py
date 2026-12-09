@@ -31,7 +31,7 @@ MODULES = {
     'avisos_chat': 'Avisos por Teams, Telegram, WhatsApp y webhook',
     'informe_mensual': 'Informe mensual',
     'listas_bloqueo': 'Inteligencia y listas de bloqueo (Q-Feeds, CrowdSec, MISP y barrido de indicadores)',
-    'vulnerabilidades': 'Vulnerabilidades de los firewalls',
+    'vulnerabilidades': 'Vulnerabilidades de los firewalls y superficie externa',
     'microsoft365': 'Microsoft 365 y Entra ID (inicios de sesión, administradores, aplicaciones y correo)',
 }
 # Páginas de cada módulo. Las rutas públicas que sirven listas a firewalls y los informes ya enviados no están aquí.
@@ -47,7 +47,9 @@ VIEW_MODULES = {
                      'monthly_link'), 'informe_mensual'),
     **dict.fromkeys(('blocklists', 'blocklist_detail', 'blocklist_qfeeds', 'crowdsec_lists', 'crowdsec_list_action',
                      'sweep', 'misp_settings'), 'listas_bloqueo'),
-    **dict.fromkeys(('vulnerabilities', 'customer_vulnerabilities', 'customer_preview_vulnerabilities'), 'vulnerabilidades'),
+    **dict.fromkeys(('vulnerabilities', 'customer_vulnerabilities', 'customer_preview_vulnerabilities', 'surface_list', 'surface',
+                     'customer_surface', 'customer_surface_authorize', 'customer_surface_revoke', 'customer_preview_surface'),
+                    'vulnerabilidades'),
     **dict.fromkeys(('m365_settings', 'client_m365', 'm365_detections', 'customer_m365', 'customer_preview_m365'), 'microsoft365'),
 }
 EVALUATION_CLIENTS = 2

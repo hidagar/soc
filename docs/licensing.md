@@ -11,7 +11,7 @@ Cómo se vende y se controla el uso de una instalación del Centro SOC: licencia
   - `avisos_chat`: Teams, Telegram, WhatsApp y webhook;
   - `informe_mensual`;
   - `listas_bloqueo`: listas de bloqueo, Q-Feeds, CrowdSec, MISP y barrido de indicadores;
-  - `vulnerabilidades`: de los firewalls.
+  - `vulnerabilidades`: de los firewalls y superficie de ataque externa.
 
   El resto va siempre incluido: firewalls, detecciones, incidencias, informe semanal, portal del cliente, solicitudes y multiempresa.
 - **Límites:** clientes activos y empresas activas de la instalación (0: sin límite). Además, cada empresa tiene sus cuotas en «Empresas».

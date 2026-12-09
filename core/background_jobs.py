@@ -43,6 +43,7 @@ JOBS={
     'central_report':(3600,'Informe al panel central'),
     'm365':(300,'Microsoft 365'),
     'ioc_sweep':(3600,'Barrido de indicadores'),  # como mucho una vez al día y solo si está configurado
+    'surface':(900,'Superficie externa'),  # solo objetivos autorizados; un cliente por pasada
 }
 BUDGET=180
 
@@ -200,6 +201,9 @@ def execute(name):
     if name=='security_score':
         from .security_score import record as record_scores
         return record_scores()
+    if name=='surface':
+        from .surface import run_due as run_surface
+        return run_surface()
     if name=='ioc_sweep':
         from .ioc_sweep import run as run_sweep
         return run_sweep()

@@ -163,7 +163,11 @@ def _portal_base(client,preview,section):
             'has_vulnerabilities':VulnerabilityAdvisory.objects.filter(client=client).exists(),
             'has_policies':has_policies(client),
             'has_compliance':ComplianceSnapshot.objects.filter(client=client,published_at__isnull=False).exists(),
-            'has_m365':_has_m365(client),'has_plan':_has_plan(client),'has_response':_has_response(client)}
+            'has_m365':_has_m365(client),'has_plan':_has_plan(client),'has_response':_has_response(client),'has_surface':_has_surface(client)}
+
+def _has_surface(client):
+    from .surface import portal_enabled
+    return portal_enabled(client)
 
 def _has_response(client):
     from .response_plan import portal_enabled
@@ -214,6 +218,10 @@ def portal_attention(context):
     add(len(tasks),'Responder a una actuación del SOC','Responder a {n} actuaciones del SOC',
         'El equipo de seguridad os ha pedido algo concreto.',links['home']+'#actuaciones',
         'alert' if any(t.status=='rework' for t in tasks) else 'warn')
+    if context.get('has_surface'):
+        from .surface import customer_pending
+        add(customer_pending(context['client']),'Autorizar la revisión de una dirección desde Internet','Autorizar la revisión de {n} direcciones desde Internet',
+            'El SOC solo las revisa desde fuera con vuestra autorización.',links['surface']+'#autorizar','info')
     if context.get('has_response'):
         from .response_plan import customer_pending
         add(customer_pending(context['client']),'Notificar un incidente a la autoridad','Notificar {n} incidentes a la autoridad',

@@ -2004,6 +2004,89 @@ Fuente: [core/sla_models.py](../../core/sla_models.py).
 | `investigate_minutes` | PositiveIntegerField |  |
 | `resolve_minutes` | PositiveIntegerField |  |
 | `updated_at` | DateTimeField |  |
+## SurfaceSettings
+
+Fuente: [core/surface_models.py](../../core/surface_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | OneToOneField | → 'core.Client'; on_delete=models.CASCADE |
+| `active` | BooleanField |  |
+| `frequency_days` | PositiveSmallIntegerField |  |
+| `requested_at` | DateTimeField | null=True; blank=True |
+| `last_run_at` | DateTimeField | null=True; blank=True |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## SurfaceTarget
+
+Fuente: [core/surface_models.py](../../core/surface_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `kind` | CharField | max_length=8 |
+| `value` | CharField | max_length=253 |
+| `label` | CharField | max_length=150; blank=True |
+| `created_at` | DateTimeField |  |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## SurfaceAuthorization
+
+Fuente: [core/surface_models.py](../../core/surface_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `targets` | JSONField |  |
+| `method` | CharField | max_length=8 |
+| `granted_name` | CharField | max_length=150 |
+| `granted_role` | CharField | max_length=150; blank=True |
+| `granted_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `reference` | CharField | max_length=200; blank=True |
+| `granted_at` | DateTimeField |  |
+| `valid_until` | DateField |  |
+| `recorded_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `revoked_at` | DateTimeField | null=True; blank=True |
+| `revoked_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## SurfaceRun
+
+Fuente: [core/surface_models.py](../../core/surface_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `started_at` | DateTimeField |  |
+| `finished_at` | DateTimeField | null=True; blank=True |
+| `complete` | BooleanField |  |
+| `results` | JSONField |  |
+## SurfaceFinding
+
+Fuente: [core/surface_models.py](../../core/surface_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `target` | CharField | max_length=253 |
+| `kind` | CharField | max_length=8 |
+| `key` | CharField | max_length=40 |
+| `title` | CharField | max_length=200 |
+| `detail` | CharField | max_length=500; blank=True |
+| `advice` | CharField | max_length=500; blank=True |
+| `severity` | CharField | max_length=8 |
+| `first_seen` | DateTimeField |  |
+| `last_seen` | DateTimeField |  |
+| `resolved_at` | DateTimeField | null=True; blank=True |
+| `review` | CharField | max_length=10 |
+| `reviewed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `reviewed_at` | DateTimeField | null=True; blank=True |
 ## MispSource
 
 Fuente: [core/sweep_models.py](../../core/sweep_models.py).

@@ -69,6 +69,7 @@ El principio es que cada función sea la misma para todos los clientes; lo que c
 | Motor CrowdSec sin compartir señales con la comunidad | Falta ejecutar `configurar_crowdsec_privado.sh` | [Despliegue](deployment.md#crowdsec-sin-compartir-señales) |
 | Inteligencia Q-Feeds: listas, coincidencias entrantes y salientes, consulta de contexto, API 1.2 y vigilancia del uso de la clave | En producción; plan de pago por contratar | [Integraciones](integrations.md#inteligencia-q-feeds-fase-1) |
 | Barrido retrospectivo de indicadores (Q-Feeds, MISP de cada empresa y boletines) en 90 días de evidencias y de Microsoft 365, con revisión e incidencia | Desplegado (MISP sin probar aún con una instancia real) | [Integraciones](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026) |
+| Superficie de ataque externa: IP y dominios autorizados por el cliente (portal con MFA o por escrito, 12 meses, revocable), puertos de riesgo, certificado, SPF y DMARC, sin falsos «sin riesgo» y con comprobación de lo corregido | En rama (#126) | [Operación](operations.md#superficie-de-ataque-externa) |
 | Reputación propia del SOC: IPs que atacan a varios clientes | En producción, activada en las listas | [Integraciones](integrations.md#reputación-propia-del-soc) |
 
 ## 5. Bloqueo y prevención
@@ -111,7 +112,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 
 | Capacidad | Estado | Detalle |
 |---|---|---|
-| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, plan de seguridad, plan de respuesta, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
+| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, superficie externa, plan de seguridad, plan de respuesta, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
 | «Ver como cliente» en solo lectura para el SOC, auditado | En producción | [Guía de uso](user-guide.md) |
 | Informe semanal con versiones publicadas inmutables, PDF y rectificación | En producción | [Informes y correo](reports-and-mail.md#versiones-publicadas-inmutables) |
 | Informe mensual para dirección (valoración, vulnerabilidades, solicitudes, cambios, bloqueo, conexión) | En producción | [Informes y correo](reports-and-mail.md#informe-mensual-para-dirección) |
@@ -120,7 +121,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Conexión a Internet por sede (caídas notificadas por UniFi) | En producción | [Operación](operations.md#conexión-a-internet-por-sede) |
 | Evidencias de cumplimiento NIS2 y ENS: once medidas con referencias, congeladas con huella SHA-256 y publicables en el portal | Desplegado, por revisar con un cliente piloto | [Operación](operations.md#evidencias-de-cumplimiento-nis2-y-ens) |
 | Plan de seguridad por cliente: analista asignado, mejoras con responsable, fecha y medida NIS2/ENS, historial, revisiones periódicas, portal, informe mensual y bandeja de trabajo | Desplegado | [Operación](operations.md#plan-de-seguridad-del-cliente) |
-| Plan de respuesta a incidentes: contactos de crisis, activos críticos, escalado y autoridad, versiones congeladas con huella e imprimibles, ejercicios con mejoras al plan de seguridad y notificación NIS2 de cada incidencia con sus plazos (24 h, 72 h, un mes) en la bandeja y el portal | En rama (#125) | [Operación](operations.md#plan-de-respuesta-a-incidentes-y-notificación-nis2) |
+| Plan de respuesta a incidentes: contactos de crisis, activos críticos, escalado y autoridad, versiones congeladas con huella e imprimibles, ejercicios con mejoras al plan de seguridad y notificación NIS2 de cada incidencia con sus plazos (24 h, 72 h, un mes) en la bandeja y el portal | Desplegado | [Operación](operations.md#plan-de-respuesta-a-incidentes-y-notificación-nis2) |
 
 ## 9. Operación y continuidad
 
