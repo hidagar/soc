@@ -240,7 +240,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'central_detail',  # firmar licencias y crear tokens en el panel central
                    'm365_settings','client_m365',  # secreto de la aplicación de Microsoft 365 y alta de inquilinos
                    'misp_settings',  # clave de la MISP de la empresa
-                   'customer_surface_authorize'}  # el cliente autoriza revisar sus direcciones desde Internet
+                   'customer_surface_authorize',  # el cliente autoriza revisar sus direcciones desde Internet
+                   'oncall'}  # a dónde llegan los avisos de guardia
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'

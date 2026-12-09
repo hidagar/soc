@@ -98,6 +98,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_navigation.py](../../core/test_navigation.py) | 3 |
 | [core/test_network_coverage.py](../../core/test_network_coverage.py) | 20 |
 | [core/test_onboarding.py](../../core/test_onboarding.py) | 16 |
+| [core/test_oncall.py](../../core/test_oncall.py) | 4 |
 | [core/test_operations.py](../../core/test_operations.py) | 32 |
 | [core/test_policy_changes.py](../../core/test_policy_changes.py) | 6 |
 | [core/test_policy_proposals.py](../../core/test_policy_proposals.py) | 10 |
@@ -278,3 +279,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0111_plan_seguridad.py](../../core/migrations/0111_plan_seguridad.py)
 - [core/migrations/0112_plan_respuesta.py](../../core/migrations/0112_plan_respuesta.py)
 - [core/migrations/0113_superficie_externa.py](../../core/migrations/0113_superficie_externa.py)
+- [core/migrations/0114_guardia_soc.py](../../core/migrations/0114_guardia_soc.py)

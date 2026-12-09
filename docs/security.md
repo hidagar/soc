@@ -147,6 +147,10 @@ Sin autorización vigente no sale ninguna conexión. Además:
 
 Detalle en [operación](operations.md#superficie-de-ataque-externa).
 
+## Guardia del SOC
+
+El aviso de guardia no lleva datos del cliente (solo el número del aviso, los minutos y el enlace al panel, que exige sesión y MFA), porque pasa por Telegram y por el correo personal del analista. El chat de Telegram de cada analista se guarda cifrado y cambiarlo pide MFA reciente. Cada envío se reserva antes de hacerlo y no se repite (invariante 6). Detalle en [informes y correo](reports-and-mail.md#guardia-del-soc-escalado-de-avisos-urgentes-sin-acusar).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.

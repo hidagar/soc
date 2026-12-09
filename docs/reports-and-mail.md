@@ -62,6 +62,30 @@ Lo que no aplica se dice:
 
 En el SOC, «Respuesta › Métricas de servicio» muestra lo mismo por cliente y mes, con todas las incidencias o solo las comunicadas (como el informe), y el detalle de cada caso con los plazos incumplidos.
 
+### Guardia del SOC: escalado de avisos urgentes sin acusar
+
+`core/oncall.py`, `core/oncall_views.py`, modelos `OnCallSettings`, `OnCallShift`, `OnCallContact`, `AlertOnCall` y `OnCallPage` (migración 0114), dentro del trabajo `notifications` (cada minuto). Es la mejora M9 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Dónde:** «Respuesta › Guardia del SOC» (permiso `manage_operations`; turnos y ajustes, quien gestiona toda la empresa).
+- **Turnos:** cada uno con una persona de la empresa (operador o administrador), titular o suplente, desde, hasta (31 días como mucho) y una nota. Si se solapan, manda el que empezó más tarde.
+- **Mi contacto de guardia:** cada analista guarda su chat de Telegram (cifrado, con el bot de la empresa de «Ajustes de la empresa») y, si quiere, otro correo. «Enviarme una prueba» comprueba ambos.
+- **Escalado** (por empresa, desactivado por defecto): siempre o solo fuera del horario laboral de «Plazos de atención» (sin horario configurado, siempre), y los minutos hasta el titular y hasta el suplente (15 y 15 por defecto, de 5 a 240).
+
+**Cómo escala:**
+1. Un aviso urgente sin acusar durante los primeros minutos (desde que se creó) se envía al titular por Telegram y por correo. Sin titular, va al suplente.
+2. Si sigue sin acusar los minutos siguientes, se envía al suplente.
+3. Acusarlo lo detiene: cada pasada lo comprueba antes de enviar.
+
+Sin nadie de guardia, queda registrado y el aviso sigue en «Entrega y atención» y en «Salud del SOC», como antes.
+
+**Mensaje:** «Aviso urgente sin acusar desde hace N min (n.º X). Estás de guardia como titular o suplente», con el enlace a «Guardia › Aviso n.º X», donde se ve el aviso y se acusa con un botón. No lleva cliente, equipo, IP ni firma, porque pasa por Telegram y por el correo personal.
+
+**Sin repetir** (invariante 6): cada envío se reserva antes de hacerlo (uno por aviso, nivel y canal). Un fallo o un resultado dudoso no se reintenta solo, y se ve en «Escalados recientes».
+
+**Registro:** cada aviso escalado guarda quién era titular y suplente en ese momento y a quién se avisó, por qué canal, cuándo y con qué resultado.
+
+SMS y llamada quedan para cuando haya proveedor.
+
 ### Avisos urgentes del antivirus de los equipos
 
 Tipo «Malware en un equipo» (`endpoint_malware`). Se crea al llegar el evento de Defender cuando una detección queda **permitida** (por el usuario o por una exclusión) o el antivirus **no pudo actuar**. Solo se crea si el equipo está asignado al cliente y el cliente tiene activados los avisos urgentes. Ver [antivirus de equipos](integrations.md#antivirus-de-equipos-vía-agente-wazuh-23112026).

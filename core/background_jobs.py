@@ -136,7 +136,8 @@ def execute(name):
         from .monthly_report import check_pending as check_monthly, send_pending as send_monthly
         from .vulnerabilities import send_pending as send_vulnerability_notices
         from .customer_requests import notify_soc as notify_requests, send_pending as send_request_notices
-        escalate_unacknowledged();check_sla();send_customer_notices();send_monthly();check_monthly();send_vulnerability_notices()
+        from .oncall import escalate as escalate_oncall
+        escalate_unacknowledged();escalate_oncall();check_sla();send_customer_notices();send_monthly();check_monthly();send_vulnerability_notices()
         notify_requests();send_request_notices()
         from .request_sla import check as check_request_sla
         check_request_sla()

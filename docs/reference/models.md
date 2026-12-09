@@ -1271,6 +1271,74 @@ Fuente: [core/notice_models.py](../../core/notice_models.py).
 | `created_at` | DateTimeField |  |
 | `attempted_at` | DateTimeField | null=True |
 | `sent_at` | DateTimeField | null=True |
+## OnCallSettings
+
+Fuente: [core/oncall_models.py](../../core/oncall_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
+| `enabled` | BooleanField |  |
+| `mode` | CharField | max_length=8 |
+| `first_minutes` | PositiveSmallIntegerField |  |
+| `next_minutes` | PositiveSmallIntegerField |  |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## OnCallShift
+
+Fuente: [core/oncall_models.py](../../core/oncall_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.CASCADE |
+| `user` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.CASCADE |
+| `role` | CharField | max_length=8 |
+| `starts_at` | DateTimeField |  |
+| `ends_at` | DateTimeField |  |
+| `note` | CharField | max_length=150; blank=True |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `created_at` | DateTimeField |  |
+## OnCallContact
+
+Fuente: [core/oncall_models.py](../../core/oncall_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `user` | OneToOneField | → settings.AUTH_USER_MODEL; on_delete=models.CASCADE |
+| `encrypted_telegram` | TextField | blank=True |
+| `email` | EmailField | blank=True |
+| `tested_at` | DateTimeField | null=True; blank=True |
+| `test_error` | CharField | max_length=250; blank=True |
+| `updated_at` | DateTimeField |  |
+## AlertOnCall
+
+Fuente: [core/oncall_models.py](../../core/oncall_models.py).
+
+Ámbito declarado: `'alert__client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `alert` | OneToOneField | → 'core.UrgentAlert'; on_delete=models.CASCADE |
+| `primary` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `backup` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `primary_name` | CharField | max_length=150; blank=True |
+| `backup_name` | CharField | max_length=150; blank=True |
+| `created_at` | DateTimeField |  |
+## OnCallPage
+
+Fuente: [core/oncall_models.py](../../core/oncall_models.py).
+
+Ámbito declarado: `'record__alert__client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `record` | ForeignKey | → AlertOnCall; on_delete=models.CASCADE |
+| `user` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `level` | PositiveSmallIntegerField |  |
+| `channel` | CharField | max_length=10 |
+| `status` | CharField | max_length=10 |
+| `error` | CharField | max_length=250; blank=True |
+| `created_at` | DateTimeField |  |
 ## IncidentAction
 
 Fuente: [core/operations_models.py](../../core/operations_models.py).

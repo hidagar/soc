@@ -500,6 +500,7 @@ from .plan_models import PlanItem, PlanItemChange, PlanReview, SecurityPlan  # n
 from .response_models import (CriticalAsset, CrisisContact, IncidentNotification, ResponseExercise,  # noqa: E402
                               ResponsePlan, ResponsePlanVersion)
 from .surface_models import SurfaceAuthorization, SurfaceFinding, SurfaceRun, SurfaceSettings, SurfaceTarget  # noqa: E402
+from .oncall_models import AlertOnCall, OnCallContact, OnCallPage, OnCallSettings, OnCallShift  # noqa: E402
 from .tenant_models import Tenant
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

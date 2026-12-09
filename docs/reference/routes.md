@@ -192,6 +192,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `cliente/respuesta/` | `customer_response` | `response_views.customer_view` |
 | `operations/superficie/` | `surface_list` | `surface_views.surface_list` |
 | `operations/metricas/` | `service_metrics` | `metrics_views.metrics_view` |
+| `operations/guardia/` | `oncall` | `oncall_views.oncall_view` |
+| `operations/guardia/aviso/<int:pk>/` | `oncall_alert` | `oncall_views.alert_view` |
 | `clients/<int:pk>/superficie/` | `surface` | `surface_views.surface_view` |
 | `cliente/superficie/` | `customer_surface` | `surface_views.customer_view` |
 | `cliente/superficie/autorizar/` | `customer_surface_authorize` | `surface_views.customer_authorize` |

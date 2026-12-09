@@ -230,4 +230,6 @@ def acknowledge(request,pk):
     with transaction.atomic():
         if UrgentAlert.objects.filter(pk=pk,acknowledged_at=None).update(acknowledged_at=timezone.now(),acknowledged_by=request.user):
             audit('urgent.acknowledged',alert)
+    if request.POST.get('next')=='oncall':  # desde el enlace de la guardia: volver al aviso
+        return redirect('oncall_alert',pk=alert.pk)
     return redirect('delivery_status')
