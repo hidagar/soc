@@ -113,6 +113,7 @@ def _staff_groups(user, global_access):
             _item("Primeros pasos", "setup_checklist", visible=platform),
             _item("Licencia", "license", visible=platform and perm("core.manage_security")),
             _item("Actualizaciones", "updates", visible=platform),
+            _item("Asistente de IA", "assistant_settings", visible=platform and perm("core.manage_security")),
             _item("Instalaciones", "central", ["central_detail"], visible=platform and perm("core.manage_security") and _vendor()),
             _item("Ajustes de la empresa", "company_settings", visible=global_access and perm("core.manage_connections")),
             _item("WhatsApp del SOC", "whatsapp_settings", visible=global_access and perm("core.manage_connections")),

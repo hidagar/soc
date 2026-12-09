@@ -877,6 +877,9 @@ def incident_detail(request, pk):
     context={"incident": incident,'evidences':visible_evidences,'sla_rows':sla_rows(incident),
         'evidence_total':evidences.count(),'blocked_total':evidences.filter(action='blocked').count(),
         'allowed_total':evidences.filter(action='allowed').count(),'unknown_total':evidences.exclude(action__in=('blocked','allowed')).count()}
+    from . import assistant
+    if assistant.enabled():  # borradores del asistente de IA local (core/assistant.py)
+        context.update(assistant.incident_context(incident),assistant_enabled=True)
     if module_allowed(client_tenant(incident.client),'cumplimiento'):  # notificación NIS2 (core/response_plan.py)
         from .response_views import incident_context
         context.update(incident_context(incident),nis2_enabled=True)

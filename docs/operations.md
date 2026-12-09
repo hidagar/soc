@@ -294,6 +294,50 @@ Cada pasada dura como mucho unos 100 s y una revisión larga continúa en la sig
 
 **Cliente:** página «Desde Internet» del portal con sus direcciones y la autorización, lo que hay que corregir con qué hacer, los servicios publicados, qué se comprobó y qué no, y lo corregido en 90 días. En el inicio se le pide autorizar las direcciones pendientes.
 
+## Asistente de IA local
+
+`core/assistant.py`, `core/assistant_views.py`, modelos `AssistantSettings` y `AssistantDraft` (migración 0115), trabajo `assistant` y orden `asistente_probar`. Es la mejora M6 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026), en su modo local: un modelo abierto con [Ollama](https://ollama.com) en una máquina vuestra, nunca en un proveedor de terceros. La VM del SOC no tiene GPU (09/12/2026), así que el modelo irá en otra máquina con GPU.
+
+**Qué hace:** en la ficha de una incidencia (permiso `change_incident`), «Asistente de IA» pide uno de tres borradores:
+- **Resumen del caso:** qué se detectó, qué se sabe, qué falta y en qué estado está.
+- **Siguientes pasos:** de 3 a 6 propuestas numeradas, con su porqué y marcando las que necesitan aprobación del cliente.
+- **Borrador para el cliente:** sin jerga ni datos internos, como mucho 12 líneas.
+
+El borrador se edita en la misma página y la persona decide; **ninguna acción automática**:
+- **Añadir al seguimiento** (resumen y pasos): queda firmado como «borrador del asistente de IA revisado por …».
+- **Preparar la publicación (sin publicar)** (cliente): crea una publicación oculta y abre el editor de siempre. Publicarla sigue siendo un paso aparte (invariante 3).
+- **Descartar.**
+
+Cada petición y cada aceptación quedan en la auditoría (`assistant.request`, `assistant.accept`).
+
+**Qué datos ve el modelo:**
+- solo la incidencia pedida (un cliente): título, gravedad, estado, sede, equipo, descripción, recomendación, acciones, seguimiento y un resumen de las evidencias;
+- para el borrador del cliente, solo lo publicable: sin seguimiento interno, descripción, notas ni IP;
+- se tachan patrones de secretos (contraseñas, claves, tokens, certificados privados) y el contexto se corta a un tamaño máximo (12 000 caracteres por defecto).
+
+Al modelo se le pide no inventar y no afirmar compromiso sin evidencia (invariante 4). Puede equivocarse: la página lo recuerda.
+
+**En segundo plano:** en CPU un modelo de 7 u 8 B puede tardar minutos, así que la página solo deja el borrador en cola. El trabajo `assistant` (cada minuto) lo redacta con un tiempo máximo de 150 s. Hay un borrador por incidencia y tipo a la vez. Si se interrumpe, queda como fallido.
+
+**Dónde corre el modelo** (por orden de preferencia):
+1. **Otra máquina con GPU en la red interna o al otro lado de la VPN** (dirección privada, por ejemplo `http://10.x.x.x:11434`).
+   - Configurar Ollama con `OLLAMA_HOST=0.0.0.0` y limitar el puerto 11434 en su firewall a la IP del SOC.
+   - Sin más requisitos.
+2. **Una máquina propia con GPU publicada en Internet** (marcar «Servidor propio publicado en Internet»).
+   - Solo por HTTPS, con un certificado válido.
+   - Detrás de un proxy (Nginx o Caddy) que exija `Authorization: Bearer <clave>`. Ollama no tiene autenticación propia: **nunca** se publica el 11434 directamente.
+   - La clave se guarda cifrada y el certificado se verifica siempre.
+   - Los datos de las incidencias viajan cifrados por Internet hasta esa máquina. Si es un servidor alquilado, el proveedor del alojamiento debe tener contrato de tratamiento de datos.
+3. **La propia VM** (`http://127.0.0.1:11434`): solo útil sin GPU con un modelo pequeño y si la medición lo permite.
+
+**Puesta en marcha** (en la máquina del modelo, como root; no lo hace `update.sh`):
+1. Instalar Ollama con su instalador oficial y los controladores de la GPU.
+2. Descargar el modelo: `ollama pull qwen2.5:7b` (buen español). Con más memoria de GPU se puede usar un modelo mayor.
+3. En «Administración › Asistente de IA» (solo la plataforma, con MFA reciente): dirección, modelo, el modo externo y la clave si hace falta, y «Activar».
+4. «Medir velocidad», o `manage.py asistente_probar`, cronometra una respuesta corta y guarda los tokens por segundo reales.
+
+Orientativo, sin medir en el SOC: un modelo de 7 B cuantizado ocupa unos 5 GB y necesita esa memoria en la GPU. Por debajo de unos 5 tokens por segundo, un resumen tarda varios minutos.
+
 ## Conexión a Internet por sede
 
 `core/connectivity.py`.

@@ -241,7 +241,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'm365_settings','client_m365',  # secreto de la aplicación de Microsoft 365 y alta de inquilinos
                    'misp_settings',  # clave de la MISP de la empresa
                    'customer_surface_authorize',  # el cliente autoriza revisar sus direcciones desde Internet
-                   'oncall'}  # a dónde llegan los avisos de guardia
+                   'oncall',  # a dónde llegan los avisos de guardia
+                   'assistant_settings'}  # a qué servidor se envían los datos de las incidencias
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -322,7 +323,8 @@ class SocSecurityMiddleware:
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
         platform_views={'audit_anchor_send','recovery','license','updates','central','central_detail','central_license',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec
-            'tenants'}  # empresas de la instalación
+            'tenants',  # empresas de la instalación
+            'assistant_settings'}  # el modelo de IA corre en el servidor de toda la instalación
         name_now = request.resolver_match.url_name if request.resolver_match else ''
         if name_now in tenant_views and not (access and access.all_clients):
             return HttpResponseForbidden('Esta operación requiere acceso a todos los clientes.')

@@ -85,6 +85,49 @@ Fuente: [core/access_models.py](../../core/access_models.py).
 | `decoder` | CharField | max_length=120; blank=True |
 | `encrypted_event` | TextField | blank=True |
 | `error` | CharField | max_length=240; blank=True |
+## AssistantSettings
+
+Fuente: [core/assistant_models.py](../../core/assistant_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `enabled` | BooleanField |  |
+| `url` | CharField | max_length=200 |
+| `model` | CharField | max_length=100 |
+| `remote` | BooleanField |  |
+| `encrypted_token` | TextField | blank=True |
+| `timeout` | PositiveSmallIntegerField |  |
+| `context_chars` | PositiveIntegerField |  |
+| `test_requested_at` | DateTimeField | null=True; blank=True |
+| `tested_at` | DateTimeField | null=True; blank=True |
+| `test_seconds` | FloatField | null=True; blank=True |
+| `test_tokens_per_second` | FloatField | null=True; blank=True |
+| `test_error` | CharField | max_length=250; blank=True |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## AssistantDraft
+
+Fuente: [core/assistant_models.py](../../core/assistant_models.py).
+
+Ámbito declarado: `'incident__client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `incident` | ForeignKey | → 'core.Incident'; on_delete=models.CASCADE |
+| `kind` | CharField | max_length=12 |
+| `status` | CharField | max_length=10 |
+| `model` | CharField | max_length=100; blank=True |
+| `context_sha256` | CharField | max_length=64; blank=True |
+| `context_chars` | PositiveIntegerField |  |
+| `text` | TextField | blank=True |
+| `final_text` | TextField | blank=True |
+| `error` | CharField | max_length=250; blank=True |
+| `seconds` | FloatField | null=True; blank=True |
+| `requested_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True |
+| `requested_at` | DateTimeField |  |
+| `finished_at` | DateTimeField | null=True; blank=True |
+| `decided_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `decided_at` | DateTimeField | null=True; blank=True |
 ## AuditAnchor
 
 Fuente: [core/audit_models.py](../../core/audit_models.py).

@@ -151,6 +151,16 @@ Detalle en [operación](operations.md#superficie-de-ataque-externa).
 
 El aviso de guardia no lleva datos del cliente (solo el número del aviso, los minutos y el enlace al panel, que exige sesión y MFA), porque pasa por Telegram y por el correo personal del analista. El chat de Telegram de cada analista se guarda cifrado y cambiarlo pide MFA reciente. Cada envío se reserva antes de hacerlo y no se repite (invariante 6). Detalle en [informes y correo](reports-and-mail.md#guardia-del-soc-escalado-de-avisos-urgentes-sin-acusar).
 
+## Asistente de IA
+
+El modelo corre en una máquina propia, nunca en un proveedor de terceros:
+- **Dirección:** por defecto, solo una de bucle local o de red privada (también a través de la VPN), comprobada al resolverla. Una máquina propia publicada en Internet solo se admite marcándola como servidor externo: con HTTPS verificado y una clave `Bearer` (cifrada) que exige el proxy delante de Ollama, que no tiene autenticación propia. En ambos casos, sin proxy y sin redirecciones.
+- **Configuración:** la configura la plataforma con MFA reciente.
+- **Contexto:** se limita a la incidencia pedida, sin datos de otros clientes, y con los patrones de secretos tachados.
+- **Decisión humana:** los borradores no hacen nada por sí solos; aceptar uno para el cliente crea una publicación sin publicar.
+
+Detalle en [operación](operations.md#asistente-de-ia-local).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.

@@ -44,6 +44,7 @@ JOBS={
     'm365':(300,'Microsoft 365'),
     'ioc_sweep':(3600,'Barrido de indicadores'),  # como mucho una vez al día y solo si está configurado
     'surface':(900,'Superficie externa'),  # solo objetivos autorizados; un cliente por pasada
+    'assistant':(60,'Asistente de IA'),  # un borrador por pasada, con el modelo local
 }
 BUDGET=180
 
@@ -202,6 +203,9 @@ def execute(name):
     if name=='security_score':
         from .security_score import record as record_scores
         return record_scores()
+    if name=='assistant':
+        from .assistant import process as process_assistant
+        return process_assistant()
     if name=='surface':
         from .surface import run_due as run_surface
         return run_surface()

@@ -14,6 +14,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_antivirus.py](../../core/test_antivirus.py) | 5 |
 | [core/test_asn.py](../../core/test_asn.py) | 5 |
 | [core/test_asset_context.py](../../core/test_asset_context.py) | 15 |
+| [core/test_assistant.py](../../core/test_assistant.py) | 7 |
 | [core/test_audit_anchor.py](../../core/test_audit_anchor.py) | 9 |
 | [core/test_audit_chain.py](../../core/test_audit_chain.py) | 7 |
 | [core/test_audit_fixes.py](../../core/test_audit_fixes.py) | 11 |
@@ -281,3 +282,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0112_plan_respuesta.py](../../core/migrations/0112_plan_respuesta.py)
 - [core/migrations/0113_superficie_externa.py](../../core/migrations/0113_superficie_externa.py)
 - [core/migrations/0114_guardia_soc.py](../../core/migrations/0114_guardia_soc.py)
+- [core/migrations/0115_asistente_ia.py](../../core/migrations/0115_asistente_ia.py)
