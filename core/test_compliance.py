@@ -86,7 +86,8 @@ class ComplianceTests(TestCase):
         ingest_events([win('4625', ident=f'f{i}', stamp=self.now - timedelta(minutes=30, seconds=-i)) for i in range(5)],
                       self.now)
         data = compliance.evaluate(self.company, 90, self.now)
-        text = compliance.canonical(data)
+        # Sin las marcas de tiempo: sus microsegundos pueden contener por azar un texto buscado (p. ej. «003»).
+        text = compliance.canonical({k: v for k, v in data.items() if k not in ('generated_at', 'period_start', 'period_end')})
         for secret in (PUBLIC, '45.155.205.1', '10.0.0.5', 'ana.garcia', 'Ransomware', 'Sospecha interna', '003', 'PC-CONTA-01'):
             self.assertNotIn(secret, text)
         self.assertEqual(dict(self.items(data)['incidents']['facts'])['Incidencias comunicadas en el periodo'], 1)
