@@ -27,7 +27,7 @@ from django.conf import settings
 
 MODULES = {
     'equipos': 'Equipos (antivirus, accesos, configuración, integridad y vulnerabilidades de PC y servidores)',
-    'cumplimiento': 'Evidencias de cumplimiento (NIS2 y ENS)',
+    'cumplimiento': 'Evidencias de cumplimiento (NIS2 y ENS) y plan de seguridad',
     'avisos_chat': 'Avisos por Teams, Telegram, WhatsApp y webhook',
     'informe_mensual': 'Informe mensual',
     'listas_bloqueo': 'Inteligencia y listas de bloqueo (Q-Feeds, CrowdSec, MISP y barrido de indicadores)',
@@ -39,7 +39,8 @@ VIEW_MODULES = {
     **dict.fromkeys(('endpoints', 'endpoint_vulnerabilities', 'endpoint_access', 'endpoint_hardening', 'endpoint_integrity',
                      'customer_endpoints', 'customer_exception_decision', 'customer_preview_endpoints'), 'equipos'),
     **dict.fromkeys(('compliance', 'compliance_snapshot', 'customer_compliance', 'customer_compliance_snapshot',
-                     'customer_preview_compliance'), 'cumplimiento'),
+                     'customer_preview_compliance', 'security_plans', 'security_plan', 'customer_plan',
+                     'customer_preview_plan'), 'cumplimiento'),
     **dict.fromkeys(('client_chat_channels', 'whatsapp_settings'), 'avisos_chat'),
     **dict.fromkeys(('monthly_summary', 'monthly_preview', 'monthly_publish', 'monthly_rectify', 'monthly_send',
                      'monthly_link'), 'informe_mensual'),

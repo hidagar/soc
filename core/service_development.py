@@ -163,7 +163,11 @@ def _portal_base(client,preview,section):
             'has_vulnerabilities':VulnerabilityAdvisory.objects.filter(client=client).exists(),
             'has_policies':has_policies(client),
             'has_compliance':ComplianceSnapshot.objects.filter(client=client,published_at__isnull=False).exists(),
-            'has_m365':_has_m365(client)}
+            'has_m365':_has_m365(client),'has_plan':_has_plan(client)}
+
+def _has_plan(client):
+    from .security_plan import portal_enabled
+    return portal_enabled(client)
 
 def _has_m365(client):
     from .m365 import portal_enabled
@@ -206,6 +210,10 @@ def portal_attention(context):
     add(len(tasks),'Responder a una actuación del SOC','Responder a {n} actuaciones del SOC',
         'El equipo de seguridad os ha pedido algo concreto.',links['home']+'#actuaciones',
         'alert' if any(t.status=='rework' for t in tasks) else 'warn')
+    if context.get('has_plan'):
+        from .security_plan import customer_overdue
+        add(customer_overdue(context['client']),'Completar una mejora de vuestro plan de seguridad','Completar {n} mejoras de vuestro plan de seguridad',
+            'Están a vuestro cargo y ha pasado la fecha prevista. Si necesitáis más tiempo, decídselo al SOC.',links['plan'])
     add(context['pending_policies'],'Decidir sobre un cambio de seguridad propuesto','Decidir sobre {n} cambios de seguridad propuestos',
         'No se aplica nada sin vuestra aprobación.',links['policies'])
     add(context['request_summary']['waiting'],'Contestar al SOC en una solicitud','Contestar al SOC en {n} solicitudes',

@@ -41,6 +41,8 @@ Desde el 13/11/2026 el informe mensual añade la sección «Trabajo del SOC con 
 
 Solo cuenta lo que el cliente ya ve en su portal (invariante 3): avisos publicados, sus propias solicitudes y los cambios ofrecidos. La sección se congela con la versión publicada; los informes anteriores no cambian.
 
+Desde el 09/12/2026, si el cliente ve su plan de seguridad, el informe añade «Plan de seguridad»: mejoras visibles hechas en el mes, pendientes (y cuántas a su cargo), las que están fuera de plazo, las revisiones del mes con su analista y la próxima revisión. Ver [plan de seguridad](operations.md#plan-de-seguridad-del-cliente).
+
 ### Avisos urgentes del antivirus de los equipos
 
 Tipo «Malware en un equipo» (`endpoint_malware`). Se crea al llegar el evento de Defender cuando una detección queda **permitida** (por el usuario o por una exclusión) o el antivirus **no pudo actuar**. Solo se crea si el equipo está asignado al cliente y el cliente tiene activados los avisos urgentes. Ver [antivirus de equipos](integrations.md#antivirus-de-equipos-vía-agente-wazuh-23112026).

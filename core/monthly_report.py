@@ -182,6 +182,7 @@ def customer_context(client, month, report=None):
         'connectivity': _connectivity(client, first, following),
         'service': _service(client, start, end),
         'm365': _m365(client, start, end),
+        'plan': _plan(client, start, end),
     }
 
 
@@ -226,6 +227,11 @@ def _service(client, start, end):
                        or request_data['resolved'] or request_data['open'] or policy_data['offered'] or policy_data['applied']
                        or policy_data['verified'] or policy_data['awaiting'])
     return data
+
+
+def _plan(client, start, end):
+    from .security_plan import month_summary
+    return month_summary(client, start, end)
 
 
 def _m365(client, start, end):

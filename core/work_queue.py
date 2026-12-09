@@ -78,6 +78,7 @@ def work_queue(request):
         'endpoint_detections': _endpoint_detections(request, selected),
         'endpoint_access': _endpoint_access(request, selected),
         'file_changes': _file_changes(request, selected),
+        'plan_queue': _plans(request, selected),
     })
 
 
@@ -103,6 +104,19 @@ def _file_changes(request, selected):
         return []
     from .endpoint_integrity import review_queue
     return review_queue(int(selected) if selected.isdigit() else None)[:20]
+
+
+def _plans(request, selected):
+    """Planes de seguridad con la revisión vencida y mejoras del SOC fuera de plazo (solo con permiso de operaciones)."""
+    if not request.user.has_perm('core.manage_operations'):
+        return None
+    from .licensing import module_allowed
+    from .tenancy import active_tenant
+    if not module_allowed(active_tenant.get(), 'cumplimiento'):
+        return None
+    from .security_plan import review_queue
+    data = review_queue(int(selected) if selected.isdigit() else None)
+    return data if data['reviews'] or data['items'] else None
 
 
 def _threat_destinations(request, selected):

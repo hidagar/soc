@@ -25,15 +25,15 @@ Una capacidad probada en el repositorio no acredita que funcione en una sede: el
 | Acceso a los paneles de Wazuh por SSO mediado, también entrando por IP | En producción | [Seguridad](security.md#proxy-y-sso-wazuh) |
 | Multiempresa (fase 1): cada empresa ve solo sus clientes, usuarios y datos; lo de toda la instalación, solo la plataforma; página «Empresas» | Desplegado | [Seguridad](security.md#multiempresa) |
 | Multiempresa (fase 2): cada empresa independiente, con su marca (o una neutra), su bot de Telegram, su SendGrid (o el de la plataforma sin copia), su WhatsApp, su dominio, su correo de operaciones y su auditoría | Desplegado | [Seguridad](security.md#empresas-independientes-fase-2) |
-| Multiempresa (fase 3): avisos de «Salud del SOC» por cliente, plazos y horario, webhook de SendGrid y umbral de avisos por empresa, agentes sin asignar por etiqueta del cliente y cuotas de clientes y usuarios | Desplegado |
-| Instalador completo (`deploy/instalar_soc.sh`: Wazuh, portal, lector del indexador, CrowdSec, Unbound y ClamAV, con plan previo), asistente de primer arranque y «Primeros pasos» | Desplegado |
-| Licencia de la instalación firmada (Ed25519) con módulos, límites, caducidad y gracia; módulos por empresa; evaluación sin licencia; órdenes para generar la clave y firmar licencias | Desplegado |
-| Modo demostración: instalación con datos ficticios (clientes, segunda empresa, firewalls, detecciones, casos, equipos y cuentas), aviso permanente y ningún envío hacia fuera | Desplegado |
-| Versiones firmadas (paquete y manifiesto Ed25519), aviso diario de versión nueva para la plataforma y actualización con `update.sh --paquete` | Desplegado |
-| Panel central de instalaciones (quien vende): registro, emisión y renovación de licencias, e informe diario opcional de cada instalación con renovación automática | Desplegado |
-| Datos regionales por empresa: zona horaria (panel, portal, avisos, informes) y países habituales de las políticas propuestas | Desplegado |
-| Microsoft 365 y Entra ID por cliente: alta por consentimiento, recogida de la auditoría y ocho detecciones (países, viaje imposible, fallos, MFA, administradores, aplicaciones, reenvío de correo, buzones) | Desplegado (sin probar aún con un inquilino real) |
-| Microsoft 365: avisos urgentes de las detecciones graves, página en el portal del cliente y apartado en el informe mensual | En rama (#122) | [Integraciones](integrations.md#microsoft-365-y-entra-id-30112026) | [Configuración](configuration.md#datos-regionales) | [Licencias](licensing.md#panel-central-de-instalaciones) | [Despliegue](deployment.md#versiones-firmadas) | [Despliegue](deployment.md#instalación-de-demostración) | [Licencias](licensing.md) | [Despliegue](deployment.md#instalación-completa) | [Seguridad](security.md#empresas-independientes-fase-2) |
+| Multiempresa (fase 3): avisos de «Salud del SOC» por cliente, plazos y horario, webhook de SendGrid y umbral de avisos por empresa, agentes sin asignar por etiqueta del cliente y cuotas de clientes y usuarios | Desplegado | [Seguridad](security.md#empresas-independientes-fase-2) |
+| Instalador completo (`deploy/instalar_soc.sh`: Wazuh, portal, lector del indexador, CrowdSec, Unbound y ClamAV, con plan previo), asistente de primer arranque y «Primeros pasos» | Desplegado | [Despliegue](deployment.md#instalación-completa) |
+| Licencia de la instalación firmada (Ed25519) con módulos, límites, caducidad y gracia; módulos por empresa; evaluación sin licencia; órdenes para generar la clave y firmar licencias | Desplegado | [Licencias](licensing.md) |
+| Modo demostración: instalación con datos ficticios (clientes, segunda empresa, firewalls, detecciones, casos, equipos y cuentas), aviso permanente y ningún envío hacia fuera | Desplegado | [Despliegue](deployment.md#instalación-de-demostración) |
+| Versiones firmadas (paquete y manifiesto Ed25519), aviso diario de versión nueva para la plataforma y actualización con `update.sh --paquete` | Desplegado | [Despliegue](deployment.md#versiones-firmadas) |
+| Panel central de instalaciones (quien vende): registro, emisión y renovación de licencias, e informe diario opcional de cada instalación con renovación automática | Desplegado | [Licencias](licensing.md#panel-central-de-instalaciones) |
+| Datos regionales por empresa: zona horaria (panel, portal, avisos, informes) y países habituales de las políticas propuestas | Desplegado | [Configuración](configuration.md#datos-regionales) |
+| Microsoft 365 y Entra ID por cliente: alta por consentimiento, recogida de la auditoría y ocho detecciones (países, viaje imposible, fallos, MFA, administradores, aplicaciones, reenvío de correo, buzones) | Desplegado (sin probar aún con un inquilino real) | [Integraciones](integrations.md#microsoft-365-y-entra-id-30112026) |
+| Microsoft 365: avisos urgentes de las detecciones graves, página en el portal del cliente y apartado en el informe mensual | Desplegado | [Integraciones](integrations.md#microsoft-365-y-entra-id-30112026) |
 | Ajustes de la empresa: marca (nombre, soporte, color, logos, pie legal) en todas las superficies y claves de servicios en el panel, cifradas, con respaldo del entorno | Desplegado | [Configuración](configuration.md#ajustes-de-la-empresa-marca-y-claves-de-servicios) |
 
 ## 2. Recepción de registros
@@ -68,6 +68,7 @@ El principio es que cada función sea la misma para todos los clientes; lo que c
 | Listas de CrowdSec recomendadas según los ataques reales (Service API) | En producción | [Integraciones](integrations.md#listas-de-crowdsec-guiadas-por-los-ataques-reales-service-api) |
 | Motor CrowdSec sin compartir señales con la comunidad | Falta ejecutar `configurar_crowdsec_privado.sh` | [Despliegue](deployment.md#crowdsec-sin-compartir-señales) |
 | Inteligencia Q-Feeds: listas, coincidencias entrantes y salientes, consulta de contexto, API 1.2 y vigilancia del uso de la clave | En producción; plan de pago por contratar | [Integraciones](integrations.md#inteligencia-q-feeds-fase-1) |
+| Barrido retrospectivo de indicadores (Q-Feeds, MISP de cada empresa y boletines) en 90 días de evidencias y de Microsoft 365, con revisión e incidencia | Desplegado (MISP sin probar aún con una instancia real) | [Integraciones](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026) |
 | Reputación propia del SOC: IPs que atacan a varios clientes | En producción, activada en las listas | [Integraciones](integrations.md#reputación-propia-del-soc) |
 
 ## 5. Bloqueo y prevención
@@ -110,7 +111,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 
 | Capacidad | Estado | Detalle |
 |---|---|---|
-| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
+| Portal del cliente: resumen con lo que necesita su atención, índice de seguridad, firewalls, detecciones con reputación de los orígenes, equipos, mapa, informes, actuaciones, solicitudes, políticas, vulnerabilidades, plan de seguridad, cumplimiento y ayuda | En producción | [Guía de uso](user-guide.md) |
 | «Ver como cliente» en solo lectura para el SOC, auditado | En producción | [Guía de uso](user-guide.md) |
 | Informe semanal con versiones publicadas inmutables, PDF y rectificación | En producción | [Informes y correo](reports-and-mail.md#versiones-publicadas-inmutables) |
 | Informe mensual para dirección (valoración, vulnerabilidades, solicitudes, cambios, bloqueo, conexión) | En producción | [Informes y correo](reports-and-mail.md#informe-mensual-para-dirección) |
@@ -118,6 +119,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Índice de seguridad de 0 a 100 con 8 factores y plan de mejora | En producción; valores por revisar con clientes | [Operación](operations.md#índice-de-seguridad-del-cliente) |
 | Conexión a Internet por sede (caídas notificadas por UniFi) | En producción | [Operación](operations.md#conexión-a-internet-por-sede) |
 | Evidencias de cumplimiento NIS2 y ENS: once medidas con referencias, congeladas con huella SHA-256 y publicables en el portal | Desplegado, por revisar con un cliente piloto | [Operación](operations.md#evidencias-de-cumplimiento-nis2-y-ens) |
+| Plan de seguridad por cliente: analista asignado, mejoras con responsable, fecha y medida NIS2/ENS, historial, revisiones periódicas, portal, informe mensual y bandeja de trabajo | En rama (#124) | [Operación](operations.md#plan-de-seguridad-del-cliente) |
 
 ## 9. Operación y continuidad
 

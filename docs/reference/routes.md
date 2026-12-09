@@ -183,6 +183,10 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `operations/barrido/` | `sweep` | `sweep_views.sweep_view` |
 | `misp/` | `misp_settings` | `sweep_views.misp_settings` |
 | `cliente/microsoft365/` | `customer_m365` | `m365_views.customer_view` |
+| `operations/planes/` | `security_plans` | `plan_views.plans_view` |
+| `clients/<int:pk>/plan/` | `security_plan` | `plan_views.plan_view` |
+| `cliente/plan/` | `customer_plan` | `plan_views.customer_view` |
+| `clients/<int:pk>/customer-view/plan/` | `customer_preview_plan` | `plan_views.customer_preview` |
 | `clients/<int:pk>/customer-view/microsoft365/` | `customer_preview_m365` | `m365_views.customer_preview` |
 | `marca/logo/<str:kind>.png` | `brand_logo` | `branding.logo` |
 | `marca/<slug:tenant>/logo/<str:kind>.png` | `tenant_brand_logo` | `branding.logo` |

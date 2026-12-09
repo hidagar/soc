@@ -123,6 +123,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_retention.py](../../core/test_retention.py) | 5 |
 | [core/test_roadmap_456.py](../../core/test_roadmap_456.py) | 22 |
 | [core/test_roadmap_first.py](../../core/test_roadmap_first.py) | 20 |
+| [core/test_security_plan.py](../../core/test_security_plan.py) | 7 |
 | [core/test_security_review.py](../../core/test_security_review.py) | 6 |
 | [core/test_security_score.py](../../core/test_security_score.py) | 9 |
 | [core/test_service_development.py](../../core/test_service_development.py) | 18 |
@@ -271,3 +272,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0108_microsoft365.py](../../core/migrations/0108_microsoft365.py)
 - [core/migrations/0109_m365_avisos_portal.py](../../core/migrations/0109_m365_avisos_portal.py)
 - [core/migrations/0110_barrido_indicadores.py](../../core/migrations/0110_barrido_indicadores.py)
+- [core/migrations/0111_plan_seguridad.py](../../core/migrations/0111_plan_seguridad.py)

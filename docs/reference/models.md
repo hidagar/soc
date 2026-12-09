@@ -1667,6 +1667,74 @@ Fuente: [core/operations_models.py](../../core/operations_models.py).
 | `observed_at` | DateTimeField |  |
 | `snapshot` | JSONField |  |
 | `changes` | JSONField |  |
+## SecurityPlan
+
+Fuente: [core/plan_models.py](../../core/plan_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | OneToOneField | → 'core.Client'; on_delete=models.CASCADE |
+| `analyst` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `summary` | TextField | blank=True; max_length=1500 |
+| `review_months` | PositiveSmallIntegerField |  |
+| `next_review` | DateField | null=True; blank=True |
+| `published` | BooleanField |  |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## PlanItem
+
+Fuente: [core/plan_models.py](../../core/plan_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `title` | CharField | max_length=200 |
+| `detail` | TextField | blank=True; max_length=2000 |
+| `internal_note` | TextField | blank=True; max_length=2000 |
+| `measure` | CharField | max_length=24; blank=True |
+| `owner` | CharField | max_length=16 |
+| `owner_name` | CharField | max_length=120; blank=True |
+| `priority` | CharField | max_length=8 |
+| `due_date` | DateField | null=True; blank=True |
+| `status` | CharField | max_length=16 |
+| `visible` | BooleanField |  |
+| `created_at` | DateTimeField |  |
+| `created_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `updated_at` | DateTimeField |  |
+| `completed_at` | DateTimeField | null=True; blank=True |
+## PlanItemChange
+
+Fuente: [core/plan_models.py](../../core/plan_models.py).
+
+Ámbito declarado: `'item__client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `item` | ForeignKey | → PlanItem; on_delete=models.CASCADE |
+| `at` | DateTimeField |  |
+| `author` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `text` | CharField | max_length=600 |
+| `note` | TextField | blank=True; max_length=2000 |
+## PlanReview
+
+Fuente: [core/plan_models.py](../../core/plan_models.py).
+
+Ámbito declarado: `'client_id'`. Ver manager/middleware para aplicación.
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `client` | ForeignKey | → 'core.Client'; on_delete=models.CASCADE |
+| `reviewed_at` | DateTimeField |  |
+| `reviewer` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `reviewer_name` | CharField | max_length=150; blank=True |
+| `summary` | TextField | max_length=3000 |
+| `internal_note` | TextField | blank=True; max_length=3000 |
+| `snapshot` | JSONField |  |
+| `next_review` | DateField | null=True; blank=True |
 ## PolicyProposal
 
 Fuente: [core/policy_models.py](../../core/policy_models.py).

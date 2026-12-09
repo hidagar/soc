@@ -77,6 +77,26 @@ def render_monthly_pdf(context):
                 (f"{row['outages']} caída{'s' if row['outages'] != 1 else ''}" + (f", la última el {row['last']:%d/%m %H:%M}" if row['last'] else ''))
                 if row['reports'] else 'no informa de caídas') + '.'))
         story.append(p('El fabricante no informa de cuándo vuelve la conexión, así que no se indica la duración.', 'SOCSmall'))
+    plan = context.get('plan')
+    if plan:
+        story.append(p('Plan de seguridad', 'SOCHeading'))
+        if plan['done']:
+            count = len(plan['done'])
+            story.append(p(f"{count} mejora{'s' if count != 1 else ''} hecha{'s' if count != 1 else ''} este mes:"))
+            for title in plan['done']:
+                story.append(p(f'· {title}.'))
+        else:
+            story.append(p('Ninguna mejora del plan se completó este mes.'))
+        story.append(p(f"{plan['pending']} pendiente{'s' if plan['pending'] != 1 else ''}"
+                       + (f", {plan['client_pending']} a vuestro cargo" if plan['client_pending'] else '') + '.'
+                       + (f" Fuera de plazo: {', '.join(plan['late'])}." if plan['late'] else '')))
+        for review in plan['reviews']:
+            from django.utils import timezone
+            story.append(p(f"Revisión del plan el {timezone.localtime(review['reviewed_at']):%d/%m/%Y}"
+                           + (f" con {review['reviewer']}" if review['reviewer'] else '') + '.'))
+        story.append(p((f"Vuestro analista: {plan['analyst']}. " if plan['analyst'] else '')
+                       + (f"Próxima revisión prevista el {plan['next_review']:%d/%m/%Y}. " if plan['next_review'] else '')
+                       + 'El detalle está en «Plan de seguridad» del portal.', 'SOCSmall'))
     m365 = context.get('m365')
     if m365:
         story.append(p('Microsoft 365', 'SOCHeading'))

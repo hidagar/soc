@@ -185,6 +185,38 @@ Reglas y límites de esta fase: [seguridad](security.md#multiempresa).
 - **Congelar:** «Congelar evidencia del periodo» guarda la proyección con su SHA-256 canónico. La página de cada evidencia muestra la huella e indica si sigue coincidiendo con el contenido guardado. Se publica y se retira del portal desde la misma página, sin borrarla, y cada paso queda en la auditoría (`compliance.snapshot`, `compliance.publish`, `compliance.withdraw`).
 - **Cliente:** con alguna evidencia publicada, el portal muestra «Cumplimiento» con la lista y cada evidencia imprimible o en PDF desde el navegador. «Ver como cliente» incluye la lista.
 
+## Plan de seguridad del cliente
+
+`core/security_plan.py`, `core/plan_views.py`, modelos `SecurityPlan`, `PlanItem`, `PlanItemChange` y `PlanReview` (migración 0111), módulo de licencia `cumplimiento`. Es la mejora M3 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Dónde:** «Plan de seguridad» en la ficha del cliente y en «Cumplimiento», y la lista «Clientes e infraestructura › Planes de seguridad» (filtros: revisión o mejoras vencidas, «Soy el analista» y clientes sin plan). Permiso `manage_operations` y el cliente en el ámbito del usuario.
+
+**Datos del plan:**
+- **Analista asignado:** alguien de la empresa del cliente, operador o administrador, con acceso a ese cliente. El cliente ve su nombre completo (o el de usuario si no tiene).
+- **Objetivo:** un texto para el cliente.
+- **Revisión:** cada mes, 3 meses, 6 meses o año, con la fecha de la próxima; vacía, se calcula desde hoy.
+- **«Mostrar el plan en el portal del cliente»:** desmarcado por defecto, para preparar el plan antes de enseñarlo.
+
+**Mejoras:**
+- título, qué hay que hacer (lo ve el cliente) y nota interna;
+- quién actúa (cliente, equipo SOC o proveedor) y responsable concreto;
+- prioridad, fecha prevista y estado (pendiente, en curso, hecha, descartada);
+- «Mostrar al cliente»;
+- medida NIS2/ENS: una de las diez de las [evidencias de cumplimiento](#evidencias-de-cumplimiento-nis2-y-ens) o de las que dependen de la entidad (copias, políticas y riesgos, formación, cifrado y MFA, cadena de suministro, notificación), con sus referencias orientativas.
+
+No se borran: se descartan. Cada alta y cada cambio queda en su historial (qué cambió, nota, quién y cuándo) y en la auditoría (`plan.item.create`, `plan.item.change`). «Sugerencias de las evidencias de cumplimiento» propone las medidas de los últimos 90 días con algo que hacer que aún no tienen una mejora abierta.
+
+**Revisiones:** conclusiones para el cliente, nota interna y una foto de las mejoras que veía el cliente en ese momento (cuántas pendientes, en curso y hechas). Fijan la próxima revisión (la indicada o la que toca por la frecuencia) y no se editan (`plan.review`).
+
+**Bandeja de trabajo:** apartado «Planes de seguridad» con los planes cuya revisión ha vencido y las mejoras a cargo del SOC fuera de plazo.
+
+**Cliente** (invariante 3), con el plan marcado y el módulo en su empresa:
+- página «Plan de seguridad»: analista, objetivo, mejoras visibles pendientes y hechas con su medida y referencias, y revisiones con sus conclusiones; sin notas internas, historial ni mejoras «solo SOC»;
+- en el inicio del portal, «Completar una mejora de vuestro plan de seguridad» si alguna a su cargo pasó su fecha;
+- en el informe mensual (HTML y PDF): mejoras hechas en el mes, pendientes, a su cargo y fuera de plazo, revisiones del mes, analista y próxima revisión.
+
+«Ver como cliente» muestra exactamente lo mismo. El cliente no edita el plan: comenta o pide cambios desde «Solicitudes».
+
 ## Conexión a Internet por sede
 
 `core/connectivity.py`.

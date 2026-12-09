@@ -90,6 +90,7 @@ def _staff_groups(user, global_access):
                   "onboarding_add_device", "onboarding_status", "export_destination", "unifi_cloud",
                   "opnsense_api", "hillstone_api", "gdms_cloud", "ssh_connection", "secure_log_setup",
                   "validations", "configuration_archives"]),
+            _item("Planes de seguridad", "security_plans", ["security_plan"], visible=perm("core.manage_operations")),
             _item("Inventario", "inventory", ["asset_edit", "refresh_device_inventory"]),
             _item("Conexiones", "api_connections"),
             _item("VPN de sedes", "vpn_sites", ["vpn_download"], visible=perm("core.manage_connections")),

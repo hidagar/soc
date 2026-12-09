@@ -286,6 +286,30 @@ def _outside(client, start, end):
 MEASURES = (_inventory, _logging, _detection, _proactive, _malware, _vulnerabilities, _hardening, _integrity, _access,
             _incidents, _outside)
 
+# Título y referencias de cada medida, sin calcular nada: el plan de seguridad las enlaza (core/security_plan.py). Una
+# prueba comprueba que coinciden con lo que devuelve cada medida.
+CATALOG = {
+    'inventory': ('Inventario de activos vigilados', ['21.2.i (gestión de activos)'], ['op.exp.1 Inventario de activos']),
+    'logging': ('Registro y vigilancia de la actividad', ['21.2.b (gestión de incidentes)', '21.2.f (evaluación de la eficacia)'],
+                ['op.exp.8 Registro de la actividad', 'op.mon.3 Vigilancia']),
+    'detection': ('Detección de intrusiones en el perímetro', ['21.2.b (gestión de incidentes)'],
+                  ['op.mon.1 Detección de intrusión', 'mp.com.1 Perímetro seguro']),
+    'proactive': ('Bloqueo preventivo con inteligencia de amenazas', ['21.2.e (seguridad en el mantenimiento de los sistemas)'],
+                  ['mp.com.1 Perímetro seguro']),
+    'malware': ('Protección frente a código dañino', ['21.2.g (prácticas básicas de ciberhigiene)'],
+                ['op.exp.6 Protección frente a código dañino']),
+    'vulnerabilities': ('Gestión de vulnerabilidades y actualizaciones', ['21.2.e (gestión y divulgación de vulnerabilidades)'],
+                        ['op.exp.4 Mantenimiento y actualizaciones de seguridad']),
+    'hardening': ('Configuración segura de los equipos', ['21.2.g (prácticas básicas de ciberhigiene)'],
+                  ['op.exp.2 Configuración de seguridad', 'op.exp.3 Gestión de la configuración de seguridad']),
+    'integrity': ('Control de cambios en los sistemas', ['21.2.e (seguridad en el mantenimiento de los sistemas)'],
+                  ['op.exp.5 Gestión de cambios', 'op.exp.3 Gestión de la configuración de seguridad']),
+    'access': ('Control de acceso y autenticación', ['21.2.i (control de acceso)', '21.2.j (autenticación multifactor)'],
+               ['op.acc.6 Mecanismo de autenticación (usuarios de la organización)']),
+    'incidents': ('Gestión de incidentes', ['21.2.b (gestión de incidentes)', '23 (obligaciones de notificación)'],
+                  ['op.exp.7 Gestión de incidentes', 'op.exp.9 Registro de la gestión de incidentes']),
+}
+
 
 def evaluate(client, days=90, now=None):
     """Proyección para el cliente de las evidencias del periodo (los últimos `days` días hasta `now`)."""
