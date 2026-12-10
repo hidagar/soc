@@ -242,7 +242,8 @@ FRESH_MFA_VIEWS = {'mail_settings','verify_public_reports','unifi_cloud','opnsen
                    'misp_settings',  # clave de la MISP de la empresa
                    'customer_surface_authorize',  # el cliente autoriza revisar sus direcciones desde Internet
                    'oncall',  # a dónde llegan los avisos de guardia
-                   'assistant_settings'}  # a qué servidor se envían los datos de las incidencias
+                   'assistant_settings',  # a qué servidor se envían los datos de las incidencias
+                   'virustotal_settings'}  # clave de VirusTotal de la empresa
 # Desactivar el envío es una parada segura: no se retrasa con el MFA.
 FRESH_MFA_EXEMPT = {('mail_settings','disable'),('client_chat_channels','disable')}
 MFA_NEXT = 'soc_mfa_next'
@@ -319,7 +320,7 @@ class SocSecurityMiddleware:
         # Fase 2: también los ajustes propios de cada empresa (marca, su bot de Telegram, su SendGrid, su WhatsApp y su
         # auditoría); cada vista resuelve la fila de la empresa activa y nunca la de otra.
         tenant_views={'staff','staff_edit','mfa_reset','client_new','company_settings','mail_settings','verify_public_reports',
-            'whatsapp_settings','audit_log','sla_settings','delivery_settings','m365_settings','misp_settings'}
+            'whatsapp_settings','audit_log','sla_settings','delivery_settings','m365_settings','misp_settings','virustotal_settings'}
         # Toda la instalación (multiempresa): solo quien opera la plataforma (core/tenancy.py).
         platform_views={'audit_anchor_send','recovery','license','updates','central','central_detail','central_license',
             'crowdsec_list_action',  # cambia las suscripciones de toda la organización de CrowdSec

@@ -161,6 +161,10 @@ El modelo corre en una máquina propia, nunca en un proveedor de terceros:
 
 Detalle en [operación](operations.md#asistente-de-ia-local).
 
+## VirusTotal
+
+Solo se envía a VirusTotal el indicador que consulta un analista, uno cada vez y por `GET`, sin subir archivos ni URL a analizar. Se rechazan las IP y URL internas y las URL con usuario, parámetros o fragmento, porque pueden llevar datos del cliente. La clave es de cada empresa, se guarda cifrada, pide MFA reciente y exige confirmar una licencia comercial. Hay caché, límite diario y registro de cada llamada. Detalle en [integraciones](integrations.md#reputación-en-virustotal-10122026).
+
 ## Ajustes de la empresa
 
 La marca y las claves de servicios se cambian en el panel con acceso a todos los clientes de la empresa, `manage_connections` y MFA reciente; cada empresa, las suyas ([empresas independientes](#empresas-independientes-fase-2)). Las claves se guardan cifradas y no se vuelven a mostrar; la auditoría no guarda valores. Los logos subidos se abren con Pillow y se re-codifican a PNG (sin SVG, sin metadatos) y se sirven con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'` en `/marca/logo/` y `/marca/<empresa>/logo/`, las únicas rutas públicas nuevas, que solo devuelven el logo. Los textos de marca se escriben en plantillas con escape automático y no admiten `< > { }`.

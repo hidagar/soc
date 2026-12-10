@@ -502,6 +502,7 @@ from .response_models import (CriticalAsset, CrisisContact, IncidentNotification
 from .surface_models import SurfaceAuthorization, SurfaceFinding, SurfaceRun, SurfaceSettings, SurfaceTarget  # noqa: E402
 from .oncall_models import AlertOnCall, OnCallContact, OnCallPage, OnCallSettings, OnCallShift  # noqa: E402
 from .assistant_models import AssistantDraft, AssistantSettings  # noqa: E402
+from .virustotal_models import VirusTotalLookup, VirusTotalQuery, VirusTotalSettings  # noqa: E402
 from .tenant_models import Tenant
 from .vpn_security import VpnAccessEvent
 from .access_models import UserInvitation,SecureLogChannel,SecureLogReceipt,SecureLogMessage

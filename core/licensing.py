@@ -30,7 +30,7 @@ MODULES = {
     'cumplimiento': 'Evidencias de cumplimiento (NIS2 y ENS), plan de seguridad y plan de respuesta',
     'avisos_chat': 'Avisos por Teams, Telegram, WhatsApp y webhook',
     'informe_mensual': 'Informe mensual',
-    'listas_bloqueo': 'Inteligencia y listas de bloqueo (Q-Feeds, CrowdSec, MISP y barrido de indicadores)',
+    'listas_bloqueo': 'Inteligencia y listas de bloqueo (Q-Feeds, CrowdSec, MISP, VirusTotal y barrido de indicadores)',
     'vulnerabilidades': 'Vulnerabilidades de los firewalls y superficie externa',
     'microsoft365': 'Microsoft 365 y Entra ID (inicios de sesión, administradores, aplicaciones y correo)',
 }
@@ -46,7 +46,7 @@ VIEW_MODULES = {
     **dict.fromkeys(('monthly_summary', 'monthly_preview', 'monthly_publish', 'monthly_rectify', 'monthly_send',
                      'monthly_link'), 'informe_mensual'),
     **dict.fromkeys(('blocklists', 'blocklist_detail', 'blocklist_qfeeds', 'crowdsec_lists', 'crowdsec_list_action',
-                     'sweep', 'misp_settings'), 'listas_bloqueo'),
+                     'sweep', 'misp_settings', 'virustotal', 'virustotal_settings'), 'listas_bloqueo'),
     **dict.fromkeys(('vulnerabilities', 'customer_vulnerabilities', 'customer_preview_vulnerabilities', 'surface_list', 'surface',
                      'customer_surface', 'customer_surface_authorize', 'customer_surface_revoke', 'customer_preview_surface'),
                     'vulnerabilidades'),

@@ -595,3 +595,25 @@ Cuando el SOC conoce una IP o red maliciosa nueva, busca si ya apareció en los 
 - una empresa que no es la plataforma solo puede usar una MISP publicada en Internet; la plataforma puede usar una interna (ver [seguridad](security.md#misp)).
 
 Las pruebas usan respuestas con el formato de MISP; la lectura no se ha probado contra una instancia real.
+
+## Reputación en VirusTotal (10/12/2026)
+
+`core/virustotal.py`, `core/virustotal_views.py`, modelos `VirusTotalSettings`, `VirusTotalLookup` y `VirusTotalQuery` (migración 0116), módulo de licencia `listas_bloqueo`. Es la mejora M8 de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026).
+
+**Licencia:** la API pública y gratuita de VirusTotal no permite uso comercial. Cada empresa pone su propia clave en «Administración › VirusTotal» (acceso a todos sus clientes, `manage_connections` y MFA reciente). Para activarla hay que confirmar que es de una licencia comercial; queda registrado quién lo confirmó y cuándo. La clave se guarda cifrada y no se vuelve a mostrar.
+
+**Consulta** («Detección e investigación › VirusTotal», o «Consultar en VirusTotal» desde «Investigar IP»): un indicador cada vez, a petición de un analista; nunca automática ni masiva.
+- **Se admiten:**
+  - IP públicas;
+  - dominios;
+  - URL sin usuario, parámetros ni fragmento, porque pueden llevar datos del cliente (correos, tokens);
+  - hashes MD5, SHA-1 y SHA-256.
+- **Se rechazan:** las IP y URL internas.
+- **Solo lectura:** se piden los informes que VirusTotal ya tiene (`GET` a la API v3). Nunca se suben archivos ni URL a analizar.
+- **Caché y límite:** cada indicador se reutiliza unos días (7 por defecto). Hay un límite diario de consultas por empresa (200 por defecto, por debajo del cupo de la licencia). Las consultas fallidas no gastan el límite.
+- **Registro:** cada llamada real queda en `VirusTotalQuery` y en la auditoría.
+- **Separación:** las consultas de una empresa solo las ve esa empresa.
+
+**Lectura** (invariante 4): «N de M motores lo marcan como malicioso», con lo sospechoso, la reputación de la comunidad, la fecha del último análisis y pocos datos descriptivos (red y país, registrador, tipo y nombre del archivo). Se guarda solo ese resumen, nunca la respuesta cruda. La página recuerda que una mala reputación no prueba una infección ni un ataque, que cero detecciones no prueba que sea seguro y que «no conocido» no es «limpio».
+
+Probado con respuestas simuladas; la conexión real queda para cuando haya licencia.

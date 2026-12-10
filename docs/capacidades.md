@@ -70,6 +70,7 @@ El principio es que cada función sea la misma para todos los clientes; lo que c
 | Inteligencia Q-Feeds: listas, coincidencias entrantes y salientes, consulta de contexto, API 1.2 y vigilancia del uso de la clave | En producción; plan de pago por contratar | [Integraciones](integrations.md#inteligencia-q-feeds-fase-1) |
 | Barrido retrospectivo de indicadores (Q-Feeds, MISP de cada empresa y boletines) en 90 días de evidencias y de Microsoft 365, con revisión e incidencia | Desplegado (MISP sin probar aún con una instancia real) | [Integraciones](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026) |
 | Superficie de ataque externa: IP y dominios autorizados por el cliente (portal con MFA o por escrito, 12 meses, revocable), puertos de riesgo, certificado, SPF y DMARC, sin falsos «sin riesgo» y con comprobación de lo corregido | Desplegado (sin probar aún con direcciones reales) | [Operación](operations.md#superficie-de-ataque-externa) |
+| Reputación en VirusTotal bajo demanda (IP, dominios, URL y hashes) con la clave de licencia comercial de cada empresa, caché, límite diario y lectura sin falsos diagnósticos | En rama (#131); sin licencia contratada aún | [Integraciones](integrations.md#reputación-en-virustotal-10122026) |
 | Reputación propia del SOC: IPs que atacan a varios clientes | En producción, activada en las listas | [Integraciones](integrations.md#reputación-propia-del-soc) |
 
 ## 5. Bloqueo y prevención
@@ -125,7 +126,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Métricas de servicio: medianas y medias de acuse, diagnóstico y resolución, cumplimiento de plazos, primera respuesta a solicitudes y tiempo hasta el aviso urgente, en el informe mensual y por cliente y mes en el SOC | Desplegado | [Informes](reports-and-mail.md#tiempos-de-atención-métricas-de-servicio) |
 | Guardia del SOC: turnos de titular y suplente por empresa, escalado de avisos urgentes sin acusar por Telegram y correo (siempre o fuera de horario), sin datos del cliente en el mensaje, acuse desde el enlace y registro de quién estaba de guardia | Desplegado | [Informes](reports-and-mail.md#guardia-del-soc-escalado-de-avisos-urgentes-sin-acusar) |
 | Receta de n8n: flujo de ejemplo que recibe el webhook firmado, comprueba la firma, descarta reintentos y abre un ticket en Jira y un mensaje en Slack (o Teams) | Publicada; probada la firma en Node.js, sin probar aún en n8n | [Receta](n8n.md) |
-| Asistente de IA local (Ollama en una máquina propia: la VM, otra de la red o la VPN, o una externa con HTTPS y clave): resumen, siguientes pasos y borrador para el cliente de una incidencia, siempre revisados y aceptados por una persona, con medición de velocidad | En rama (#130); sin Ollama instalado aún (la VM no tiene GPU) | [Operación](operations.md#asistente-de-ia-local) |
+| Asistente de IA local (Ollama en una máquina propia: la VM, otra de la red o la VPN, o una externa con HTTPS y clave): resumen, siguientes pasos y borrador para el cliente de una incidencia, siempre revisados y aceptados por una persona, con medición de velocidad | Desplegado; sin Ollama instalado aún (la VM no tiene GPU) | [Operación](operations.md#asistente-de-ia-local) |
 
 ## 9. Operación y continuidad
 

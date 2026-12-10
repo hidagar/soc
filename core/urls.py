@@ -10,7 +10,7 @@ from . import customer_requests
 from . import endpoints
 from . import chat_whatsapp
 from . import branding, company_settings
-from . import assistant_views, central, first_run, license_views, m365_views, metrics_views, oncall_views, plan_views, response_views, surface_views, sweep_views, tenant_views, update_views
+from . import assistant_views, central, first_run, license_views, m365_views, metrics_views, oncall_views, plan_views, response_views, surface_views, sweep_views, virustotal_views, tenant_views, update_views
 from . import compliance
 from . import request_attachments
 from . import policy_views
@@ -239,6 +239,8 @@ urlpatterns = [
     path("operations/metricas/", metrics_views.metrics_view, name="service_metrics"),
     path("operations/guardia/", oncall_views.oncall_view, name="oncall"),
     path("asistente/", assistant_views.settings_view, name="assistant_settings"),
+    path("operations/virustotal/", virustotal_views.lookup_view, name="virustotal"),
+    path("virustotal/", virustotal_views.settings_view, name="virustotal_settings"),
     path("incidents/<int:pk>/asistente/", assistant_views.incident_view, name="incident_assistant"),
     path("operations/guardia/aviso/<int:pk>/", oncall_views.alert_view, name="oncall_alert"),
     path("clients/<int:pk>/superficie/", surface_views.surface_view, name="surface"),

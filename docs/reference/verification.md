@@ -152,6 +152,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_unifi_zone_scope.py](../../core/test_unifi_zone_scope.py) | 18 |
 | [core/test_updates.py](../../core/test_updates.py) | 9 |
 | [core/test_ux.py](../../core/test_ux.py) | 4 |
+| [core/test_virustotal.py](../../core/test_virustotal.py) | 4 |
 | [core/test_vulnerabilities.py](../../core/test_vulnerabilities.py) | 16 |
 | [core/test_wazuh_customer_isolation.py](../../core/test_wazuh_customer_isolation.py) | 10 |
 | [core/test_wazuh_delivery.py](../../core/test_wazuh_delivery.py) | 22 |
@@ -283,3 +284,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0113_superficie_externa.py](../../core/migrations/0113_superficie_externa.py)
 - [core/migrations/0114_guardia_soc.py](../../core/migrations/0114_guardia_soc.py)
 - [core/migrations/0115_asistente_ia.py](../../core/migrations/0115_asistente_ia.py)
+- [core/migrations/0116_virustotal.py](../../core/migrations/0116_virustotal.py)

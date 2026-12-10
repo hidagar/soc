@@ -2356,6 +2356,47 @@ Fuente: [core/threat_intel_models.py](../../core/threat_intel_models.py).
 | `flagged_clients` | JSONField | blank=True |
 | `later_clients` | JSONField | blank=True |
 | `updated_at` | DateTimeField |  |
+## VirusTotalSettings
+
+Fuente: [core/virustotal_models.py](../../core/virustotal_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | OneToOneField | → 'core.Tenant'; on_delete=models.CASCADE; null=True; blank=True |
+| `enabled` | BooleanField |  |
+| `encrypted_key` | TextField | blank=True |
+| `commercial_confirmed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `commercial_confirmed_at` | DateTimeField | null=True; blank=True |
+| `daily_limit` | PositiveIntegerField |  |
+| `cache_days` | PositiveSmallIntegerField |  |
+| `last_error` | CharField | max_length=250; blank=True |
+| `updated_at` | DateTimeField |  |
+| `updated_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## VirusTotalLookup
+
+Fuente: [core/virustotal_models.py](../../core/virustotal_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.CASCADE |
+| `kind` | CharField | max_length=8 |
+| `value` | CharField | max_length=500 |
+| `found` | BooleanField |  |
+| `summary` | JSONField |  |
+| `looked_up_at` | DateTimeField |  |
+| `looked_up_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+## VirusTotalQuery
+
+Fuente: [core/virustotal_models.py](../../core/virustotal_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `tenant` | ForeignKey | → 'core.Tenant'; on_delete=models.CASCADE |
+| `user` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
+| `kind` | CharField | max_length=8 |
+| `value` | CharField | max_length=500 |
+| `status` | CharField | max_length=12 |
+| `at` | DateTimeField |  |
 ## VpnAccessEvent
 
 Fuente: [core/vpn_security.py](../../core/vpn_security.py).
