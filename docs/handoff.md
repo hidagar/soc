@@ -2,11 +2,16 @@
 
 **Fecha del registro: 20/10/2026.** Revalidar antes de operar producción.
 
-> **Estado actual (29/11/2026):**
+> **Estado actual (10/12/2026):**
 > - **Qué funciona hoy, por áreas y con su estado:** [qué hace hoy el Centro SOC](capacidades.md).
 > - **Cada entrega** con su PR, migración y despliegue: [registro de cambios](changelog.md).
 > - **Lo que falta**, con lo primero arriba y separado entre usuario y código: [trabajo pendiente](pending.md).
-> - **Ramas:** `main` en GitHub está en `c4a96df` (#107), igual que producción (confirmado por el usuario el 29/11). #108 (excepciones de configuración, migración 0099) está en rama sin desplegar.
+> - **Ramas:** `main` en GitHub está en `87f0350` (#131, migración 0116), igual que producción (confirmado por el usuario el 10/12).
+> - **Desde el 29/11:**
+>   - producto vendible: multiempresa (#112 a #114), instalador y primer arranque (#115), licencias (#116), demostración (#117), versiones firmadas (#118), panel central (#119) y datos regionales (#120);
+>   - las diez mejoras del servicio de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026), M1 a M10 (#121 a #131).
+>
+>   Están entregadas en código y desplegadas. Casi todas necesitan un paso del usuario para funcionar (licencias de terceros, configuración, pilotos): está en pendientes.
 > - **Push desde el servidor:** el `git push origin main` del servidor no llega a GitHub desde #92. Hasta arreglarlo, `main` se avanza desde fuera, con permiso del usuario, hasta lo desplegado. Comprobar siempre `git log origin/main` antes de crear una rama.
 > - **Desde el 23/11** el SOC vigila también los equipos de los clientes por el agente Wazuh: antivirus, vulnerabilidades, accesos fallidos, configuración segura, integridad de archivos y Linux. Añade además evidencias de cumplimiento NIS2/ENS. Casi todo está desplegado sin validar con un equipo real: las pruebas concretas están en pendientes.
 >

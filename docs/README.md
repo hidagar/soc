@@ -1,6 +1,6 @@
 # Documentación del proyecto
 
-Guía técnica del código incluido en este repositorio. Estado funcional al **30 de noviembre de 2026**: [qué hace hoy el Centro SOC](capacidades.md). Los datos de instalación y verificaciones fechados no son una comprobación permanente del servicio.
+Guía técnica del código incluido en este repositorio. Estado funcional al **10 de diciembre de 2026**: [qué hace hoy el Centro SOC](capacidades.md). Los datos de instalación y verificaciones fechados no son una comprobación permanente del servicio.
 
 ## Empieza aquí
 

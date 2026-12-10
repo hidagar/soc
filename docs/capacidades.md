@@ -70,7 +70,7 @@ El principio es que cada función sea la misma para todos los clientes; lo que c
 | Inteligencia Q-Feeds: listas, coincidencias entrantes y salientes, consulta de contexto, API 1.2 y vigilancia del uso de la clave | En producción; plan de pago por contratar | [Integraciones](integrations.md#inteligencia-q-feeds-fase-1) |
 | Barrido retrospectivo de indicadores (Q-Feeds, MISP de cada empresa y boletines) en 90 días de evidencias y de Microsoft 365, con revisión e incidencia | Desplegado (MISP sin probar aún con una instancia real) | [Integraciones](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026) |
 | Superficie de ataque externa: IP y dominios autorizados por el cliente (portal con MFA o por escrito, 12 meses, revocable), puertos de riesgo, certificado, SPF y DMARC, sin falsos «sin riesgo» y con comprobación de lo corregido | Desplegado (sin probar aún con direcciones reales) | [Operación](operations.md#superficie-de-ataque-externa) |
-| Reputación en VirusTotal bajo demanda (IP, dominios, URL y hashes) con la clave de licencia comercial de cada empresa, caché, límite diario y lectura sin falsos diagnósticos | En rama (#131); sin licencia contratada aún | [Integraciones](integrations.md#reputación-en-virustotal-10122026) |
+| Reputación en VirusTotal bajo demanda (IP, dominios, URL y hashes) con la clave de licencia comercial de cada empresa, caché, límite diario y lectura sin falsos diagnósticos | Desplegado; sin licencia contratada aún (desactivado) | [Integraciones](integrations.md#reputación-en-virustotal-10122026) |
 | Reputación propia del SOC: IPs que atacan a varios clientes | En producción, activada en las listas | [Integraciones](integrations.md#reputación-propia-del-soc) |
 
 ## 5. Bloqueo y prevención
