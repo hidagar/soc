@@ -746,8 +746,8 @@ def sync_unifi(client):
 
 def _posted_pk(request, name):
     """Identificador numérico de un formulario; 0 (no encontrado, 404) si no lo es. Antes daba un error 500."""
-    value = request.POST.get(name, '')
-    return int(value) if value.isascii() and value.isdigit() and len(value) <= 18 else 0
+    from .request_values import posted_id
+    return posted_id(request, name)
 
 
 def unifi_action(request, client, feed, action):
@@ -1046,7 +1046,8 @@ def overview(request):
     from .propagation import overview_rows
     propagation, propagation_at = overview_rows(now)
     return render(request, 'blocklists.html', {'rows': rows, 'shared_blocks': shared, 'propagation': propagation,
-                                               'propagation_at': propagation_at})
+                                               'propagation_at': propagation_at,
+                                               'global_access': platform_access(request.user)})  # quién creó lo común: solo la plataforma
 
 
 @login_required

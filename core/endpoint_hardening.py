@@ -27,6 +27,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Client, EndpointAgent, EndpointPolicy, EndpointPolicyCheck, EndpointPolicyException
+from .request_values import posted_id
 from .security import audit
 
 RESULTS = {'passed': 'passed', 'failed': 'failed', 'not applicable': 'not_applicable', 'not_applicable': 'not_applicable'}
@@ -279,7 +280,7 @@ def _exception_action(request, now):
     """Proponer una excepción al cliente, retirar una propuesta o revocar una aceptada. Decide el cliente."""
     action = request.POST.get('action', '')
     if action == 'propose':
-        client = Client.objects.filter(pk=request.POST.get('client') or 0, active=True).first()
+        client = Client.objects.filter(pk=posted_id(request, 'client'), active=True).first()
         policy_id, check_id = request.POST.get('policy_id', '')[:120], request.POST.get('check_id', '')[:20]
         reason = request.POST.get('reason', '').strip()[:2000]
         months = int(request.POST.get('months', '12')) if request.POST.get('months', '').isdigit() else 12

@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from . import response_plan
 from .models import Client, Incident
 from .response_models import CriticalAsset, CrisisContact, IncidentNotification, ResponseExercise, ResponsePlan, ResponsePlanVersion
+from .request_values import posted_id
 from .security import audit
 
 DATE = forms.DateInput(attrs={'type': 'date', 'class': 'input'}, format='%Y-%m-%d')
@@ -168,7 +169,7 @@ def response_view(request, pk):
                 messages.success(request, 'Ejercicio registrado.')
                 return redirect(f"{request.path}#ejercicios")
         elif action == 'improvement':
-            exercise = get_object_or_404(ResponseExercise, client=client, pk=request.POST.get('exercise') or 0)
+            exercise = get_object_or_404(ResponseExercise, client=client, pk=posted_id(request, 'exercise'))
             title = request.POST.get('title', '').strip()[:200]
             if not title:
                 messages.error(request, 'Escribe la mejora.')

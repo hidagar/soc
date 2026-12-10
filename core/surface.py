@@ -199,14 +199,20 @@ def probe_tls(domain, timeout=5.0):
     return {'state': 'ok', 'days': days}
 
 
+def _resolver():
+    """Resolvedor del sistema con 5 s de margen. Sin configuración DNS lanza DNSException (no comprobado, no un fallo)."""
+    import dns.resolver
+    resolver = dns.resolver.Resolver()
+    resolver.lifetime = 5.0
+    return resolver
+
+
 def lookup_txt(name):
     """Registros TXT; [] si no hay o el nombre no existe; None si el DNS no respondió (no comprobado)."""
     import dns.exception
     import dns.resolver
-    resolver = dns.resolver.Resolver()
-    resolver.lifetime = 5.0
     try:
-        answer = resolver.resolve(name, 'TXT')
+        answer = _resolver().resolve(name, 'TXT')
     except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return []
     except (dns.exception.DNSException, OSError):
@@ -217,10 +223,8 @@ def lookup_txt(name):
 def has_mx(domain):
     import dns.exception
     import dns.resolver
-    resolver = dns.resolver.Resolver()
-    resolver.lifetime = 5.0
     try:
-        return bool(resolver.resolve(domain, 'MX'))
+        return bool(_resolver().resolve(domain, 'MX'))
     except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return False
     except (dns.exception.DNSException, OSError):
@@ -379,10 +383,20 @@ def run_due(now=None, probes=None):
 
 # --- Para el SOC y el cliente ------------------------------------------------------------------
 
+def with_target():
+    """Hallazgos de direcciones que siguen en la lista del cliente. Los de una dirección quitada no se muestran: no se
+    revisan, pero tampoco se dan por corregidos (nadie lo ha comprobado)."""
+    from django.db.models import Exists, OuterRef
+    return SurfaceFinding.objects.filter(Exists(SurfaceTarget.objects.filter(client=OuterRef('client'), value=OuterRef('target'))))
+
+
 def summary(client):
-    findings = SurfaceFinding.objects.filter(client=client)
-    open_rows = findings.filter(resolved_at__isnull=True)
-    return {'open': open_rows.exclude(severity='info'), 'published': open_rows.filter(severity='info'),
+    findings = with_target().filter(client=client)
+    checked = {t.value for t in authorized(client)}
+    open_rows = list(findings.filter(resolved_at__isnull=True))
+    for row in open_rows:
+        row.unchecked = row.target not in checked  # sin autorización vigente: ya no se revisa, no es «sigue igual»
+    return {'open': [r for r in open_rows if r.severity != 'info'], 'published': [r for r in open_rows if r.severity == 'info'],
             'resolved': findings.filter(resolved_at__gte=timezone.now() - timedelta(days=90)).order_by('-resolved_at'),
             'last_run': SurfaceRun.objects.filter(client=client, finished_at__isnull=False).first(),
             'running': SurfaceRun.objects.filter(client=client, finished_at__isnull=True).first()}
@@ -411,7 +425,7 @@ def customer_context(client, preview=False):
 
 
 def review_queue(client_id=None):
-    rows = SurfaceFinding.objects.filter(resolved_at__isnull=True, review='pending', severity__in=('high', 'medium')).select_related('client')
+    rows = with_target().filter(resolved_at__isnull=True, review='pending', severity__in=('high', 'medium')).select_related('client')
     if client_id:
         rows = rows.filter(client_id=client_id)
     return list(rows.order_by('severity', 'first_seen')[:20])

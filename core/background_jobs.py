@@ -42,7 +42,7 @@ JOBS={
     'update_check':(3600,'Comprobación de versiones'),  # descarga como mucho una vez al día
     'central_report':(3600,'Informe al panel central'),
     'm365':(300,'Microsoft 365'),
-    'ioc_sweep':(3600,'Barrido de indicadores'),  # como mucho una vez al día y solo si está configurado
+    'ioc_sweep':(3600,'Barrido de indicadores'),  # cada hora: lee las MISP y cruza 90 días de evidencias
     'surface':(900,'Superficie externa'),  # solo objetivos autorizados; un cliente por pasada
     'assistant':(60,'Asistente de IA'),  # un borrador por pasada, con el modelo local
 }

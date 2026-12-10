@@ -13,6 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from . import assistant
 from .assistant_models import AssistantDraft, AssistantSettings
 from .models import Incident
+from .request_values import posted_id
 from .security import audit
 
 MODEL_NAME = re.compile(r'^[A-Za-z0-9._:/-]{1,100}$')
@@ -89,7 +90,7 @@ def incident_view(request, pk):
             return HttpResponseForbidden(str(exc))
         messages.success(request, 'Borrador en cola: recarga la página en un momento.' if draft else 'Ya hay uno en marcha.')
         return back
-    draft = get_object_or_404(AssistantDraft, incident=incident, pk=int(request.POST.get('draft', '0') or 0))
+    draft = get_object_or_404(AssistantDraft, incident=incident, pk=posted_id(request, 'draft'))
     if action == 'accept':
         try:
             target = assistant.accept(draft, request.user, request.POST.get('text', ''))

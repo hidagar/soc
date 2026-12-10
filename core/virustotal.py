@@ -97,10 +97,13 @@ def key(settings_row):
 
 def fetch(kind, value, api_key, timeout=20):
     """Informe existente de VirusTotal: dict de atributos, o None si no lo conoce (404)."""
+    from .mail_delivery import _NoRedirect
     url = f'{API}/{PATHS[kind]}/{object_id(kind, value)}'
     req = url_request.Request(url, headers={'x-apikey': api_key, 'Accept': 'application/json'})
+    # Sin redirecciones: urllib reenviaría la cabecera con la clave a la dirección nueva.
+    opener = url_request.build_opener(_NoRedirect(), url_request.HTTPSHandler(context=ssl.create_default_context()))
     try:
-        with url_request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as response:
+        with opener.open(req, timeout=timeout) as response:
             data = response.read(MAX_RESPONSE + 1)
     except url_error.HTTPError as exc:
         if exc.code == 404:
@@ -109,6 +112,8 @@ def fetch(kind, value, api_key, timeout=20):
             raise VirusTotalError('VirusTotal rechazó la clave.') from None
         if exc.code == 429:
             raise VirusTotalError('Se ha agotado el cupo de la clave de VirusTotal: prueba más tarde.') from None
+        if 300 <= exc.code < 400:
+            raise VirusTotalError('VirusTotal respondió con una redirección: no se sigue para no reenviar la clave.') from None
         raise VirusTotalError(f'VirusTotal respondió HTTP {exc.code}.') from None
     except (url_error.URLError, TimeoutError, OSError):
         raise VirusTotalError('No se pudo conectar con VirusTotal.') from None

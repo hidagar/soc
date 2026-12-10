@@ -2,8 +2,12 @@
 
 ## Relaciones principales
 
+Estado: **10/12/2026** (migración 0116).
+
 ```mermaid
 erDiagram
+  Tenant ||--o{ Client : tiene
+  Tenant ||--o{ StaffAccess : emplea
   Client ||--o{ Site : contiene
   Site ||--o{ Device : contiene
   Device ||--o| ExportConfiguration : exporta
@@ -17,6 +21,11 @@ erDiagram
   Incident ||--o{ CustomerTask : solicita
   CustomerTask ||--o{ CustomerTaskEntry : historial
   Client ||--o{ CustomerPublication : publica
+  Client ||--o| SecurityPlan : planifica
+  Client ||--o| ResponsePlan : prepara
+  Incident ||--o| IncidentNotification : notifica
+  Client ||--o{ SurfaceTarget : expone
+  UrgentAlert ||--o| AlertOnCall : escala
 ```
 
 Diagrama de lectura, no sustituto de los `on_delete`/constraints reales. El [catálogo de modelos](reference/models.md) detalla campos y referencias.
@@ -25,16 +34,26 @@ Diagrama de lectura, no sustituto de los `on_delete`/constraints reales. El [cat
 
 | Dominio | Entidades principales | Fuente |
 |---|---|---|
+| Empresas y producto | Tenant, CompanySettings, IntegrationSetting, LicenseState, Installation, IssuedLicense | `tenant_models`, `company_models`, `license_models`, `central_models` |
 | Organización | Client, Site, Device, FirewallOnboarding, ExportConfiguration | `core/models.py` |
 | Gestión del equipo | UnifiCloudConnection, OpnsenseConnection, HillstoneConnection, GdmsConnection, SshConnection | `core/models.py` |
 | Autenticación | User de Django, StaffAccess, MfaProfile, AuthAttempt, UserInvitation | modelos operativos y de acceso |
-| Observación | Asset, DeviceHealth, DeviceFeed, FeedBucket, SecurityEvidence, SourceOwnership, AttributionCatalog | modelos operativos / principales |
-| Investigación | Incident, IncidentUpdate, IncidentAction, RunbookStep, CustomerTask, CustomerTaskEntry, ChangePlan | modelos principales, operativos y de mejora |
-| Cobertura | ProtectionPolicy, ProtectionValidation, NetworkCoverage, NetworkCheck, AdvancedReview, ZenarmorExportRequest | modelos operativos, de red y de mejora |
-| Comunicaciones | WeeklyReport, ReportShare, CustomerPublication, MailSettings, MailDispatch, MailEvent, UrgentAlert | modelos principales y de mejora |
-| Operación | WorkerState, OperationalIssue, AuditEvent, ConfigurationArchive, RecoverySettings, BackupRun, VpnPeer, VpnAccessEvent | varios módulos |
+| Observación | Asset, DeviceHealth, DeviceFeed, FeedBucket, SecurityEvidence, SourceOwnership, AttributionCatalog, DeviceObservation, ConnectivityEvent | modelos operativos, principales y de conectividad |
+| Equipos de los clientes | EndpointAgent, EndpointDetection, EndpointVulnerability, EndpointAccessAlert, EndpointAccessEvent, EndpointPolicy, EndpointPolicyCheck, EndpointPolicyException, EndpointFileChange | `endpoint_models` |
+| Investigación | Incident, IncidentUpdate, IncidentAction, RunbookStep, CustomerTask, CustomerTaskEntry, ChangePlan, AssistantDraft | modelos principales, operativos, de mejora y del asistente |
+| Inteligencia y bloqueo | ThreatIndicator, ThreatIntelMatch, ThreatIntelReview, ThreatIntelLookup, SocReputation, IpReputation, BlocklistFeed, ManualBlock, CrowdsecBlocklist, UnifiBlocklistBinding, MispSource, SweepIndicator, SweepHit, VirusTotalSettings, VirusTotalLookup, VirusTotalQuery | `threat_intel_models`, `improvement_models`, `sweep_models`, `virustotal_models` |
+| Microsoft 365 | M365App, M365Connection, M365Detection | `m365_models` |
+| Cobertura y exposición | ProtectionPolicy, ProtectionValidation, NetworkCoverage, NetworkCheck, ExposureCheck, ExposureFinding, AdvancedReview, ZenarmorExportRequest, PolicyProposal, VulnerabilityRecord, VulnerabilityAdvisory, DeviceExposure, SurfaceSettings, SurfaceTarget, SurfaceAuthorization, SurfaceRun, SurfaceFinding | modelos operativos, de red, de mejora, de políticas, de vulnerabilidades y de superficie |
+| Servicio al cliente | CustomerRequest (y sus entradas y adjuntos), CustomerNotice, SecurityScore, ComplianceSnapshot, SecurityPlan, PlanItem, PlanItemChange, PlanReview, ResponsePlan, CrisisContact, CriticalAsset, ResponsePlanVersion, ResponseExercise, IncidentNotification | `request_models`, `notice_models`, `score_models`, `compliance_models`, `plan_models`, `response_models` |
+| Comunicaciones | WeeklyReport, ReportShare, ReportVersion, MonthlyReport (con versiones y enlaces), CustomerPublication, MailSettings, MailDispatch, MailEvent, DeliverySettings, UrgentAlert, ChatChannel, ChatNotice, WhatsAppSettings | modelos principales, de mejora, mensuales y de chat |
+| Guardia y plazos | SlaSettings, SlaPolicy, OnCallSettings, OnCallShift, OnCallContact, AlertOnCall, OnCallPage | `sla_models`, `oncall_models` |
+| Operación | WorkerState, OperationalIssue, AuditEvent, AuditAnchor, ConfigurationArchive, RecoverySettings, BackupRun, VpnPeer, VpnAccessEvent, AssistantSettings | varios módulos |
+
+Cada modelo con datos de un cliente usa `ScopedManager` y declara cómo llega a su cliente (`customer_lookup`): así el ámbito de la petición lo filtra solo. Los de una empresa sin cliente (ajustes, clave de MISP o VirusTotal, turnos de guardia, indicadores propios) no tienen ese filtro: sus vistas filtran a mano por la empresa del usuario.
 
 ## Identidades que no son intercambiables
+
+- `Tenant`: la empresa que da el servicio. Hay exactamente una plataforma (`is_platform`), que opera la instalación. `Client.tenant` decide de qué empresa es cada cliente, y `StaffAccess.tenant` la de cada persona. «Todos los clientes» de un usuario son los de su empresa.
 
 - `Device.pk`: identidad local de la ficha; no es IP, MAC ni ID cloud.
 - MAC normalizada: vincula inventario y equipo físico cuando el proveedor la acredita. No prueba por sí sola la propiedad histórica de todos los logs.

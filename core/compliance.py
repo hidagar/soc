@@ -27,6 +27,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .models import Client, ComplianceSnapshot
+from .request_values import posted_id
 from .security import audit
 
 VERSION = 1
@@ -366,7 +367,7 @@ def client_view(request, pk):
             snapshot = freeze(client, days, request.user)
             messages.success(request, 'Evidencia del periodo congelada. El cliente no la ve hasta que la publiques.')
             return redirect('compliance_snapshot', pk=client.pk, snapshot=snapshot.pk)
-        snapshot = ComplianceSnapshot.objects.filter(client=client, pk=request.POST.get('snapshot') or 0).first()
+        snapshot = ComplianceSnapshot.objects.filter(client=client, pk=posted_id(request, 'snapshot')).first()
         if snapshot is None or action not in ('publish', 'withdraw'):
             return HttpResponseForbidden('Acción no válida.')
         with transaction.atomic():

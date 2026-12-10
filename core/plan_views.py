@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from . import security_plan
 from .models import Client
 from .plan_models import OPEN, PlanItem, PlanReview, SecurityPlan
+from .request_values import posted_id
 from .security import audit
 
 DATE = forms.DateInput(attrs={'type': 'date', 'class': 'input'}, format='%Y-%m-%d')
@@ -113,7 +114,7 @@ def plan_view(request, pk):
                 messages.success(request, 'Mejora añadida al plan.')
                 return redirect('security_plan', pk=client.pk)
         elif action == 'item':
-            item = get_object_or_404(PlanItem, client=client, pk=request.POST.get('item') or 0)
+            item = get_object_or_404(PlanItem, client=client, pk=posted_id(request, 'item'))
             before = copy.copy(item)
             form = ItemForm(request.POST, instance=item, prefix=f'item{item.pk}')
             if form.is_valid():

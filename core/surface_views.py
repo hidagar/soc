@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from . import surface
 from .models import Client
+from .request_values import posted_id
 from .security import audit
 from .surface_models import SurfaceAuthorization, SurfaceFinding, SurfaceRun, SurfaceSettings, SurfaceTarget
 
@@ -43,7 +44,7 @@ def surface_view(request, pk):
             for error in errors[:10]:
                 messages.error(request, error)
         elif action == 'remove':
-            SurfaceTarget.objects.filter(client=client, pk=int(request.POST.get('target', '0') or 0)).delete()
+            SurfaceTarget.objects.filter(client=client, pk=posted_id(request, 'target')).delete()
             audit('surface.targets', client, {'count': -1})
             messages.success(request, 'Quitado: deja de revisarse.')
         elif action == 'written':
@@ -65,7 +66,7 @@ def surface_view(request, pk):
                 except surface.SurfaceError as exc:
                     messages.error(request, str(exc))
         elif action == 'revoke':
-            row = get_object_or_404(SurfaceAuthorization, client=client, pk=int(request.POST.get('authorization', '0') or 0))
+            row = get_object_or_404(SurfaceAuthorization, client=client, pk=posted_id(request, 'authorization'))
             surface.revoke(row, request.user)
             messages.success(request, 'Autorización retirada: esos objetivos dejan de revisarse.')
         elif action == 'run':
@@ -76,7 +77,7 @@ def surface_view(request, pk):
                 audit('surface.run', client)
                 messages.success(request, 'Revisión pedida: empieza en los próximos 15 minutos.')
         elif action == 'reviewed':
-            SurfaceFinding.objects.filter(client=client, pk=int(request.POST.get('finding', '0') or 0)).update(
+            SurfaceFinding.objects.filter(client=client, pk=posted_id(request, 'finding')).update(
                 review='reviewed', reviewed_by=request.user, reviewed_at=timezone.now())
         else:
             return HttpResponseForbidden('Acción no válida.')
@@ -97,7 +98,7 @@ def surface_list(request):
     if not _allowed(request):
         return HttpResponseForbidden('Permiso de operaciones requerido.')
     severity = request.GET.get('gravedad', '')
-    rows = SurfaceFinding.objects.filter(resolved_at__isnull=True).exclude(severity='info').select_related('client')
+    rows = surface.with_target().filter(resolved_at__isnull=True).exclude(severity='info').select_related('client')
     if severity in ('high', 'medium', 'low'):
         rows = rows.filter(severity=severity)
     clients = []

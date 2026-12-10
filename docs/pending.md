@@ -1,6 +1,6 @@
 # Trabajo pendiente
 
-Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
+Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de código de ese día ([seguridad](security.md#revisión-de-código-del-10122026)). Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
 
 **Cómo se mantiene:** cada entrega quita aquí lo que cierra y añade lo que deja pendiente, en el mismo pull request (AGENTS.md, «Antes de terminar»). Cada punto indica quién puede hacerlo:
 - **Usuario:** requiere producción, credenciales, equipos de clientes o una decisión de negocio. No se hace desde el código.
@@ -17,6 +17,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 
    Después, instalar el agente en un PC Windows y un servidor Linux propios y hacer las comprobaciones de la sección «Equipos de los clientes».
 4. **Un cliente piloto de punta a punta** (Pollença o Conservas Roselló): lista de bloqueo en observación, Q-Feeds, equipos con agente, una excepción de configuración y una evidencia de cumplimiento publicada.
+5. **Poner en marcha lo desplegado desde el 30/11** (usuario), con ese mismo piloto: plan de seguridad y plan de respuesta, guardia del SOC (turnos y Telegram), superficie externa (texto legal y autorización) y Microsoft 365 (aplicación de Entra ID). El detalle de cada una está en «Mejoras del servicio».
 
 ## Acciones del usuario fuera del código
 
@@ -49,7 +50,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 | Comprobar la configuración segura con un equipo propio | Configuración de equipos, 28/11 | En unas 12 horas como máximo debe aparecer en «Configuración de equipos» con su guía CIS y su porcentaje. Si no, comprobar el bloque `<sca>` del `ossec.conf` del agente. |
 | Comprobar la integridad de archivos con un equipo propio | Integridad de archivos, 28/11 | Crear un acceso directo en la carpeta Inicio (Windows) o un archivo en `/etc/cron.d` (Linux): debe aparecer en «Integridad de archivos» en un minuto. |
 | Instalar el agente en un servidor Linux propio | Agentes Linux, 28/11 | Con los comandos que muestra `--grupo`. Debe aparecer como Linux, «Sin Defender (Linux)», y en un día no debe salir «Sin registros de acceso» (si sale, instalar `rsyslog`). |
-| Probar una excepción de configuración con un cliente piloto | Excepciones, 29/11 | Proponerla en «Configuración de equipos» con el cliente elegido, aceptarla con una cuenta de cliente (pide el código MFA) y comprobar que el porcentaje sube y que sale en «Cumplimiento». Requiere desplegar #108. |
+| Probar una excepción de configuración con un cliente piloto | Excepciones, 29/11 | Proponerla en «Configuración de equipos» con el cliente elegido, aceptarla con una cuenta de cliente (pide el código MFA) y comprobar que el porcentaje sube y que sale en «Cumplimiento». |
 | Revisar las evidencias de cumplimiento con un cliente piloto | Cumplimiento, 29/11 | En la ficha del cliente, «Cumplimiento»: revisar las medidas y sus referencias NIS2/ENS, congelar el periodo, publicarlo y abrirlo con «Ver como cliente». Enseñarlo a su responsable de seguridad o auditor y anotar qué ajustar. |
 
 ### Bloqueo e inteligencia
@@ -79,11 +80,11 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 | Activar los plazos de atención (SLA) y los de las solicitudes | Bloque 5, 30/10; 13/11 | Desactivados hasta activarlos en «Plazos de atención». Revisar antes los valores de las solicitudes (8 h y 5 días; urgentes, 1 h y 1 día). |
 | Configurar el horario laboral | 13/11 | Jornada, días y festivos de Baleares del año; decidir si se aplica a urgentes y a incidencias medias y bajas. |
 | Decidir si se activa la pausa de las incidencias | 13/11 | Casilla en «Plazos de atención», desactivada por defecto. |
-| Probar una segunda empresa tras desplegar #114 | Multiempresa, 29/11 y 30/11 | En «Administración › Empresas», crear una empresa de prueba con su correo de operaciones y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia, usuario ni evento de auditoría de ib-red, que ve una marca neutra con su nombre, que su «Correo del SOC» y su «WhatsApp del SOC» están vacíos y que sus «Plazos de atención» empiezan desactivados, que no entra en copias ni Wazuh general y que una cuota de clientes en «Empresas» impide crear uno más. Subir un logo y comprobar que la plataforma sigue con el suyo. Después, desactivarla. |
+| Probar una segunda empresa | Multiempresa, 29/11 y 30/11 | En «Administración › Empresas», crear una empresa de prueba con su correo de operaciones y su administrador (en «Usuarios y permisos», eligiendo la empresa y «Todos los clientes»). Con esa cuenta: crear un cliente de prueba y comprobar que no ve ningún cliente, incidencia, usuario ni evento de auditoría de ib-red, que ve una marca neutra con su nombre, que su «Correo del SOC» y su «WhatsApp del SOC» están vacíos y que sus «Plazos de atención» empiezan desactivados, que no entra en copias ni Wazuh general y que una cuota de clientes en «Empresas» impide crear uno más. Subir un logo y comprobar que la plataforma sigue con el suyo. Después, desactivarla. |
 | Dominio propio de una empresa | Multiempresa, 30/11 | Solo cuando un cliente lo pida: DNS al servidor, dominio en `SOC_PORTAL_ALLOWED_HOSTS` y `SOC_PORTAL_CSRF_ORIGINS`, certificado y sitio en el proxy, y después «Dirección pública» en «Empresas». [Configuración](configuration.md#empresas-dominio-propio-y-correo-de-operaciones). |
-| Revisar la marca tras desplegar #111 | Ajustes de la empresa, 29/11 | En «Ajustes de la empresa», comprobar que todo sigue como ib-red (nada cambia sin ajustes). Opcional: pasar las claves del `.env` al panel una a una y comprobar que el servicio sigue funcionando; después se pueden quitar del `.env`. |
+| Revisar la marca | Ajustes de la empresa, 29/11 | En «Ajustes de la empresa», comprobar que todo sigue como ib-red (nada cambia sin ajustes). Opcional: pasar las claves del `.env` al panel una a una y comprobar que el servicio sigue funcionando; después se pueden quitar del `.env`. |
 | Preparar WhatsApp Business en Meta para el servicio | WhatsApp, 29/11 | Empresa verificada en Meta Business, aplicación con WhatsApp, número dedicado (no puede estar en la aplicación del móvil), usuario del sistema con token sin caducidad y la plantilla `aviso_urgente_soc` aprobada (texto en [informes y correo](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook)). Después, «Administración › WhatsApp del SOC» y «Comprobar con Meta». Probar con un número propio antes que con clientes. Meta cobra por conversación. |
-| Probar el webhook con un receptor real | Webhook, 29/11 | Por ejemplo, un flujo de n8n o un canal de Slack con *Incoming Webhook* detrás de un receptor que compruebe la firma. Enviar la prueba y activar. |
+| Probar el webhook con un receptor real | Webhook, 29/11 | Con la [receta de n8n](n8n.md) (M10), que ya comprueba la firma. Enviar la prueba y activar. |
 | Bot de Telegram del SOC (`SOC_PORTAL_TELEGRAM_BOT_TOKEN`) y primer cliente con Teams | Avisos por chat, 06/11 | [Guía](reports-and-mail.md#avisos-urgentes-por-teams-telegram-whatsapp-y-webhook). |
 | `SOC_PORTAL_NVD_KEY` (opcional) y activar «Avisos de vulnerabilidad» por cliente | Vulnerabilidades, 06/11 | Revisar la primera tanda en «Vulnerabilidades». |
 | Revisar los valores del índice de seguridad con clientes reales | Índice, 06/11 | Ajustar `WEIGHTS` si algún factor no refleja la realidad. |
@@ -106,7 +107,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 - **Integridad de archivos:**
   - activar `whodata` en servidores para saber quién hizo cada cambio (requiere la auditoría de Windows o auditd, y probar su carga);
   - excepciones por ruta y cliente (programas de gestión que cambian el registro a diario);
-  - cruzar el SHA-256 de los binarios nuevos con la reputación de Q-Feeds o VirusTotal.
+  - enlazar el SHA-256 de los binarios nuevos con la consulta de VirusTotal (M8, ya hecha: falta el botón en «Integridad de archivos»).
 - **Accesos fallidos:**
   - el bloqueo de cuenta solo se reconoce en Windows (4740); en Linux, `faillock`/`pam_tally` quedan como fallos repetidos;
   - la recuperación no trae los accesos correctos sueltos, solo la correlación 40112 de Wazuh;
@@ -139,7 +140,7 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 - Plazos propios por cliente en las solicitudes.
 - Avisos de actuaciones o del informe mensual por Teams o Telegram, si se piden.
 - Mostrar al cliente el cumplimiento de los plazos de atención (decidir qué se publica de los casos internos).
-- Jornadas partidas y guardias en el horario laboral.
+- Jornadas partidas en el horario laboral (las guardias ya existen: M9).
 
 ### Vulnerabilidades de los firewalls
 - UniFi Network Application, si se obtiene su versión.
@@ -159,6 +160,10 @@ Lista única de lo que falta, actualizada el **30/11/2026**. Lo que ya funciona 
 - Lectura de Zenarmor cuando exista contrato contrastado.
 
 ### Seguridad, mantenimiento y usabilidad (auditoría de noviembre)
+- **De la revisión del 10/12** ([detalle](security.md#revisión-de-código-del-10122026)):
+  - evitar que un doble clic en «Abrir incidencia» (barrido, Microsoft 365, Q-Feeds) cree dos incidencias: reservar el escritor y comprobar dentro de la transacción;
+  - medir en producción cuánto dura el trabajo `ioc_sweep` (recorre 90 días de evidencias cada hora). Si se acerca a los 180 s, añadir un índice por IP o bajar la frecuencia;
+  - probar las conexiones de red de MISP y de la superficie externa con servidores locales, como ya se hace con VirusTotal y Ollama (hoy solo se prueban sus reglas).
 - Subir `paramiko` de 4.0.0 a 5.x (PYSEC-2026-2858). La batería completa pasa con 5.1.0, pero un firewall antiguo que solo acepte `ssh-rsa` dejaría de conectar: comprobarlo antes.
 - Buscador: añadir usuarios del portal y texto de las conversaciones si se echa en falta.
 - Línea de tiempo: versión resumida para el portal del cliente, solo con lo publicado.
@@ -197,7 +202,7 @@ Por orden; detalle y criterios de cierre en la [hoja de ruta](roadmap.md#actuali
 3. **M3 · Plan de seguridad por cliente y analista asignado:** desplegado (#124). Del usuario: probarlo con un cliente piloto (asignar analista, preparar el plan, mostrarlo y registrar la primera revisión) y decidir la frecuencia de revisión habitual. Siguiente, en código y solo si se piden: que el cliente marque como hecha una mejora a su cargo desde el portal (hoy usa «Solicitudes»), aviso por correo de la revisión y exportar el plan en PDF para el auditor.
 4. **M4 · Plan de respuesta a incidentes y ejercicios:** desplegado (#125), con la notificación NIS2 de cada incidencia. Del usuario: revisar con el consultor o el auditor de un cliente NIS2 los textos de los plazos y qué autoridad corresponde a cada sector, y preparar el plan y un ejercicio de mesa con un cliente piloto. Siguiente, en código y solo si se piden: informe intermedio a petición de la autoridad, plantillas de alerta temprana con los datos técnicos de la incidencia, ejercicios en el informe mensual y aviso por correo de los plazos.
 5. **M5 · Superficie de ataque externa:** desplegado (#126). Del usuario: revisar con el asesor legal el texto de la autorización del portal y el modelo de autorización por escrito (anexo del contrato); comprobar que el servidor puede abrir conexiones salientes a los puertos de la lista y que el proveedor del servidor permite este tipo de revisión; probarlo primero con una IP y un dominio propios. Siguiente, en código y solo si se piden: avisos por correo de hallazgos altos, apartado en el informe mensual, enlazar un hallazgo con una mejora del plan de seguridad y caducidad de dominios.
-6. **M6 · Asistente de IA para analistas:** desplegado (#130), en modo local con Ollama en una máquina propia (decisión del usuario del 09/12: la VM no tiene GPU, así que irá en otra máquina). Del usuario: elegir la máquina con GPU (mejor en la red interna o por la VPN; si está en Internet, con HTTPS y un proxy con clave delante de Ollama), instalar Ollama y `qwen2.5:7b`, configurarlo en «Administración › Asistente de IA» y medir la velocidad. Siguiente, en código y solo si se piden: borradores sobre solicitudes de clientes y avisos urgentes, y el modo en la nube con contrato de tratamiento.
+6. **M6 · Asistente de IA para analistas:** desplegado (#130) y **en pausa** por decisión del usuario (10/12): queda desactivado y no se trabaja en él. Cuando se retome: elegir la máquina con GPU (mejor en la red interna o por la VPN; si está en Internet, con HTTPS y un proxy con clave delante de Ollama), instalar Ollama y `qwen2.5:7b`, configurarlo en «Administración › Asistente de IA» y medir la velocidad.
 7. **M7 · Métricas de servicio:** desplegado (#127), en el informe mensual y en «Respuesta › Métricas de servicio». Del usuario: revisar con un cliente piloto si quiere ver también la media o solo la mediana, y si los plazos de atención deben activarse antes de enseñarle «dentro de plazo». Siguiente, en código y solo si se piden: tiempos en horario laboral para los casos medios y bajos, evolución mes a mes y exportar a CSV.
 8. **M8 · Reputación en VirusTotal:** desplegado (#131), desactivado hasta tener licencia. Del usuario: contratar la licencia comercial (la API gratuita no permite uso comercial), pegar la clave en «Administración › VirusTotal», confirmar la licencia, ajustar el límite diario al cupo contratado y hacer una consulta real. Siguiente, en código y solo si se piden: consultar los hashes de las detecciones del antivirus cuando los envíen los equipos.
 9. **M9 · Guardia del SOC:** desplegado (#128), por Telegram y correo. Del usuario: crear los turnos, que cada analista guarde su chat de Telegram y se envíe una prueba, activar el escalado y probarlo fuera de horario con un aviso de prueba que se acuse desde el enlace. Siguiente, en código y solo si se piden: SMS o llamada con un proveedor (requiere contratarlo), turnos que se repiten cada semana y escalado de los plazos NIS2.
@@ -205,6 +210,17 @@ Por orden; detalle y criterios de cierre en la [hoja de ruta](roadmap.md#actuali
 
 Descartado por ahora: otro SIEM o panel (Graylog, Splunk, Elastic, Grafana), otra herramienta de casos (TheHive, Zammad), SOAR con acciones automáticas, sandbox de malware comercial, respuesta autónoma en los equipos, integración directa con Jira o ServiceNow (va por M10), formación antiphishing propia, garantía económica y aplicación móvil.
 
-### Ideas propuestas sin empezar
-- Aviso de equipos nuevos en la red.
-- Credenciales filtradas del dominio del cliente.
+### Mejoras nuevas propuestas (revisión del 10/12)
+
+Detalle, tamaño y criterio de cierre en la [hoja de ruta](roadmap.md#actualización-revisión-del-código-y-nuevas-mejoras-propuestas-10122026). Del usuario: decidir cuáles interesan y en qué orden.
+- **M11** EPSS en las vulnerabilidades.
+- **M12** Dominios parecidos y certificados nuevos.
+- **M13** Informes DMARC agregados.
+- **M14** Equipos nuevos en la red (era una idea sin empezar).
+- **M15** Copias de seguridad vigiladas.
+- **M16** Exportación y borrado de los datos de un cliente.
+- **M17** Encuesta tras cerrar una solicitud o incidencia.
+- **M18** Cobertura de detección por técnica (MITRE ATT&CK).
+- **M19** Acceso del personal con SSO y llaves de seguridad.
+- **M20** Aislar un equipo con doble aprobación.
+- **M21** Credenciales filtradas del dominio del cliente (era una idea sin empezar; requiere un servicio de pago).

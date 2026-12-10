@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from . import ioc_sweep, misp
 from .models import Client, Incident, IncidentUpdate, MispSource, SweepHit, SweepIndicator
+from .request_values import posted_id
 from .security import audit
 
 SOURCE_LABELS = {'qfeeds': 'Q-Feeds', 'misp': 'MISP', 'manual': 'Añadido a mano'}
@@ -43,10 +44,10 @@ def sweep_view(request):
                                       + f'. Barrido de 90 días: {found} hallazgo{"s" if found != 1 else ""} nuevo{"s" if found != 1 else ""}.')
             return redirect('sweep')
         if action == 'remove' and tenant_wide(request.user):
-            SweepIndicator.objects.filter(tenant=tenant, source='manual', pk=int(request.POST.get('indicator', '0') or 0)).delete()
+            SweepIndicator.objects.filter(tenant=tenant, source='manual', pk=posted_id(request, 'indicator')).delete()
             audit('sweep.indicator_removed', None, {'count': 1})
             return redirect('sweep')
-        hit = SweepHit.objects.filter(pk=int(request.POST.get('hit', '0') or 0)).first()
+        hit = SweepHit.objects.filter(pk=posted_id(request, 'hit')).first()
         if hit is None:
             messages.error(request, 'Ese hallazgo ya no existe o no está en tu ámbito.')
             return redirect('sweep')

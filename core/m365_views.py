@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from . import m365
 from .models import Client, Incident, IncidentUpdate, M365App, M365Connection, M365Detection
+from .request_values import posted_id
 from .security import audit
 
 GUID = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
@@ -186,7 +187,7 @@ def detections_view(request):
         return HttpResponseForbidden('Permiso de operaciones requerido.')
     now = timezone.now()
     if request.method == 'POST':
-        row = M365Detection.objects.filter(pk=int(request.POST.get('detection', '0') or 0)).select_related('connection__client').first()
+        row = M365Detection.objects.filter(pk=posted_id(request, 'detection')).select_related('connection__client').first()
         if row is None:
             messages.error(request, 'Esa detección ya no existe o no está en tu ámbito.')
             return redirect('m365_detections')

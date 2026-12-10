@@ -125,6 +125,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_request_sla.py](../../core/test_request_sla.py) | 6 |
 | [core/test_response_plan.py](../../core/test_response_plan.py) | 5 |
 | [core/test_retention.py](../../core/test_retention.py) | 5 |
+| [core/test_review_2026_12.py](../../core/test_review_2026_12.py) | 7 |
 | [core/test_roadmap_456.py](../../core/test_roadmap_456.py) | 22 |
 | [core/test_roadmap_first.py](../../core/test_roadmap_first.py) | 20 |
 | [core/test_security_plan.py](../../core/test_security_plan.py) | 7 |

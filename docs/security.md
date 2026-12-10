@@ -188,6 +188,37 @@ Tres rutas llevan el secreto en la propia URL, porque quien la abre no puede env
 
 Las instalaciones anteriores lo adoptan con `sudo deploy/configurar_registros.sh` ([despliegue](deployment.md#registros-sin-secretos-de-url)). Los registros ya escritos siguen conteniendo esas URL hasta que roten: si se han compartido, rotar el token de la lista de bloqueo, renovar los enlaces de informe afectados y reenviar las invitaciones pendientes. El proxy público que publica el portal también registra las peticiones: conviene aplicarle el mismo `map`.
 
+## Revisión de código del 10/12/2026
+
+Revisión de todo `core` (41 000 líneas en 208 módulos y 185 plantillas). Se hizo con las reglas de seguridad de ruff (`S`), cobertura de pruebas y revisión manual de lo delicado.
+
+**Qué se comprobó, sin hallazgos:**
+- Rutas públicas: todas autorizan con token, firma o estado firmado.
+- Vistas sin CSRF: webhooks y receptores autenticados.
+- `|safe` solo con HTML propio (informes congelados y QR).
+- Ninguna variable dentro de `<script>`.
+- Redirecciones calculadas con `reverse()` y el `next` del MFA validado.
+- XML de OPNsense con DOCTYPE y ENTITY rechazados y tamaño limitado.
+- `_base_manager` en peticiones solo para comprobar existencias o filas ya acotadas.
+- Modelos de empresa filtrados por la empresa del usuario en cada vista.
+- Los `except: pass` son lecturas «si se puede», documentadas.
+- El middleware de ámbito, empresa, MFA y licencia, completo.
+
+**Qué se corrigió** (pruebas en `core/test_review_2026_12.py`):
+- Un identificador de formulario con letras daba un error 500 en 17 puntos de 11 vistas. Ahora se lee con `request_values.posted_id` y es «no encontrado».
+- MISP con más de unos 32 000 indicadores: la consulta de existentes superaba el límite de parámetros de SQLite. Ahora va por bloques de 1000.
+- Superficie externa:
+  - sin configuración DNS, el trabajo fallaba entero; ahora marca «no comprobado»;
+  - los hallazgos de una dirección quitada dejan de mostrarse, sin darlos por corregidos;
+  - los de una dirección sin autorización se marcan «ya no se revisa».
+- VirusTotal seguía redirecciones, y urllib habría reenviado la clave. Ahora no se siguen.
+- Bloqueos para todos los clientes: las demás empresas ven «Plataforma» en lugar del usuario que los creó.
+
+**Observaciones sin cambio:**
+- La MAC de un firewall es única en toda la instalación: el aviso «ya registrada en otro equipo» revela que existe en otra empresa, pero no de cuál.
+- Un doble clic en «Abrir incidencia» (barrido, Microsoft 365, Q-Feeds) puede crear dos incidencias.
+- El barrido de indicadores recorre 90 días de evidencias cada hora sin índice por IP: hay que medir su duración en producción.
+
 ## Límites conocidos
 
 La cadena HMAC local detecta modificaciones internas, pero sola no prueba que no se haya borrado su tramo final. Por eso tiene un **anclaje externo** (`core/audit_anchor.py`):

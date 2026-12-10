@@ -1,6 +1,6 @@
 # Qué hace hoy el Centro SOC
 
-Inventario de lo construido, por áreas, a **29/11/2026**. Para cada capacidad: qué hace, dónde está el detalle y su estado. El historial entrega a entrega, con su pull request y migración, está en el [registro de cambios](changelog.md); lo que falta, en [trabajo pendiente](pending.md).
+Inventario de lo construido, por áreas, a **10/12/2026**. Para cada capacidad: qué hace, dónde está el detalle y su estado. El historial entrega a entrega, con su pull request y migración, está en el [registro de cambios](changelog.md); lo que falta, en [trabajo pendiente](pending.md).
 
 **Estados:**
 - **En producción:** desplegado y en uso.
@@ -126,7 +126,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Métricas de servicio: medianas y medias de acuse, diagnóstico y resolución, cumplimiento de plazos, primera respuesta a solicitudes y tiempo hasta el aviso urgente, en el informe mensual y por cliente y mes en el SOC | Desplegado | [Informes](reports-and-mail.md#tiempos-de-atención-métricas-de-servicio) |
 | Guardia del SOC: turnos de titular y suplente por empresa, escalado de avisos urgentes sin acusar por Telegram y correo (siempre o fuera de horario), sin datos del cliente en el mensaje, acuse desde el enlace y registro de quién estaba de guardia | Desplegado | [Informes](reports-and-mail.md#guardia-del-soc-escalado-de-avisos-urgentes-sin-acusar) |
 | Receta de n8n: flujo de ejemplo que recibe el webhook firmado, comprueba la firma, descarta reintentos y abre un ticket en Jira y un mensaje en Slack (o Teams) | Publicada; probada la firma en Node.js, sin probar aún en n8n | [Receta](n8n.md) |
-| Asistente de IA local (Ollama en una máquina propia: la VM, otra de la red o la VPN, o una externa con HTTPS y clave): resumen, siguientes pasos y borrador para el cliente de una incidencia, siempre revisados y aceptados por una persona, con medición de velocidad | Desplegado; sin Ollama instalado aún (la VM no tiene GPU) | [Operación](operations.md#asistente-de-ia-local) |
+| Asistente de IA local (Ollama en una máquina propia: la VM, otra de la red o la VPN, o una externa con HTTPS y clave): resumen, siguientes pasos y borrador para el cliente de una incidencia, siempre revisados y aceptados por una persona, con medición de velocidad | Desplegado y **en pausa** (decisión del 10/12): desactivado, sin Ollama instalado (la VM no tiene GPU) | [Operación](operations.md#asistente-de-ia-local) |
 
 ## 9. Operación y continuidad
 

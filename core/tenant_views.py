@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 
 from .models import Tenant
+from .request_values import posted_id
 from .security import audit
 from .tenancy import platform_access
 
@@ -99,7 +100,7 @@ def tenants(request):
                                           'permisos» eligiendo esta empresa: él dará de alta sus clientes y su equipo.')
                 return redirect('tenants')
         elif action == 'settings':
-            tenant = Tenant.objects.filter(pk=request.POST.get('tenant') or 0).first()
+            tenant = Tenant.objects.filter(pk=posted_id(request, 'tenant')).first()
             if tenant is None:
                 return HttpResponseForbidden('Empresa no válida.')
             edit = TenantSettingsForm(request.POST, instance=tenant, prefix=f't{tenant.pk}')
@@ -127,7 +128,7 @@ def tenants(request):
                         messages.error(request, f'{tenant.name}: {error}')
             return redirect('tenants')
         elif action in ('activate', 'deactivate'):
-            tenant = Tenant.objects.filter(pk=request.POST.get('tenant') or 0).first()
+            tenant = Tenant.objects.filter(pk=posted_id(request, 'tenant')).first()
             if tenant is None or tenant.is_platform:
                 return HttpResponseForbidden('La empresa plataforma no se puede desactivar.')
             if action == 'activate' and not tenant.active:

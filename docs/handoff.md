@@ -11,7 +11,8 @@
 >   - producto vendible: multiempresa (#112 a #114), instalador y primer arranque (#115), licencias (#116), demostración (#117), versiones firmadas (#118), panel central (#119) y datos regionales (#120);
 >   - las diez mejoras del servicio de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026), M1 a M10 (#121 a #131).
 >
->   Están entregadas en código y desplegadas. Casi todas necesitan un paso del usuario para funcionar (licencias de terceros, configuración, pilotos): está en pendientes.
+>   Están entregadas en código y desplegadas. Casi todas necesitan un paso del usuario para funcionar (licencias de terceros, configuración, pilotos): está en pendientes. El asistente de IA (M6) está en pausa desde el 10/12.
+> - **Revisión de código del 10/12:** hallazgos y correcciones en [seguridad](security.md#revisión-de-código-del-10122026); mejoras nuevas propuestas (M11 a M21) en la [hoja de ruta](roadmap.md#actualización-revisión-del-código-y-nuevas-mejoras-propuestas-10122026).
 > - **Push desde el servidor:** el `git push origin main` del servidor no llega a GitHub desde #92. Hasta arreglarlo, `main` se avanza desde fuera, con permiso del usuario, hasta lo desplegado. Comprobar siempre `git log origin/main` antes de crear una rama.
 > - **Desde el 23/11** el SOC vigila también los equipos de los clientes por el agente Wazuh: antivirus, vulnerabilidades, accesos fallidos, configuración segura, integridad de archivos y Linux. Añade además evidencias de cumplimiento NIS2/ENS. Casi todo está desplegado sin validar con un equipo real: las pruebas concretas están en pendientes.
 >

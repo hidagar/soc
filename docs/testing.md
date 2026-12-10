@@ -17,6 +17,30 @@ PowerShell: establecer `$env:SOC_PORTAL_DEBUG="1"` y `$env:SOC_PORTAL_MFA_REQUIR
 
 `.github/workflows/ci.yml` ejecuta en GitHub, en cada push a `main` y en cada pull request, los mismos comandos del apartado anterior (salvo `check`, cubierto por las pruebas), `check_docs.py` y `shellcheck -S warning` sobre los scripts de `deploy/`. Usa Python 3.14 como producción, base de pruebas vacía y ningún secreto. Un segundo trabajo repite la batería sobre PostgreSQL 16, y el primero ejecuta los ensayos de concurrencia con SQLite de archivo. Un resultado verde no acredita despliegue, ensayos nativos ni validación en una sede.
 
+## Cobertura
+
+No forma parte de la CI. Para medirla en local:
+
+```sh
+pip install coverage
+SOC_PORTAL_DEBUG=1 SOC_PORTAL_MFA_REQUIRED=0 coverage run --source=core --omit='core/test_*,core/tests.py,core/migrations/*' manage.py test
+coverage report --sort=cover
+```
+
+Medida el 10/12/2026: **87 %** de las sentencias de `core` (1510 pruebas). Lo menos cubierto es, sobre todo, código que habla con sistemas reales y que las pruebas simulan por fuera:
+- UniFi en la nube, SSH, recuperación y traslado de la base;
+- el despachador de trabajos y la sincronización de fuentes de Wazuh;
+- las conexiones de red de MISP y de la superficie externa (sus reglas sí están probadas);
+- las órdenes de `manage.py` que solo lanzan trabajos.
+
+Una cifra alta no sustituye a la prueba con el equipo o el servicio real.
+
+**Servicios simulados:**
+- Ninguna prueba sale a Internet.
+- Ollama y las redirecciones de VirusTotal se prueban con un servidor HTTP en 127.0.0.1.
+- MISP, VirusTotal, Telegram, el correo y las sondas de la superficie externa, con funciones inyectadas.
+- La receta de n8n se ejecuta en Node.js (`core/test_n8n_recipe.py`), y se omite si no hay Node.js.
+
 ## Pruebas de navegador
 
 `core/test_browser.py` abre con Chromium (Playwright) las pantallas principales del SOC y del portal del cliente, en escritorio (1440 px) y móvil (390 px), con datos ficticios. Comprueba que:

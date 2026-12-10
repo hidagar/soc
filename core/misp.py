@@ -21,6 +21,7 @@ from django.utils import timezone
 
 TYPES = ['ip-src', 'ip-dst', 'ip-src|port', 'ip-dst|port']
 PAGE = 1000
+CHUNK = 1000  # valores por consulta IN: SQLite admite como mucho 32 766 parámetros y una MISP puede dar 50 000
 MAX_PAGES = 50
 MAX_RESPONSE = 16 * 1024 * 1024
 
@@ -151,13 +152,16 @@ def sync(source, now=None, post=None):
             continue
         event = item.get('Event') if isinstance(item.get('Event'), dict) else {}
         found[value] = (kind, str(event.get('info') or f"MISP, evento {item.get('event_id', '?')}")[:200])
-    existing = set(SweepIndicator.objects.filter(tenant=source.tenant, source='misp', value__in=list(found)).values_list('value', flat=True))
+    wanted, existing = list(found), set()
+    for start in range(0, len(wanted), CHUNK):
+        existing.update(SweepIndicator.objects.filter(tenant=source.tenant, source='misp', value__in=wanted[start:start + CHUNK])
+                        .values_list('value', flat=True))
     SweepIndicator.objects.bulk_create([SweepIndicator(tenant=source.tenant, source='misp', kind=kind, value=value, label=label,
                                                        added_at=now, seen_at=now)
                                         for value, (kind, label) in found.items() if value not in existing], batch_size=1000)
     values = list(existing)
-    for start in range(0, len(values), 1000):
-        SweepIndicator.objects.filter(tenant=source.tenant, source='misp', value__in=values[start:start + 1000]).update(seen_at=now)
+    for start in range(0, len(values), CHUNK):
+        SweepIndicator.objects.filter(tenant=source.tenant, source='misp', value__in=values[start:start + CHUNK]).update(seen_at=now)
     # Lectura completa: lo que MISP ya no publica en la ventana deja de barrerse.
     SweepIndicator.objects.filter(tenant=source.tenant, source='misp', seen_at__lt=now).delete()
     MispSource.objects.filter(pk=source.pk).update(last_ok_at=now, last_error='', last_count=len(found), ignored=ignored)

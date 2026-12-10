@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from . import oncall
 from .oncall_models import OnCallContact, OnCallSettings, OnCallShift
+from .request_values import posted_id
 from .security import audit
 
 MAX_SHIFT = timedelta(days=31)
@@ -59,7 +60,7 @@ def oncall_view(request):
             audit('oncall.settings', None, {'active': values['enabled']})
             messages.success(request, 'Guardado.')
         elif action == 'shift':
-            user = _staff(tenant).filter(pk=int(request.POST.get('user', '0') or 0)).first()
+            user = _staff(tenant).filter(pk=posted_id(request, 'user')).first()
             starts, ends = _moment(request.POST.get('starts_at')), _moment(request.POST.get('ends_at'))
             role = 'backup' if request.POST.get('role') == 'backup' else 'primary'
             if user is None or not starts or not ends:
@@ -74,7 +75,7 @@ def oncall_view(request):
                 audit('oncall.shift', None, {'role': role})
                 messages.success(request, 'Turno añadido.')
         elif action == 'delete':
-            OnCallShift.objects.filter(tenant=tenant, pk=int(request.POST.get('shift', '0') or 0)).delete()
+            OnCallShift.objects.filter(tenant=tenant, pk=posted_id(request, 'shift')).delete()
             audit('oncall.shift', None, {'status': 'deleted'})
             messages.success(request, 'Turno quitado.')
         elif action == 'contact':

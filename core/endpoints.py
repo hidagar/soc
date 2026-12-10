@@ -36,6 +36,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .models import Client, EndpointAgent, EndpointDetection, Incident, IncidentUpdate, Site
+from .request_values import posted_id
 from .security import audit
 
 CHANNEL = 'Microsoft-Windows-Windows Defender/Operational'
@@ -434,8 +435,8 @@ def _action(request, now):
                                          'permiso de conexiones.')
         ids = [int(v) for v in request.POST.getlist('agent') if v.isdigit()][:300]
         if action == 'assign':
-            client = Client.objects.filter(pk=request.POST.get('client') or 0, active=True).first()
-            site = Site.objects.filter(pk=request.POST.get('site') or 0, client=client).first() if client else None
+            client = Client.objects.filter(pk=posted_id(request, 'client'), active=True).first()
+            site = Site.objects.filter(pk=posted_id(request, 'site'), client=client).first() if client else None
             if not client or not ids:
                 messages.error(request, 'Elige los agentes y el cliente.')
                 return None
