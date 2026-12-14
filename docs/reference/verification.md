@@ -66,6 +66,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_endpoint_portal.py](../../core/test_endpoint_portal.py) | 4 |
 | [core/test_endpoint_vulnerabilities.py](../../core/test_endpoint_vulnerabilities.py) | 8 |
 | [core/test_endpoints.py](../../core/test_endpoints.py) | 23 |
+| [core/test_epss.py](../../core/test_epss.py) | 8 |
 | [core/test_event_contract.py](../../core/test_event_contract.py) | 16 |
 | [core/test_exposure.py](../../core/test_exposure.py) | 13 |
 | [core/test_exposure_context.py](../../core/test_exposure_context.py) | 8 |
@@ -311,3 +312,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0115_asistente_ia.py](../../core/migrations/0115_asistente_ia.py)
 - [core/migrations/0116_virustotal.py](../../core/migrations/0116_virustotal.py)
 - [core/migrations/0117_wazuh_node_report.py](../../core/migrations/0117_wazuh_node_report.py)
+- [core/migrations/0118_epss.py](../../core/migrations/0118_epss.py)

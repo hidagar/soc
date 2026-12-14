@@ -2,11 +2,11 @@
 
 **Fecha del registro: 20/10/2026.** Revalidar antes de operar producción.
 
-> **Estado actual (10/12/2026):**
+> **Estado actual (14/12/2026):**
 > - **Qué funciona hoy, por áreas y con su estado:** [qué hace hoy el Centro SOC](capacidades.md).
 > - **Cada entrega** con su PR, migración y despliegue: [registro de cambios](changelog.md).
 > - **Lo que falta**, con lo primero arriba y separado entre usuario y código: [trabajo pendiente](pending.md).
-> - **Ramas:** `main` en GitHub está en `87f0350` (#131, migración 0116), igual que producción (confirmado por el usuario el 10/12).
+> - **Ramas:** `main` en GitHub está en `c2e9714` (#133, migración 0116), igual que producción (confirmado por el usuario el 10/12). En rama: la probabilidad de explotación (EPSS, M11) en #134, con la migración 0117.
 > - **Desde el 29/11:**
 >   - producto vendible: multiempresa (#112 a #114), instalador y primer arranque (#115), licencias (#116), demostración (#117), versiones firmadas (#118), panel central (#119) y datos regionales (#120);
 >   - las diez mejoras del servicio de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026), M1 a M10 (#121 a #131).

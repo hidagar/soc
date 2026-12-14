@@ -21,7 +21,7 @@ flowchart LR
   Archive --> Jobs
   Jobs -->|mTLS create y verificación| Index
   Jobs --> Vendor[APIs y SSH autorizados de equipos]
-  Jobs --> Intel[Q-Feeds, CrowdSec, NVD, MISP de cada empresa]
+  Jobs --> Intel[Q-Feeds, CrowdSec, NVD, EPSS de FIRST, MISP de cada empresa]
   Jobs --> M365[Office 365 Management Activity API]
   Jobs --> Notify[SendGrid, Telegram, WhatsApp, Teams, webhooks]
   Jobs -->|solo lo autorizado| Surface[IP y dominios del cliente]
@@ -51,6 +51,7 @@ Es un monolito Django organizado por dominios, con HTML de servidor y JavaScript
 | Destino | Qué se envía | Cuándo | Detalle |
 |---|---|---|---|
 | Q-Feeds, CrowdSec, NVD | Consultas de listas y de indicadores concretos; nunca datos de clientes salvo la IP consultada | Trabajos y consultas bajo demanda | [Integraciones](integrations.md) |
+| EPSS de FIRST | Solo identificadores de CVE públicos | Cada hora (las nuevas) y una ronda al día | [EPSS](operations.md#probabilidad-de-explotación-epss) |
 | MISP de cada empresa | Solo la consulta de atributos (`restSearch`); nada de los clientes | Cada hora, si la empresa la configura | [Barrido](integrations.md#barrido-retrospectivo-de-indicadores-y-misp-09122026) |
 | Microsoft 365 | Lectura de la auditoría con `ActivityFeed.Read` de la aplicación de cada empresa | Cada 5 minutos | [Microsoft 365](integrations.md#microsoft-365-y-entra-id-30112026) |
 | SendGrid, Telegram, WhatsApp, Teams, webhook | Contenido del aviso o informe al destinatario configurado; a la guardia, sin datos del cliente | Al avisar | [Informes y correo](reports-and-mail.md) |

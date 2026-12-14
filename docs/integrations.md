@@ -618,3 +618,14 @@ Las pruebas usan respuestas con el formato de MISP; la lectura no se ha probado 
 **Lectura** (invariante 4): «N de M motores lo marcan como malicioso», con lo sospechoso, la reputación de la comunidad, la fecha del último análisis y pocos datos descriptivos (red y país, registrador, tipo y nombre del archivo). Se guarda solo ese resumen, nunca la respuesta cruda. La página recuerda que una mala reputación no prueba una infección ni un ataque, que cero detecciones no prueba que sea seguro y que «no conocido» no es «limpio».
 
 Probado con respuestas simuladas; la conexión real queda para cuando haya licencia.
+
+## Probabilidad de explotación: EPSS de FIRST (14/12/2026)
+
+`core/epss.py`, modelo `EpssScore` (migración 0118), trabajo `epss` (cada hora). Es la mejora M11 de la [hoja de ruta](roadmap.md#actualización-revisión-del-código-y-nuevas-mejoras-propuestas-10122026).
+
+- **Fuente:** la API pública y gratuita de FIRST (`https://api.first.org/data/v1/epss`), sin clave ni registro. FIRST recalcula el EPSS de todas las CVE a diario.
+- **Qué sale de la VM:** solo identificadores de CVE públicos, nunca equipos, versiones ni datos de clientes. Por HTTPS verificado, sin seguir redirecciones, con un tamaño máximo de respuesta.
+- **Qué se guarda:** el valor, el percentil, la fecha de FIRST y la de la consulta. Nunca la respuesta cruda.
+- **Uso:** ordenar dentro de la misma gravedad y resaltar desde el 10 % en las vulnerabilidades de los firewalls y de los equipos. No cambia la gravedad, KEV ni los avisos.
+
+Funcionamiento, salud y límites: [operación](operations.md#probabilidad-de-explotación-epss). Comprobado contra la API real el 14/12/2026 (formato de la respuesta, CVE desconocidas omitidas y `limit`); las pruebas usan un servidor local con ese formato.

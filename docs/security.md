@@ -74,6 +74,8 @@ Listas de bloqueo para firewalls (`/feeds/bloqueo/`): ruta pública sin sesión,
 
 Catálogo de vulnerabilidades (NVD): a NVD solo se le pide la lista de CVE de cada producto vigilado (`a:opnsense:opnsense`, `o:ui:…`). No salen versiones, equipos ni datos de clientes; el cruce es local. Lo detectado no llega al cliente hasta que el SOC lo publica (invariante 3).
 
+Probabilidad de explotación (EPSS de FIRST, `core/epss.py`): a `api.first.org` solo se envían identificadores de CVE públicos, en bloques de 100, sin clave, por HTTPS verificado, sin seguir redirecciones y con un tamaño máximo de respuesta. No salen equipos, versiones ni clientes. Se guarda solo el valor, el percentil y las fechas, nunca la respuesta cruda; una respuesta incompleta o con filas no pedidas se descarta entera. EPSS no cambia la gravedad ni lo publicado: el cliente lo ve solo en lo que ya se le muestra, como una estimación y no como prueba de ataque (invariantes 3 y 4).
+
 Avisos por Teams y Telegram: salen los mismos datos que el correo urgente, al canal del propio cliente. La URL del flujo de Teams se valida contra hosts de Microsoft por HTTPS (sin redirecciones) para que el portal no sirva para llamar a otras direcciones, y se guarda cifrada. El token del bot de Telegram vive solo en el entorno; «Buscar grupos del bot» exige acceso global porque lista los grupos de todos los clientes.
 
 ## Proxy y SSO Wazuh

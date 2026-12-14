@@ -504,9 +504,15 @@ def portal_context(client):
             fw['resolved_version'] = e.resolved_version
         if e.advisory.note and e.advisory.note not in fw['notes']:
             fw['notes'].append(e.advisory.note)
+    from . import epss
+    known = epss.scores(cve for fw in firewalls.values() for cve in fw['items'])
     result = []
     for fw in firewalls.values():
-        items = sorted(fw['items'].values(), key=lambda i: (i['resolved_at'] is not None, SEVERITY_ORDER.get(i['severity'], 9), i['cve_id']))
+        for item in fw['items'].values():
+            item['epss'] = known.get(item['cve_id'])
+        # EPSS solo ordena dentro de la misma gravedad: nunca cambia la gravedad publicada (M11).
+        items = sorted(fw['items'].values(), key=lambda i: (i['resolved_at'] is not None, SEVERITY_ORDER.get(i['severity'], 9),
+                                                           epss.sort_value(i['epss']), i['cve_id']))
         pending = [i for i in items if i['resolved_at'] is None]
         target = ''
         for i in pending:
@@ -546,9 +552,14 @@ def groups(state='open'):
         group['unpublished'] = sum(1 for e in group['exposures'] if e.open and e.advisory_id is None)
         group['open'] = any(e.open for e in group['exposures'])
         group['dismissed'] = all(e.dismissed_at for e in group['exposures'])
+    from . import epss
+    known = epss.scores(group['cve_id'] for group in result.values())
+    for group in result.values():
+        group['epss'] = known.get(group['cve_id'])
     by_client = {}
     for group in sorted(result.values(), key=lambda g: (not g['open'], not g['unpublished'], not g['kev'],
-                                                         SEVERITY_ORDER.get(g['record'].severity, 9), g['cve_id'])):
+                                                         SEVERITY_ORDER.get(g['record'].severity, 9), epss.sort_value(g['epss']),
+                                                         g['cve_id'])):
         item = by_client.setdefault(group['client'].pk, {'client': group['client'], 'groups': [], 'unpublished': 0, 'kev': False})
         item['groups'].append(group)
         item['unpublished'] += 1 if group['unpublished'] else 0
@@ -635,7 +646,8 @@ def overview(request):
             return redirect('vulnerabilities')
         return HttpResponseForbidden('Acción no válida.')
     state = 'all' if request.GET.get('state') == 'all' else 'open'
+    from .epss import status as epss_status
     return render(request, 'vulnerabilities.html', {
         'clients': groups(state), 'state': state, 'unmapped': unmapped(), 'catalog': catalog_status(),
-        'severity_label': SEVERITY_LABEL,
+        'severity_label': SEVERITY_LABEL, 'epss_status': epss_status(),
     })
