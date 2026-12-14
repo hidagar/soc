@@ -226,11 +226,16 @@ def customer_rows(client, limit=150):
     rows = (EndpointVulnerability.objects.filter(client=client, resolved_at=None, agent__status='assigned',
                                                  severity__in=('critical', 'high'))
             .select_related('agent__site'))
+    from . import epss
+    rows = list(rows)
+    known = epss.scores(v.cve for v in rows)
     result = [{'device': v.agent.name, 'site': v.agent.site.name if v.agent.site else '', 'cve': v.cve,
                'severity': v.severity, 'severity_label': v.get_severity_display(), 'score': v.score,
                'package': v.package, 'version': v.version, 'published_at': v.published_at, 'url': nvd_url(v.cve),
-               'first_seen_at': v.first_seen_at} for v in rows]
-    result.sort(key=lambda r: (ORDER[r['severity']], -(r['score'] or 0), r['device'], r['cve']))
+               'first_seen_at': v.first_seen_at, 'epss': known.get(v.cve.upper()), 'is_cve': v.cve.upper().startswith('CVE-')}
+              for v in rows]
+    # Dentro de la misma gravedad, primero lo más probable de explotar (EPSS); la gravedad no cambia (M11).
+    result.sort(key=lambda r: (ORDER[r['severity']], epss.sort_value(r['epss']), -(r['score'] or 0), r['device'], r['cve']))
     return result[:limit]
 
 
@@ -260,7 +265,14 @@ def overview(request):
         group['clients'].add(v.client.name)
         group['versions'].add(v.version)
         group['first_seen_at'] = min(group['first_seen_at'], v.first_seen_at)
-    rows = sorted(groups.values(), key=lambda g: (ORDER[g['severity']], -len(g['devices']), -(g['score'] or 0), g['cve']))
+    from . import epss
+    known = epss.scores(g['cve'] for g in groups.values())
+    for group in groups.values():
+        group['epss'] = known.get(group['cve'].upper())
+        group['is_cve'] = group['cve'].upper().startswith('CVE-')
+    # Dentro de la misma gravedad, primero lo más probable de explotar (EPSS), después lo más extendido (M11).
+    rows = sorted(groups.values(), key=lambda g: (ORDER[g['severity']], epss.sort_value(g['epss']), -len(g['devices']),
+                                                  -(g['score'] or 0), g['cve']))
     for row in rows:
         row['clients'] = sorted(row['clients'])
         row['versions'] = sorted(v for v in row['versions'] if v)
@@ -268,7 +280,8 @@ def overview(request):
                   .annotate(critical=Count('pk', filter=Q(severity='critical')), high=Count('pk', filter=Q(severity='high')),
                             devices=Count('agent', distinct=True)).order_by('-critical', '-high', 'client__name'))
     info = status()
-    return render(request, 'endpoint_vulnerabilities.html', {
+    from .epss import status as epss_status
+    return render(request, 'endpoint_vulnerabilities.html', {'epss_status': epss_status(),
         'rows': rows[:300], 'more': max(0, len(rows) - 300), 'totals': totals, 'per_client': per_client,
         'clients': clients, 'selected_client': selected, 'severity': severity, 'status': info,
         'checked_at': parse_datetime(info.get('checked_at') or ''), 'new_since': timezone.now() - timedelta(days=7)})

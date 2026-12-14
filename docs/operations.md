@@ -399,6 +399,31 @@ Los firewalls que no informan de caídas aparecen como «No informa», nunca com
 - La UniFi Network Application no se vigila: la nube no da su versión.
 - Una versión afectada no demuestra un ataque.
 
+## Probabilidad de explotación (EPSS)
+
+`core/epss.py` y el modelo `EpssScore`. Añade a cada CVE la probabilidad de que se intente explotar en los próximos 30 días, según EPSS de FIRST, para decidir qué actualizar primero.
+
+**Qué se consulta:** el trabajo `epss` (cada hora) pide a `api.first.org` el EPSS de las CVE que se muestran: las de los firewalls con exposición y las abiertas de los equipos con agente.
+- Solo se envían identificadores de CVE públicos, en bloques de 100, por HTTPS verificado y sin seguir redirecciones. Nunca equipos, versiones ni datos de clientes.
+- Las CVE nuevas se consultan en la pasada siguiente. Una vez al día hay una ronda que vuelve a consultarlas todas, porque FIRST recalcula los valores a diario.
+- Si la ronda no cabe en una pasada (unos 100 s) o FIRST no responde, sigue en la pasada siguiente. No cuenta como completa ni borra nada hasta terminar (invariante 5). Si lleva 20 h sin terminar, vuelve a empezar.
+- Una CVE que FIRST no conoce (recién publicada, o rechazada) se guarda «sin EPSS» y se vuelve a preguntar en la ronda siguiente. Otros identificadores (GHSA, USN…) no tienen EPSS y no se muestran.
+- Al terminar una ronda se quitan los valores de las CVE que ya no se vigilan.
+- Una respuesta incompleta (`total` mayor que lo recibido), con valores fuera de 0–1 o con CVE que no se pidieron se descarta entera.
+
+**Dónde se ve:**
+- **SOC:** «Vulnerabilidades» y «Vulnerabilidades de equipos» muestran «EPSS 94 %», resaltado desde el 10 %, con la fecha y el percentil al pasar el ratón; «Sin EPSS» si FIRST no tiene dato. Debajo, la fecha de la última ronda completa.
+- **Cliente:** en el portal, junto a la gravedad: «Probabilidad de explotación en 30 días: 94 % (alta)» o «sin dato», con una nota que explica qué es y qué no es. Solo en lo que ya se le muestra: las vulnerabilidades publicadas de sus firewalls y las actualizaciones pendientes de sus equipos.
+
+**Orden:** dentro de la misma gravedad, primero lo más probable; las que no tienen dato van detrás, sin mostrarse como 0 % (no significa que sean poco probables). EPSS nunca cambia la gravedad publicada, la marca KEV de CISA ni lo que se avisa.
+
+**Salud:** si no hay una ronda completa en tres días y la consulta falla, «Salud del SOC» abre el aviso de plataforma «No se actualiza la probabilidad de explotación (EPSS)». Se cierra solo con la siguiente ronda completa. Mientras tanto se siguen mostrando los últimos valores con su fecha.
+
+**Límites:**
+- EPSS es una estimación estadística sobre todo Internet, no sobre la red del cliente: no es la gravedad ni prueba que una vulnerabilidad afecte o se haya explotado allí (invariante 4).
+- FIRST tarda unos días en puntuar una CVE nueva.
+- Necesita salida HTTPS de la VM a `api.first.org`. Sin ella, todo queda «sin EPSS» y el resto de la página funciona igual.
+
 ## Solicitudes de clientes
 
 `core/customer_requests.py`, con los modelos `CustomerRequest` y `CustomerRequestEntry`.

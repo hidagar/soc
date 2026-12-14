@@ -2470,3 +2470,14 @@ Fuente: [core/vulnerability_models.py](../../core/vulnerability_models.py).
 | `dismissed_by` | ForeignKey | → settings.AUTH_USER_MODEL; on_delete=models.SET_NULL; null=True; blank=True |
 | `dismiss_reason` | CharField | max_length=240; blank=True |
 | `advisory` | ForeignKey | → VulnerabilityAdvisory; on_delete=models.SET_NULL; null=True; blank=True |
+## EpssScore
+
+Fuente: [core/vulnerability_models.py](../../core/vulnerability_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `cve_id` | CharField | max_length=24; unique=True |
+| `epss` | FloatField | null=True; blank=True |
+| `percentile` | FloatField | null=True; blank=True |
+| `scored_on` | DateField | null=True; blank=True |
+| `fetched_at` | DateTimeField |  |

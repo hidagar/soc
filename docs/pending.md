@@ -1,6 +1,6 @@
 # Trabajo pendiente
 
-Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de código de ese día ([seguridad](security.md#revisión-de-código-del-10122026)). Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
+Lista única de lo que falta, actualizada el **14/12/2026** con la probabilidad de explotación (EPSS, M11), tras la revisión de código del 10/12 ([seguridad](security.md#revisión-de-código-del-10122026)). Lo que ya funciona está en [qué hace hoy el Centro SOC](capacidades.md) y cada entrega, en el [registro de cambios](changelog.md).
 
 **Cómo se mantiene:** cada entrega quita aquí lo que cierra y añade lo que deja pendiente, en el mismo pull request (AGENTS.md, «Antes de terminar»). Cada punto indica quién puede hacerlo:
 - **Usuario:** requiere producción, credenciales, equipos de clientes o una decisión de negocio. No se hace desde el código.
@@ -213,7 +213,7 @@ Descartado por ahora: otro SIEM o panel (Graylog, Splunk, Elastic, Grafana), otr
 ### Mejoras nuevas propuestas (revisión del 10/12)
 
 Detalle, tamaño y criterio de cierre en la [hoja de ruta](roadmap.md#actualización-revisión-del-código-y-nuevas-mejoras-propuestas-10122026). Del usuario: decidir cuáles interesan y en qué orden.
-- **M11** EPSS en las vulnerabilidades.
+- **M11** EPSS en las vulnerabilidades: en rama (#134). Del usuario: desplegarlo y comprobar que la VM sale por HTTPS a `api.first.org`; en una hora, «Vulnerabilidades» debe indicar «Probabilidad de explotación (EPSS de FIRST): actualizada el …» en lugar de «primera descarga pendiente». Siguiente, en código y solo si se piden: EPSS en el informe mensual y en el correo de aviso de vulnerabilidades, e historial para ver cuándo sube.
 - **M12** Dominios parecidos y certificados nuevos.
 - **M13** Informes DMARC agregados.
 - **M14** Equipos nuevos en la red (era una idea sin empezar).

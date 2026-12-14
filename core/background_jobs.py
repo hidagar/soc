@@ -38,6 +38,7 @@ JOBS={
     'security_score':(3600,'Índice de seguridad'),
     'connectivity':(900,'Conexión a Internet'),
     'vulnerabilities':(3600,'Avisos de vulnerabilidad'),
+    'epss':(3600,'Probabilidad de explotación (EPSS)'),  # CVE nuevas enseguida; ronda completa una vez al día
     'policy_proposals':(21600,'Políticas propuestas'),
     'update_check':(3600,'Comprobación de versiones'),  # descarga como mucho una vez al día
     'central_report':(3600,'Informe al panel central'),
@@ -224,6 +225,9 @@ def execute(name):
     if name=='policy_proposals':
         from .policy_proposals import run as run_policy_proposals
         return run_policy_proposals()
+    if name=='epss':
+        from .epss import run as run_epss
+        return run_epss()
     if name=='vulnerabilities':
         from .vulnerabilities import run as run_vulnerabilities
         return run_vulnerabilities()
