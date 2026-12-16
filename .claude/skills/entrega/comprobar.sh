@@ -31,7 +31,10 @@ paso "Referencias generadas" python docs/tools/generate_reference.py --check
 paso "Enlaces de la documentación" python docs/tools/check_docs.py
 paso "Anclas de la documentación" python "$skill/anclas.py"
 if command -v ruff >/dev/null 2>&1; then
-  mapfile -t modulos < <(ls core/*.py | grep -v "core/models.py\|core/test_")
+  modulos=()
+  for f in core/*.py; do
+    case "$f" in core/models.py|core/test_*) ;; *) modulos+=("$f") ;; esac
+  done
   paso "Ruff" ruff check --select F,E9,B --ignore B904,B905,B007 "${modulos[@]}"
 else
   echo "== Ruff… no instalado (pip install ruff)"; fallos+=("Ruff no instalado")
