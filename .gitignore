@@ -36,3 +36,6 @@ htmlcov/
 *.tar.gz
 *.zip
 *.mmdb
+
+# Arneses temporales de las skills (/capturas)
+core/test_zz_*_tmp.py

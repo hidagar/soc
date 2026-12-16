@@ -2,6 +2,8 @@
 
 Instrucciones de trabajo para quien desarrolla el Centro SOC: personas y asistentes de IA. Aquí solo hay reglas. Lo que se va a construir está en las [specs](docs/specs/README.md); cómo funciona lo construido, en la [documentación](docs/README.md).
 
+**Skills del proyecto** (`.claude/skills/`, [detalle](docs/development.md#skills-de-claude-code)): `/nueva-spec` antes de programar, `/capturas` al cambiar una pantalla, `/entrega` al terminar y `/desplegado` cuando el responsable confirma un despliegue.
+
 **Orden de prioridad:** las invariantes de [AGENTS.md](AGENTS.md) (incluido abajo) → el código y sus pruebas → este archivo y [CONTRIBUTING.md](CONTRIBUTING.md) → la documentación. Una divergencia se documenta, no se resuelve en silencio. Este archivo se cambia por pull request revisado.
 
 @AGENTS.md

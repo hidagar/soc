@@ -101,7 +101,7 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 
 | Pendiente | Origen | Notas |
 |---|---|---|
-| Revisar `CLAUDE.md`, las specs y las convenciones con el equipo | Reglas del equipo, 16/12 | Los cambios se proponen por pull request. Escribir la spec de la siguiente mejora (M12) con la plantilla. Al sumar desarrolladores: dar acceso al repositorio y proteger `main` en GitHub (revisión obligatoria y CI en verde antes de integrar). |
+| Revisar `CLAUDE.md`, las specs y las convenciones con el equipo | Reglas del equipo, 16/12 | Los cambios se proponen por pull request. Escribir la spec de la siguiente mejora (M12) con `/nueva-spec M12`. Probar `/entrega`, `/capturas` y `/desplegado` en la próxima entrega y ajustarlas. Al sumar desarrolladores: dar acceso al repositorio y proteger `main` en GitHub (revisión obligatoria y CI en verde antes de integrar). |
 
 ## Desarrollo pendiente por área
 

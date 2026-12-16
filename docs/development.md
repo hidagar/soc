@@ -105,3 +105,23 @@ Toda vista nueva o modificada:
 5. Usa POST, CSRF y auditoría para todo lo que cambia algo.
 6. En el portal, solo la proyección publicable (invariante 3).
 7. Si pertenece a un módulo contratable, figura en `VIEW_MODULES`.
+
+## Skills de Claude Code
+
+El repositorio trae cuatro skills en `.claude/skills/`, disponibles para todo el equipo al usar Claude Code en el checkout. Se invocan con `/nombre`; las tres primeras también las puede proponer Claude cuando la tarea encaja.
+
+| Skill | Para qué | Qué hace |
+|---|---|---|
+| `/nueva-spec M12` | Antes de programar una funcionalidad | Lee la hoja de ruta, lo construido y el código relacionado, y rellena `docs/specs/<código>-<tema>.md` con la [plantilla](specs/plantilla.md): datos, seguridad, qué sale hacia fuera, invariantes, pruebas y decisiones abiertas. No toca código. |
+| `/entrega core.test_tema` | Al terminar el código | `comprobar.sh` ejecuta todas las comprobaciones (pruebas, migraciones, referencias, enlaces y anclas, ruff, espacios) y `revisar_diff.py` señala patrones de riesgo (`_base_manager` en vistas, `int()` sobre el formulario, TLS sin verificar, vistas sin `login_required`, marca escrita a mano, migración aplicada modificada…). Después revisa la documentación de la entrega y abre el PR con sus cuatro apartados. |
+| `/capturas soc:ruta,cliente:ruta` | Al crear o cambiar una pantalla | Con datos ficticios, captura las páginas a 1366 y 390 px como analista o como cliente y avisa de desbordamiento horizontal, errores de JavaScript o respuestas con error. El arnés temporal se borra solo y está en `.gitignore`. |
+| `/desplegado 134` | Cuando el responsable confirma un despliegue | Comprueba el avance rápido, avanza `main` hasta lo desplegado y actualiza el registro de cambios, el traspaso, capacidades, pendientes y specs. Solo se ejecuta si se invoca a mano; no despliega ni toca el servidor. |
+
+Los scripts de `/entrega` y `/capturas` también se pueden ejecutar sin Claude:
+
+```sh
+bash .claude/skills/entrega/comprobar.sh core.test_tema
+bash .claude/skills/capturas/capturar.sh /tmp/capturas "soc:vulnerabilities,cliente:customer_vulnerabilities"
+```
+
+Una skill se cambia por pull request, como el código. Si una regla de una skill contradice AGENTS.md o CLAUDE.md, prevalecen estos.
