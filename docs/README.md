@@ -12,7 +12,7 @@ Guía técnica del código incluido en este repositorio. Estado funcional al **1
 | Integraciones | [conectores](integrations.md), [configuración](configuration.md), [operación](operations.md), [receta de n8n](n8n.md) |
 | Frontend e informes | [interfaz y marca](frontend.md), [informes y correo](reports-and-mail.md) |
 | Operación / NOC | [operación](operations.md), [diagnóstico](troubleshooting.md), [despliegue](deployment.md), [recuperación](recovery.md), [licencias](licensing.md) |
-| Planificación | [capacidades](capacidades.md), [registro de cambios](changelog.md), [trabajo pendiente](pending.md), [estado y traspaso](handoff.md), [hoja de ruta](roadmap.md), [decisiones](decisions.md) |
+| Planificación | [specs de lo que se va a construir](specs/README.md), [capacidades](capacidades.md), [registro de cambios](changelog.md), [trabajo pendiente](pending.md), [estado y traspaso](handoff.md), [hoja de ruta](roadmap.md), [decisiones](decisions.md) |
 
 ## Referencias del código
 

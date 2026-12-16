@@ -60,3 +60,48 @@ En PowerShell usar variables `$env:` y después invocar Python. Para la batería
 Crear `data/` antes de migrar; está excluido de Git. No cambiar una migración aplicada. Los nuevos modelos deben quedar importados por `core/models.py` para que Django los registre. Revisar `.clean()`, relaciones, ScopedManager y propiedad histórica además de generar el archivo de migración. Las señales de `core/apps.py` sincronizan roles tras migrar y capturan cambios de propiedad en operaciones de modelos.
 
 No ejecutar los comandos de monitorización de producción para poblar una demo local: pueden llamar servicios, APIs, correo e indexador. Preparar fixtures con propósito explícito y usar mocks en pruebas.
+
+## Convenciones del código
+
+### Dónde va cada pieza
+
+Una funcionalidad nueva sigue el patrón de las últimas entregas (por ejemplo, VirusTotal: `virustotal.py`, `virustotal_models.py`, `virustotal_views.py`, `test_virustotal.py`). La estructura general del repositorio está en [arquitectura](architecture.md#estructura).
+
+| Pieza | Dónde | Regla |
+|---|---|---|
+| Lógica | `core/<tema>.py` | Docstring de módulo en español: qué hace, qué no, qué sale hacia fuera y qué invariantes toca. Sin dependencias de `request` salvo en las vistas. |
+| Modelos | `core/<tema>_models.py` | Importarlos en `core/models.py`, o Django no los registra. Con datos de un cliente: `objects = ScopedManager()` y `customer_lookup`. |
+| Migración | `core/migrations/NNNN_<tema>.py` | Generada con `makemigrations` y revisada a mano: defaults, restricciones y efecto en los registros existentes. |
+| Vistas | `core/<tema>_views.py` | Ver «Vistas» más abajo. |
+| Rutas | `core/urls.py` | Con `name=`; las del cliente, bajo `/cliente/`. |
+| Plantillas | `templates/<pagina>.html`, `templates/customer_<pagina>.html`, `templates/partials/` | Heredan de `base.html` (SOC) o `customer_report_base.html` (cliente). Reglas en [interfaz](frontend.md#reglas-de-experiencia-de-usuario). |
+| Trabajo periódico | `core/background_jobs.py` (`JOBS` y `execute`) | Intervalo y etiqueta en `JOBS`; la función `run()` vive en el módulo del tema. |
+| Licencia | `core/licensing.py` (`MODULES`, `VIEW_MODULES`) | Toda página de un módulo contratable se asocia a su módulo. |
+| Pruebas | `core/test_<tema>.py` | Ver [pruebas](testing.md#funcionalidad-nueva). |
+
+Las importaciones de otros módulos de `core` dentro de funciones (vistas, trabajos) son el patrón habitual para evitar ciclos.
+
+### Helpers comunes
+
+| Necesidad | Usar |
+|---|---|
+| Identificador numérico de un formulario o de la URL | `core/request_values.posted_id(request, name)`: devuelve 0 si está mal formado; `int()` directo da un error 500. |
+| Cifrar un secreto guardado en la base | `security.encrypt` / `decrypt`, o `chat_alerts.encrypt_target`. Una clave guardada no se vuelve a mostrar. |
+| Registrar una acción sensible | `security.audit(action, obj, details, user)`. |
+| Aviso de plataforma en «Salud del SOC» | `operations.set_issue(key, title, details=…, now=…)`; se cierra con `OperationalIssue.objects.filter(key=…, active=True).update(active=False, resolved_at=now)`. |
+| Escribir estado de un trabajo en SQLite | `WorkerState.reserve(nombre)` dentro de `transaction.atomic()` (invariante 7). |
+| HTTP saliente | `urllib` con `build_opener(mail_delivery._NoRedirect())`, `timeout`, tamaño máximo de respuesta y TLS verificado; errores traducidos a una excepción propia, sin volcar la respuesta. |
+| Empresa del usuario | `core/tenancy.py`: `tenant_of`, `tenant_wide`, `platform_access`, `active_tenant`. |
+| Marca | `branding.get()` en Python; `{% brand %}`, `{% brand_logo %}` y `{% soc_origin %}` en plantillas. |
+| Listas grandes en `__in` | Por bloques de 1000 (`CHUNK`), por el límite de parámetros de SQLite. |
+
+### Vistas
+
+Toda vista nueva o modificada:
+1. Lleva `@login_required`, `@never_cache` y `@require_http_methods([...])`.
+2. Comprueba el permiso con `request.user.has_perm('core.<codename>')` y responde `HttpResponseForbidden` en español.
+3. Delimita el ámbito: datos de clientes por `ScopedManager`; lo de toda la empresa, con `tenant_wide`; lo de toda la instalación, con `tenancy.platform_access`. Nunca `_base_manager` sin filtrar por la empresa del usuario.
+4. Pide MFA reciente (`security.mfa_fresh`) para claves, autorizaciones del cliente y acciones con efecto fuera del SOC.
+5. Usa POST, CSRF y auditoría para todo lo que cambia algo.
+6. En el portal, solo la proyección publicable (invariante 3).
+7. Si pertenece a un módulo contratable, figura en `VIEW_MODULES`.

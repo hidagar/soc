@@ -79,3 +79,15 @@ Un correo tiene aceptación del proveedor y, si se activa el webhook firmado, ev
 ## Tareas del cliente
 
 `CustomerTask.response` y `review_note` guardan solo la última respuesta y revisión; `CustomerTaskEntry` conserva cada una (autor, fecha y estado) y no se edita. La migración `0048` sembró el historial con los valores existentes. Validar una tarea completa su acción vinculada; devolverla a pendiente, pedir más información o recibir una nueva respuesta reabre esa acción (`awaiting_client`) salvo que esté cancelada. El portal muestra todas las tareas abiertas (pendiente, en revisión, más información) sin límite y, aparte, las 20 cerradas más recientes.
+
+## Vocabulario
+
+| Término | Significado |
+|---|---|
+| Empresa (`Tenant`) | Quien opera un SOC sobre la instalación. La **plataforma** es la empresa que administra la instalación entera. |
+| Cliente (`Client`) | Empresa atendida por el SOC. Tiene sedes, firewalls, equipos y portal. |
+| Ámbito | Clientes que puede ver un usuario (`scope.py`). `None` significa sin filtro, no sin acceso. |
+| Proyección del cliente | Lo que se publica explícitamente para el cliente (invariante 3). |
+| Trabajo | Tarea periódica de `background_jobs.py`, lanzada por systemd. |
+| Aviso de plataforma | `OperationalIssue` sin cliente, visible en «Salud del SOC» para la plataforma. |
+| M1, M2… | Mejoras numeradas de la [hoja de ruta](roadmap.md). Cada una nueva tiene su [spec](specs/README.md). |
