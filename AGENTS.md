@@ -1,6 +1,6 @@
 # Instrucciones para agentes y desarrolladores
 
-Este repositorio contiene el Centro SOC de ib-red empresas. Antes de cambiar código, leer [docs/README.md](docs/README.md), [estado y traspaso](docs/handoff.md), [arquitectura](docs/architecture.md) y [seguridad](docs/security.md). La hoja de ruta está en [docs/roadmap.md](docs/roadmap.md). El código prevalece ante una nota histórica; documentar las divergencias.
+Este repositorio contiene el Centro SOC de ib-red empresas. Antes de cambiar código, leer [docs/README.md](docs/README.md), [estado y traspaso](docs/handoff.md), [arquitectura](docs/architecture.md) y [seguridad](docs/security.md). La hoja de ruta está en [docs/roadmap.md](docs/roadmap.md). Estructura, convenciones y flujo de trabajo del equipo: [CLAUDE.md](CLAUDE.md). El código prevalece ante una nota histórica; documentar las divergencias.
 
 ## Forma de trabajar
 

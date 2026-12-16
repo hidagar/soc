@@ -2,7 +2,7 @@
 
 ## Antes de modificar
 
-1. Leer [AGENTS.md](AGENTS.md) y el [traspaso](docs/handoff.md).
+1. Leer [AGENTS.md](AGENTS.md) (invariantes), [CLAUDE.md](CLAUDE.md) (estructura y reglas del equipo) y el [traspaso](docs/handoff.md).
 2. Comprobar `git status`, rama y remoto; obtener los cambios remotos. Crear la rama a partir de la versión que realmente contiene el proyecto.
 3. Reproducir el problema con datos anonimizados en desarrollo. Identificar el ámbito: permisos, eventos, conectores, comunicaciones, operación o interfaz.
 4. Describir el criterio de aceptación y los efectos sobre datos existentes. No incorporar una funcionalidad futura como si estuviera desplegada.
