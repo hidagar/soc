@@ -140,7 +140,7 @@ Pasos manuales equivalentes o adicionales:
 `deploy/wazuh/actualizar_4_14.sh` actualiza indexador, gestor, panel y Filebeat a la última 4.14 (por defecto 4.14.11) en un servidor de un solo nodo. Sigue la guía oficial de Wazuh, con estas diferencias para nuestra instalación:
 - consulta el indexador con el certificado de administración y su CA, sin contraseña y sin `-k`;
 - antes de parar nada, comprueba que la copia de la seguridad del indexador contiene todos los usuarios, roles y asignaciones que hay ahora (el lector del SOC se crea por la API y solo vive en el índice), y después de actualizar, que siguen todos;
-- para el motor HTTPS privado del SOC, que usa el `wazuh-analysisd` que se sustituye, y lo vuelve a arrancar si estaba activo;
+- para el motor HTTPS privado del SOC, que usa el `wazuh-analysisd` que se sustituye. Si estaba activo, al final sincroniza su perfil con el gestor nuevo (`install_https_engine.sh`: reglas, `internal_options.conf` y binarios copiados) y comprueba que arranca; si no arranca, lo avisa y termina con error sin deshacer la actualización;
 - conserva los archivos de configuración (los nuevos de los paquetes quedan como `.dpkg-dist` y los lista al final);
 - al terminar, desactiva el repositorio de Wazuh y bloquea los paquetes (`apt-mark hold`), para que un `apt upgrade` no los toque;
 - se para en el primer error y, si Wazuh quedó parado, intenta arrancarlo todo;
@@ -154,7 +154,7 @@ bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh)
 bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh) --aplicar
 ```
 
-Pide escribir `ACTUALIZAR` antes de parar Wazuh y deja un registro y las copias en `/root/wazuh-4.14.11/`. Wazuh estará parado entre 15 y 30 minutos. Probado con un servidor simulado (`core/test_wazuh_upgrade_script.py`) y **ejecutado en producción el 17/12/2026** (4.14.8 → 4.14.11): copia con los 71 usuarios, roles y asignaciones, seguridad igual después, clúster en verde y ningún `.dpkg-dist` pendiente. Para otra corrección de 4.14, `SOC_WAZUH_OBJETIVO=4.14.N-1` delante del comando.
+Pide escribir `ACTUALIZAR` antes de parar Wazuh y deja un registro y las copias en `/root/wazuh-4.14.11/`. Wazuh estará parado entre 15 y 30 minutos. Probado con un servidor simulado (`core/test_wazuh_upgrade_script.py`) y **ejecutado en producción el 17/12/2026** (4.14.8 → 4.14.11): copia con los 71 usuarios, roles y asignaciones, seguridad igual después, clúster en verde y ningún `.dpkg-dist` pendiente. Esa primera versión del script no sincronizaba el perfil del motor HTTPS: `wazuh-analysisd` 4.14.11 no arrancaba con el `internal_options.conf` de 4.14.8 (`Definition not found for: 'analysisd.rule_tree_memory_warning'`) y la entrega quedó en pausa, sin perder mensajes. Se resolvió con `install_https_engine.sh` y el script ya lo hace solo. Para otra corrección de 4.14, `SOC_WAZUH_OBJETIVO=4.14.N-1` delante del comando.
 
 ## IP real detrás de otro proxy
 

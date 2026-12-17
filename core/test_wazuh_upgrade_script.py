@@ -26,7 +26,7 @@ case $cmd in
     rc=0
     for u in "$@"; do s=$(cat "$ESTADO/svc/${u%.service}" 2>/dev/null || echo inactive); [[ $quiet == 0 ]] && echo "$s"; [[ $s == active ]] || rc=3; done
     exit $rc ;;
-  start) for u in "$@"; do echo active > "$ESTADO/svc/${u%.service}"; done ;;
+  start) for u in "$@"; do n=${u%.service}; if [[ $n == soc-wazuh-https && $(cat "$ESTADO/pkg/wazuh-manager") != 4.14.8-1 && ! -f $ESTADO/motor-sincronizado ]]; then echo activating > "$ESTADO/svc/$n"; else echo active > "$ESTADO/svc/$n"; fi; done ;;
   stop) for u in "$@"; do echo inactive > "$ESTADO/svc/${u%.service}"; done ;;
 esac
 exit 0
@@ -79,6 +79,11 @@ else
   echo "seguridad aplicar" >> "$ESTADO/log"; touch "$ESTADO/aplicada"
 fi
 ''',
+    'sincronizar-motor': r'''#!/bin/bash
+echo "motor sincronizado" >> "$ESTADO/log"
+[[ -f $ESTADO/sincronizar-falla ]] && exit 1
+touch "$ESTADO/motor-sincronizado"
+''',
     'wazuh-control': r'''#!/bin/bash
 v=$(cat "$ESTADO/pkg/wazuh-manager"); echo "WAZUH_VERSION=\"v${v%-*}\""; echo 'WAZUH_REVISION="rc1"'; echo 'WAZUH_TYPE="server"'
 ''',
@@ -115,7 +120,7 @@ class UpgradeScriptTests(SimpleTestCase):
         env = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'ESTADO': str(self.state), 'SOC_WAZUH_RAIZ': str(self.root),
                'SOC_WAZUH_PRUEBA': '1', 'SOC_WAZUH_ESPERA': '0', 'SOC_WAZUH_MINIMO_GB': '0', 'SOC_WAZUH_TRABAJO': str(self.tmp / 'trabajo'),
                'SOC_WAZUH_BLOQUEO': str(self.tmp / 'bloqueo'), 'SOC_WAZUH_SECURITY_INIT': str(self.bin / 'security-init'),
-               'SOC_WAZUH_CONTROL': str(self.bin / 'wazuh-control'), **env}
+               'SOC_WAZUH_CONTROL': str(self.bin / 'wazuh-control'), 'SOC_WAZUH_MOTOR_SINCRONIZAR': str(self.bin / 'sincronizar-motor'), **env}
         return subprocess.run(['bash', str(SCRIPT), mode], input=answer, env=env, capture_output=True, text=True, timeout=60)
 
     def log(self):
@@ -136,7 +141,8 @@ class UpgradeScriptTests(SimpleTestCase):
         steps = ['seguridad copia', 'systemctl stop soc-wazuh-https-db.service soc-wazuh-https.service soc-https-delivery.timer',
                  'indexador asignación primaries', 'systemctl stop wazuh-indexer', 'wazuh-indexer=4.14.11-1', 'seguridad aplicar',
                  'indexador asignación all', 'wazuh-manager=4.14.11-1', 'descarga https://packages.wazuh.com/4.x/filebeat/wazuh-filebeat-0.5.tar.gz',
-                 'filebeat setup --pipelines', 'wazuh-dashboard=4.14.11-1', 'systemctl start soc-wazuh-https-db.service', 'apt-mark hold']
+                 'filebeat setup --pipelines', 'wazuh-dashboard=4.14.11-1', 'motor sincronizado', 'systemctl start soc-wazuh-https-db.service',
+                 'apt-mark hold']
         positions = [self.position(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
         self.assertTrue(all('--force-confold' in line for line in self.log() if 'apt-get install' in line))  # se conserva vuestra configuración
@@ -193,3 +199,14 @@ class UpgradeScriptTests(SimpleTestCase):
         result = self.run_script('--aplicar')
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse([line for line in self.log() if 'apt-get install' in line or line.startswith('seguridad')])
+
+    def test_an_engine_that_does_not_start_is_reported_without_undoing_the_upgrade(self):
+        (self.state / 'sincronizar-falla').touch()  # como el 17/12: el perfil privado no se pudo sincronizar
+        result = self.run_script('--aplicar')
+        self.assertNotEqual(result.returncode, 0)
+        out = result.stdout + result.stderr
+        self.assertIn('Wazuh está actualizado, pero falta esto', out)
+        self.assertIn('soc-wazuh-https.service está «activating»', out)
+        self.assertEqual((self.state / 'pkg/wazuh-manager').read_text(), '4.14.11-1')
+        self.assertIn('apt-mark hold', '\n'.join(self.log()))  # el bloqueo se aplica igual
+        self.assertEqual(self.service('wazuh-manager'), 'active')

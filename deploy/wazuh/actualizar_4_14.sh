@@ -6,7 +6,8 @@
 #
 # Sigue la guía oficial de 4.14 con tres diferencias:
 # - el indexador se consulta con el certificado de administración y su CA, sin contraseña y sin -k;
-# - para y vuelve a arrancar el motor HTTPS privado del SOC, que usa el wazuh-analysisd que se sustituye;
+# - para el motor HTTPS privado del SOC, que usa el wazuh-analysisd que se sustituye, y al final sincroniza su perfil
+#   (reglas, internal_options y binarios copiados) con install_https_engine.sh y comprueba que arranca;
 # - no toca la seguridad del indexador sin comprobar antes que la copia contiene todos los usuarios, roles y
 #   asignaciones actuales (el lector del SOC se crea por la API y solo vive en el índice de seguridad).
 # Los archivos de configuración se conservan (no se sustituyen por los del paquete). Nunca actualiza a Wazuh 5,
@@ -32,6 +33,7 @@ FILEBEAT_MODULO=https://packages.wazuh.com/4.x/filebeat/wazuh-filebeat-0.5.tar.g
 PLANTILLA=https://raw.githubusercontent.com/wazuh/wazuh/v${VERSION%-*}/extensions/elasticsearch/7.x/wazuh-template.json
 
 FASE=inicio
+AVISOS=()
 REPO_ACTIVADO=0
 MOTOR_ACTIVO=()
 
@@ -107,6 +109,17 @@ arrancar_todo() {
   systemctl start wazuh-manager filebeat wazuh-dashboard || true
   local unidad
   for unidad in "${MOTOR_ACTIVO[@]}"; do systemctl start "$unidad" || true; done
+}
+
+# El motor privado copia del gestor reglas, internal_options.conf y wazuh-db (prepare_https_engine.py): tras actualizar
+# el gestor hay que volver a prepararlo, o wazuh-analysisd no arranca y la entrega se detiene sin perder mensajes.
+sincronizar_motor() {
+  if [[ -n ${SOC_WAZUH_MOTOR_SINCRONIZAR:-} ]]; then "$SOC_WAZUH_MOTOR_SINCRONIZAR"; return; fi
+  (
+    cd /srv/soc-portal
+    eval "$(/opt/soc-portal-venv/bin/python -I deploy/envfile.py --shell /etc/soc-portal/portal.env)"
+    bash deploy/wazuh/install_https_engine.sh
+  )
 }
 
 al_salir() {
@@ -282,9 +295,19 @@ EOF
   systemctl start wazuh-dashboard
 
   paso "Motor HTTPS del SOC"
-  for unidad in "${MOTOR_ACTIVO[@]}"; do systemctl start "$unidad"; done
   FASE=fin
-  if [[ ${#MOTOR_ACTIVO[@]} -gt 0 ]]; then echo "Arrancado: ${MOTOR_ACTIVO[*]}"; else echo "No estaba activo antes; se deja igual."; fi
+  if [[ ${#MOTOR_ACTIVO[@]} -gt 0 ]]; then
+    if sincronizar_motor; then echo "Perfil del motor sincronizado con el gestor $VERSION."; else AVISOS+=("No se pudo sincronizar el perfil del motor HTTPS (install_https_engine.sh)."); fi
+    for unidad in "${MOTOR_ACTIVO[@]}"; do systemctl start "$unidad" || true; done
+    sleep "$((ESPERA * 2))"
+    for unidad in "${MOTOR_ACTIVO[@]}"; do
+      estado=$(systemctl is-active "$unidad" 2>/dev/null || true)
+      [[ $estado == active ]] || AVISOS+=("$unidad está «$estado»: ver journalctl -u $unidad -n 30 --no-pager.")
+    done
+    echo "Arrancado: ${MOTOR_ACTIVO[*]}"
+  else
+    echo "No estaba activo antes; se deja igual. Antes de usarlo, sincronizar su perfil: deploy/wazuh/install_https_engine.sh."
+  fi
 
   paso "Bloquear actualizaciones de Wazuh"
   repo_desactivar
@@ -294,7 +317,7 @@ EOF
   for paquete in "${PAQUETES[@]}"; do echo "$paquete: $(instalada "$paquete")"; done
   systemctl is-active "${SERVICIOS[@]}" "${MOTOR_ACTIVO[@]}" || true
   echo "Clúster: $(estado_cluster)"
-  local nuevos
+  local nuevos estado
   nuevos=$(find "$RAIZ/etc/wazuh-indexer" "$RAIZ/etc/wazuh-dashboard" "$RAIZ/etc/filebeat" "$RAIZ/var/ossec/etc" -name '*.dpkg-dist' 2>/dev/null || true)
   if [[ -n $nuevos ]]; then
     echo "Configuración nueva de los paquetes, sin aplicar (se conserva la vuestra); revisar con diff:"
@@ -308,6 +331,12 @@ Hecho. Comprobar ahora:
   - sudo deploy/wazuh/crear_lector_indexador.sh --ver y sudo deploy/wazuh/permitir_vulnerabilidades.sh --ver.
 Registro y copias en $TRABAJO.
 EOF
+  if [[ ${#AVISOS[@]} -gt 0 ]]; then
+    echo
+    echo "ATENCIÓN: Wazuh está actualizado, pero falta esto:"
+    printf '  - %s\n' "${AVISOS[@]}"
+    exit 1
+  fi
 }
 
 main "$@"
