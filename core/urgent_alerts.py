@@ -143,7 +143,13 @@ def _record_event(hit, owners, inventory_cache, now):
     affected=_asset(source,{location:inventory})
     asset=_clean_text(affected["name"],160)
     site=_clean_text(affected["site"],160)
-    uid = hashlib.sha256(f"{index}\x00{event_id}".encode()).hexdigest()
+    if source.get("wazuh_version") == 5:
+        # En Wazuh 5 el evento y su finding son dos documentos del mismo hecho: un solo aviso (invariante 6).
+        if not source.get("id"):
+            return False
+        uid = hashlib.sha256(f"wazuh5\x00{source['id']}".encode()).hexdigest()
+    else:
+        uid = hashlib.sha256(f"{index}\x00{event_id}".encode()).hexdigest()
     import json
     fingerprint = hashlib.sha256(json.dumps([client.pk,location,destination,kind,event['engine'],event['category'],event['signature'],event['action']],ensure_ascii=False).encode()).hexdigest()
     _, created = UrgentAlert.objects.get_or_create(event_uid=uid, defaults={
@@ -200,12 +206,19 @@ def scan_events(now=None,pages=MAX_PAGES):
     start=parse_datetime(checkpoint['start']);finish=parse_datetime(checkpoint['end'])
     if not start or not finish or start>=finish:raise ValueError('Checkpoint urgente no válido.')
     authorization=indexer_authorization() if checkpoint['sources'] else None
+    from django.conf import settings as django_settings
+    from . import wazuh5
+    v5=getattr(django_settings,'SOC_WAZUH_VERSION',4)==5
     recorded=0;inventory_cache={}
     for _ in range(pages):
         hits=[]
         if checkpoint['sources']:
-            result=complete(_search(_candidate_query(checkpoint['sources'],start,finish,checkpoint.get('after')),authorization))
-            hits=checked_hits(result)
+            if v5:  # Wazuh 5 (M22): eventos y findings, leídos con la interpretación de siempre
+                result=complete(_search(wazuh5.urgent_query(checkpoint['sources'],start.isoformat(),finish.isoformat(),PAGE_SIZE,checkpoint.get('after')),authorization,wazuh5.URGENT_INDICES))
+                hits=[{**h,'_source':wazuh5.readable(h.get('_source') or {})} for h in checked_hits(result)]
+            else:
+                result=complete(_search(_candidate_query(checkpoint['sources'],start,finish,checkpoint.get('after')),authorization))
+                hits=checked_hits(result)
             if len(hits)>PAGE_SIZE:raise ValueError('Página urgente excesiva.')
         after=hits[-1].get('sort') if hits else None
         if len(hits)==PAGE_SIZE and (not isinstance(after,list) or len(after)!=3 or after==checkpoint.get('after')):

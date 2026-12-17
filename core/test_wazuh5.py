@@ -177,3 +177,122 @@ class Wazuh5IngestTests(TestCase):
         state = WorkerState.objects.get(name='security-reconciliation')
         self.assertNotIn('completed_until', state.details)  # invariante 5
         self.assertFalse(SecurityEvidence.objects.exists())
+
+
+from datetime import date  # noqa: E402
+
+from .models import FeedBucket, UrgentAlert, UrgentMonitorCursor, WeeklyReport  # noqa: E402
+from .reporting import collect_client_week, refresh_week  # noqa: E402
+from .urgent_alerts import scan_events  # noqa: E402
+
+
+class Wazuh5QueryTranslationTests(SimpleTestCase):
+    def test_only_fields_with_a_proven_equivalent_are_translated(self):
+        ownership = {'bool': {'should': [{'bool': {'filter': [{'term': {'location': '198.51.100.10'}},
+                                                               {'range': {'timestamp': {'gte': 'a', 'lt': 'b'}}}]}}], 'minimum_should_match': 1}}
+        self.assertEqual(wazuh5.translate(ownership), {'bool': {'should': [{'bool': {'filter': [
+            {'term': {'wazuh.protocol.location': '/var/log/remote/198.51.100.10.log'}}, {'range': {'@timestamp': {'gte': 'a', 'lt': 'b'}}}]}}],
+            'minimum_should_match': 1}})
+        self.assertEqual(wazuh5.translate({'match_none': {}}), {'match_none': {}})
+        # Consultar en Wazuh 5 un campo que no existe daría cero resultados: es un error, nunca un «sin detecciones».
+        for query in ({'term': {'data.unifi.event_name': 'Internet Down'}}, {'range': {'rule.level': {'gte': 8}}},
+                      {'prefix': {'decoder.name': 'unifi'}}, {'exists': {'field': 'data.alert.signature'}},
+                      {'terms': {'location': ['fw-lab']}}, {'regexp': {'location': '.*'}}, {'bool': {'boost': 2}}):
+            with self.subTest(query=query), self.assertRaises(wazuh5.UnsupportedField):
+                wazuh5.translate(query)
+
+
+class Wazuh5ReaderTests(TestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.company = Client.objects.create(name='Talleres Ejemplo', code='talleres', urgent_alerts_enabled=True,
+                                             urgent_email='soc@talleres.example.test', report_email='informes@talleres.example.test')
+        self.site = Site.objects.create(client=self.company, name='Palma', code='palma')
+        self.firewall = Device.objects.create(site=self.site, name='FW-Palma', vendor='opnsense')
+        ExportConfiguration.objects.create(device=self.firewall, source_ip='198.51.100.10', receiver_ready=True)
+        self.event = fixture('almacenado-suricata')
+        self.finding = fixture('finding-suricata')
+
+    def stamp(self, doc, when):
+        doc['_source']['@timestamp'] = when.isoformat().replace('+00:00', 'Z')
+        return doc
+
+    def test_families_wazuh5_cannot_interpret_yet_are_listed(self):
+        self.assertEqual(wazuh5.missing_families(self.company, self.now), [])
+        FeedBucket.objects.create(device=self.firewall, kind='suricata', hour=self.now.replace(minute=0, second=0, microsecond=0))
+        self.assertEqual(wazuh5.missing_families(self.company, self.now), [])
+        FeedBucket.objects.create(device=self.firewall, kind='clamav', hour=self.now.replace(minute=0, second=0, microsecond=0))
+        Device.objects.create(site=self.site, name='UDM', vendor='unifi')
+        self.firewall.zenarmor_enabled = True
+        self.firewall.save()
+        self.assertEqual(wazuh5.missing_families(self.company, self.now), ['clamav', 'unifi', 'zenarmor'])
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_the_weekly_report_reads_events_and_findings(self):
+        week = date.today() - timedelta(days=date.today().weekday())
+        when = timezone.now()
+        event, finding = self.stamp(self.event, when), self.stamp(self.finding, when)
+        finding['_source']['wazuh']['event'] = event['_source']['wazuh']['event']  # el finding de ese mismo evento
+        calls = []
+
+        def search(body, authorization, index=None):
+            calls.append((index, body))
+            if body['size'] == 0:
+                aggs = ({'security': {'doc_count': 1, 'allowed': {'doc_count': 0}, 'blocked': {'doc_count': 1}}} if index == 'wazuh-events-v5-*'
+                        else {'high': {'doc_count': 1}})
+                return {'timed_out': False, '_shards': {'failed': 0}, 'hits': {'total': {'value': 3 if index == 'wazuh-findings-v5-*' else 40}, 'hits': []},
+                        'aggregations': aggs}
+            doc = event if index == 'wazuh-events-v5-*' else finding
+            return {'timed_out': False, '_shards': {'failed': 0}, 'hits': {'total': {'value': 1}, 'hits': [doc]}}
+        with mock.patch('core.reporting._search', side_effect=search):
+            values = collect_client_week(self.company, week, 'Basic x')
+        self.assertEqual({index for index, _ in calls}, {'wazuh-events-v5-*', 'wazuh-findings-v5-*'})
+        first = calls[0][1]['query']['bool']['filter']
+        self.assertEqual(first[0], {'terms': {'wazuh.protocol.location': ['/var/log/remote/198.51.100.10.log']}})
+        self.assertNotIn('location', json.dumps(first).replace('wazuh.protocol.location', ''))
+        self.assertEqual((values['security_count'], values['blocked_count'], values['allowed_count'], values['wazuh_alert_count']), (1, 1, 0, 3))
+        self.assertEqual((values['other_high_count'], values['availability_count']), (0, 0))
+        self.assertEqual(values['coverage']['wazuh_version'], 5)
+        # El evento y su finding son el mismo hecho: un solo hallazgo en el detalle.
+        self.assertEqual(len(values['notable_alerts']), 1)
+        self.assertIn('ET SCAN Suspicious inbound to MSSQL port 1433', json.dumps(values['notable_alerts']))
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_a_client_with_unsupported_families_keeps_its_last_report(self):
+        Device.objects.create(site=self.site, name='UDM', vendor='unifi')
+        week = date.today() - timedelta(days=date.today().weekday())
+        old = WeeklyReport.objects.create(client=self.company, week_start=week, security_count=7)
+        with mock.patch('core.reporting.indexer_authorization', return_value='Basic x'), \
+                mock.patch('core.reporting._search', side_effect=AssertionError('no debe consultar')):
+            reports, failures = refresh_week(week)
+        self.assertEqual(reports, [])
+        self.assertIn('unifi', str(failures[0][1]))
+        self.assertEqual(WeeklyReport.objects.get(pk=old.pk).security_count, 7)  # invariante 5
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_an_event_and_its_finding_give_a_single_urgent_alert(self):
+        when = self.now + timedelta(seconds=1)  # posterior a la propiedad de la IP (invariante 2)
+        event, finding = self.stamp(self.event, when), self.stamp(self.finding, when)
+        finding['_source']['wazuh']['event'] = event['_source']['wazuh']['event']
+        for doc in (event, finding):  # una detección permitida: aviso urgente
+            doc['_source']['event']['type'] = ['allowed']
+        event['_id'], finding['_id'] = 'evento-1', 'finding-1'
+        UrgentMonitorCursor.objects.create(pk=1, last_checked_at=when - timedelta(minutes=1))
+        indices = []
+
+        def search(body, authorization, index=None):
+            indices.append(index)
+            return {'timed_out': False, '_shards': {'failed': 0}, 'hits': {'hits': [event, finding]}}
+        with mock.patch('core.urgent_alerts._search', side_effect=search), mock.patch('core.urgent_alerts.indexer_authorization', return_value='Basic x'):
+            scan_events(now=when + timedelta(minutes=1))
+        self.assertEqual(indices, ['wazuh-events-v5-*,wazuh-findings-v5-*'])
+        self.assertEqual(UrgentAlert.objects.count(), 1)  # invariante 6
+        self.assertEqual(UrgentAlert.objects.get().kind, UrgentAlert.Kind.SECURITY_ALLOWED)
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_internet_outages_are_not_reported_as_zero_without_unifi_support(self):
+        from .connectivity import collect
+        self.assertEqual(collect(search=lambda body: self.fail('no debe consultar')), 0)  # sin UniFi no hay caídas que leer
+        Device.objects.create(site=self.site, name='UDM', vendor='unifi')
+        with self.assertRaisesMessage(ValueError, 'falta el decodificador de UniFi'):
+            collect(search=lambda body: self.fail('no debe consultar'))

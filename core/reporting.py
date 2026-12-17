@@ -97,6 +97,9 @@ def collect_client_week(client, week_start, authorization):
                 "availability_count": 0, "other_high_count": 0,
                 "allowed_count": 0, "blocked_count": 0, "notable_alerts": [],
                 "findings": [], "details_limited": False,'coverage':{**coverage_for_week(client,week_start),**coverage_metadata(client,week_start),'normalization_version':1,'collection_schema':2,'ownership_fingerprint':ownership_fingerprint}}
+    from django.conf import settings as django_settings
+    if getattr(django_settings, 'SOC_WAZUH_VERSION', 4) == 5:
+        return _collect_week_v5(client, week_start, authorization, sources, ownership, ownership_fingerprint)
     filters = [{"terms": {"location": sources}}, _range_filter(week_start),ownership]
     high = {"range": {"rule.level": {"gte": 8}}}
     security = security_filter()
@@ -145,6 +148,61 @@ def collect_client_week(client, week_start, authorization):
         "findings": findings,
         "details_limited": detail_count > len(hits),
         'coverage':{**coverage_for_week(client,week_start),**coverage_metadata(client,week_start),'normalization_version':1,'collection_schema':2,'ownership_fingerprint':ownership_fingerprint},
+    }
+
+
+def _collect_week_v5(client, week_start, authorization, sources, ownership, ownership_fingerprint):
+    """El mismo informe con Wazuh 5 (M22): eventos en `wazuh-events-v5-*` y findings en `wazuh-findings-v5-*`.
+
+    Un cliente con familias que Wazuh 5 aún no interpreta (UniFi, Hillstone, Zenarmor, ClamAV) no se recopila: sus
+    cifras saldrían a cero sin haberse comprobado. El error se queda en ese cliente y se conserva su último informe
+    (invariantes 4 y 5). Las alertas de Wazuh 4 (reglas con nivel) equivalen a los findings; las detecciones de
+    seguridad y su acción salen de los eventos; el detalle pasa por la misma interpretación con `wazuh5.to_legacy`.
+    """
+    from . import wazuh5
+    from .source_ownership import report_scope,coverage_metadata
+    from .indexer_results import complete,count,total,hits as checked_hits
+    start = timezone.make_aware(datetime.combine(week_start, time.min))
+    missing = wazuh5.missing_families(client, start + timedelta(days=7))
+    if missing:
+        raise ValueError('Informe con Wazuh 5 no disponible: Wazuh 5 aún no interpreta ' + ', '.join(missing) + ' (M22, entrega 22.2). Se conserva el último informe.')
+    filters = wazuh5.translate([{"terms": {"location": sources}}, _range_filter(week_start), ownership])
+    security, high = wazuh5.security_filter(), wazuh5.level_filter(8)
+    events = complete(_search({"size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
+                               "aggs": {"security": {"filter": security, "aggs": {
+                                   "allowed": {"filter": wazuh5.action_filter('allowed')},
+                                   "blocked": {"filter": wazuh5.action_filter('blocked')}}}}},
+                              authorization, wazuh5.INDICES[5]))
+    findings = complete(_search({"size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
+                                 "aggs": {"high": {"filter": high}}}, authorization, wazuh5.FINDINGS))
+    metrics = events.get("aggregations", {}).get("security", {})
+    security_count = count(metrics.get('doc_count'))
+    allowed = count(metrics.get('allowed', {}).get('doc_count')); blocked = count(metrics.get('blocked', {}).get('doc_count'))
+    high_count = count(findings.get("aggregations", {}).get("high", {}).get("doc_count"))
+    detail_query = {"size": 2000, "track_total_hits": True, "sort": [{"@timestamp": "desc"}]}
+    security_hits = complete(_search({**detail_query, "query": {"bool": {"filter": filters + [security]}}}, authorization, wazuh5.INDICES[5]))
+    high_hits = complete(_search({**detail_query, "query": {"bool": {"filter": filters + [high]}}}, authorization, wazuh5.FINDINGS))
+    merged = {}
+    for hit in checked_hits(security_hits) + checked_hits(high_hits):  # el finding (con su regla) sustituye al evento
+        source = hit.get("_source", {})
+        merged[((source.get("wazuh") or {}).get("event") or {}).get("id") or id(hit)] = {"_source": wazuh5.to_legacy(source)}
+    hits = sorted(merged.values(), key=lambda h: str(h["_source"].get("timestamp") or ''), reverse=True)
+    findings_list, notable = build_findings(hits, inventories_for_sources(client, sources, events=[hit["_source"] for hit in hits]))
+    if report_scope(client, week_start)[2] != ownership_fingerprint:
+        raise ValueError('La propiedad de las fuentes cambió durante la recopilación.')
+    return {
+        "sources": sources,
+        "wazuh_alert_count": total(findings),
+        "security_count": security_count,
+        "availability_count": 0,  # solo UniFi da avisos de disponibilidad, y un cliente con UniFi no llega aquí
+        "other_high_count": max(0, high_count - security_count),
+        "allowed_count": allowed,
+        "blocked_count": blocked,
+        "notable_alerts": notable,
+        "findings": findings_list,
+        "details_limited": total(security_hits) > len(checked_hits(security_hits)) or total(high_hits) > len(checked_hits(high_hits)),
+        'coverage': {**coverage_for_week(client, week_start), **coverage_metadata(client, week_start), 'normalization_version': 1,
+                     'collection_schema': 2, 'ownership_fingerprint': ownership_fingerprint, 'wazuh_version': 5},
     }
 
 

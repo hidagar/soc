@@ -161,3 +161,110 @@ def reconcile_query(sources, start, end, size, after=None):
     if after:
         body['search_after'] = after
     return body
+
+
+# --- Traducción estricta de consultas ------------------------------------------------------------------------------
+#
+# Solo se traducen los campos de Wazuh 4 con equivalente comprobado en Wazuh 5. Cualquier otro campo (`data.*`,
+# `decoder.*`, `rule.*`…) es un error: consultar en Wazuh 5 un campo que no existe devolvería cero resultados, y un
+# informe con ceros por esa causa diría «sin detecciones» sin haberlo comprobado (invariantes 4 y 5).
+
+class UnsupportedField(ValueError):
+    pass
+
+
+FIELDS = {'timestamp': '@timestamp', 'id': 'wazuh.event.id'}
+LEAVES = ('term', 'terms', 'range', 'prefix', 'exists')
+
+
+def _location(value):
+    try:
+        return remote_file(value)
+    except ValueError:
+        raise UnsupportedField(f'Emisor sin IP válida en la consulta: {value!r}') from None
+
+
+def _leaf(kind, body):
+    if kind == 'exists':
+        field = body.get('field')
+        if field not in FIELDS:
+            raise UnsupportedField(f'Campo sin equivalente en Wazuh 5: {field}')
+        return {'exists': {'field': FIELDS[field]}}
+    (field, value), = body.items()
+    if field == 'location' and kind in ('term', 'terms'):
+        return {kind: {'wazuh.protocol.location': [_location(v) for v in value] if kind == 'terms' else _location(value)}}
+    if field in FIELDS:
+        return {kind: {FIELDS[field]: value}}
+    raise UnsupportedField(f'Campo sin equivalente en Wazuh 5: {field}')
+
+
+def translate(query):
+    """Consulta de Wazuh 4 → la misma consulta sobre los campos de Wazuh 5, o UnsupportedField."""
+    if isinstance(query, list):
+        return [translate(q) for q in query]
+    if not isinstance(query, dict) or len(query) != 1:
+        raise UnsupportedField(f'Consulta no reconocida: {query!r}')
+    (kind, body), = query.items()
+    if kind in ('match_none', 'match_all'):
+        return {kind: dict(body)}
+    if kind in LEAVES:
+        return _leaf(kind, body)
+    if kind == 'bool':
+        out = {}
+        for key, value in body.items():
+            if key in ('filter', 'must', 'should', 'must_not'):
+                out[key] = translate(value)
+            elif key == 'minimum_should_match':
+                out[key] = value
+            else:
+                raise UnsupportedField(f'Opción de consulta no reconocida: {key}')
+        return {'bool': out}
+    raise UnsupportedField(f'Tipo de consulta no reconocido: {kind}')
+
+
+def action_filter(action):
+    """Acción de una detección de seguridad en Wazuh 5 (Suricata: `event.type` denied o allowed)."""
+    if action not in ('blocked', 'allowed'):
+        raise ValueError('Acción no admitida.')
+    return {'term': {'event.type': 'denied' if action == 'blocked' else 'allowed'}}
+
+
+def level_filter(minimum):
+    """Findings con un nivel equivalente a `rule.level >= minimum` de Wazuh 4 (según LEVELS)."""
+    return {'terms': {'wazuh.rule.level': sorted(name for name, value in LEVELS.items() if value >= minimum)}}
+
+
+# Motores que Wazuh 5 interpreta ya con el mismo significado que Wazuh 4 (el resto, con los decodificadores de 22.2).
+SUPPORTED_ENGINES = {'suricata', 'system'}
+RECENT = 30  # días de actividad observada que cuentan para saber qué familias envía un cliente
+
+
+def missing_families(client, now=None):
+    """Familias de los equipos de un cliente que Wazuh 5 aún no interpreta: por fabricante, por Zenarmor y por los
+    motores que sus equipos han enviado de verdad en los últimos días (p. ej. ClamAV)."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from .models import Device, FeedBucket
+    now = now or timezone.now()
+    devices = Device.objects.filter(site__client=client, active=True, site__active=True)
+    missing = {str(d.vendor) for d in devices if str(d.vendor) in ('unifi', 'hillstone')}
+    missing |= {'zenarmor' for d in devices if d.zenarmor_enabled}
+    seen = FeedBucket.objects.filter(device__in=devices, hour__gte=now - timedelta(days=RECENT)).values_list('kind', flat=True).distinct()
+    missing |= {kind for kind in seen if kind not in SUPPORTED_ENGINES}
+    return sorted(missing)
+
+
+def urgent_query(sources, start, end, size, after=None):
+    """Candidatos a aviso urgente en Wazuh 5: detecciones de seguridad (eventos) y findings de nivel alto o crítico.
+    Un mismo evento puede llegar dos veces (evento y finding): el aviso se deduplica por `wazuh.event.id`."""
+    body = {'size': size, 'track_total_hits': False,
+            'query': {'bool': {'filter': [{'terms': {'wazuh.protocol.location': [remote_file(s) for s in sources]}},
+                                          {'range': {'@timestamp': {'gte': start, 'lt': end}}}],
+                               'should': [security_filter(), level_filter(12)], 'minimum_should_match': 1}},
+            'sort': [{'@timestamp': 'asc'}, {'wazuh.event.id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}]}
+    if after:
+        body['search_after'] = after
+    return body
+
+
+URGENT_INDICES = f'{INDICES[5]},{FINDINGS}'

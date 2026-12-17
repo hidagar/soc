@@ -54,6 +54,14 @@ def collect(now=None, search=None):
     from .source_ownership import owns_at
     from .urgent_alerts import _ip, _source_owners
     now = now or timezone.now()
+    from django.conf import settings as django_settings
+    if getattr(django_settings, 'SOC_WAZUH_VERSION', 4) == 5:
+        # Las caídas solo las cuenta UniFi, que Wazuh 5 aún no interpreta (M22, 22.2): sin UniFi no hay nada que leer;
+        # con UniFi, un error visible del trabajo en lugar de «sin caídas» sin comprobar (invariante 4).
+        from .models import Device
+        if Device.objects.filter(vendor='unifi', active=True, site__active=True).exists():
+            raise ValueError('Conexión a Internet con Wazuh 5: falta el decodificador de UniFi (M22, entrega 22.2); no se registran caídas.')
+        return 0
     state = WorkerState.objects.filter(name=STATE).first()
     cursor = parse_datetime((state.details if state else {}).get('cursor') or '')
     start = (cursor - OVERLAP) if cursor else now - BACKFILL
