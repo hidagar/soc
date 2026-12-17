@@ -7,7 +7,9 @@
 #
 # Crea en el indexador (API de seguridad, con el certificado de administración de esta VM, como los scripts de Wazuh):
 # - el usuario interno `soc_portal_reader` con una contraseña aleatoria que no se muestra;
-# - el rol `soc_portal_reader`: solo lectura de wazuh-alerts-* y wazuh-states-vulnerabilities-*;
+# - el rol `soc_portal_reader`: solo lectura de wazuh-alerts-* y wazuh-states-vulnerabilities-* y, para Wazuh 5
+#   (M22), de wazuh-events-v5-*, wazuh-findings-v5-* y wazuh-states-sca-* (en un indexador 4.x no existen y no
+#   cambian nada); nada del catálogo de contenido ni del inventario;
 # y guarda usuario y contraseña en /etc/soc-portal/indexer-reader.json (root:socportal, 0640), que lee el portal
 # (SOC_INDEXER_READER_FILE). La contraseña va al indexador desde un archivo temporal privado, nunca en la línea de
 # órdenes. Si el archivo ya existe, no cambia nada: para rotar la contraseña, borrarlo antes a propósito.
@@ -68,7 +70,7 @@ apply() {
   api -X PUT "$URL/_plugins/_security/api/internalusers/$NAME" -H 'Content-Type: application/json' \
     --data-binary "@$tmp/user.json" >/dev/null
   api -X PUT "$URL/_plugins/_security/api/roles/$NAME" -H 'Content-Type: application/json' \
-    -d '{"index_permissions":[{"index_patterns":["wazuh-alerts-*","wazuh-states-vulnerabilities-*"],"allowed_actions":["read"]}]}' >/dev/null
+    -d '{"index_permissions":[{"index_patterns":["wazuh-alerts-*","wazuh-states-vulnerabilities-*","wazuh-events-v5-*","wazuh-findings-v5-*","wazuh-states-sca-*"],"allowed_actions":["read"]}]}' >/dev/null
   api -X PUT "$URL/_plugins/_security/api/rolesmapping/$NAME" -H 'Content-Type: application/json' \
     -d "{\"users\":[\"$NAME\"]}" >/dev/null
   printf '{"username":"%s","password":"%s"}\n' "$NAME" "$password" > "$tmp/reader.json"

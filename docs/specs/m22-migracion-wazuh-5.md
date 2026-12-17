@@ -119,7 +119,7 @@ Quedan para 22.6, como dice la tabla de entregas: la proyección por cliente, lo
 - **Decodificadores:** solo campos ECS. Lo del fabricante va a `rule.category`, `rule.name`, `rule.id`, `event.code`, `event.reason`, `event.severity`, `event.provider`, `log.level` y `tags`, y `core/wazuh5.py` lo devuelve a la forma de los decodificadores de Wazuh 4 (`data.unifi.*`, `data.hillstone.*`, el JSON de Zenarmor). La interpretación sigue siendo una sola (invariante 4).
 - **Acción:** `event.type` (`denied`/`allowed`) sale del vocabulario de Wazuh 4 (`event_contract.ACTION_VALUES`); una acción fuera de él se queda sin `event.type`, es decir, desconocida. En Hillstone, IP, puerto y acción solo salen del registro Threat@FLOW completo, con el mismo patrón que el decodificador de Wazuh 4.
 - **Raíz propia:** el espacio propio necesita su propio decodificador raíz. Solo acepta líneas de nuestras familias: si aceptara cualquiera, cada evento de Suricata o SSH se guardaría dos veces (visto en el laboratorio).
-- **Reglas:** ocho reglas, una por regla de Wazuh 4 de nivel 3 o más, **excluyentes** dentro de cada familia, como en Wazuh 4 (una alerta por evento): un evento da como mucho un finding y el informe no lo cuenta dos veces. Niveles según la tabla de `wazuh5.LEVELS` (3 → `informational`, 5 → `low`, 8 → `medium`). Los niveles 10 de Wazuh 4 pasan a `medium` y no a `high`, para no volver urgente lo que no lo era (urgente es nivel 12 o más). Los valores se comparan distinguiendo mayúsculas: se listan las grafías vistas.
+- **Reglas:** siete reglas (dos de UniFi, dos de Hillstone y tres de Zenarmor; en la primera redacción ponía ocho por un recuento erróneo), que equivalen a las reglas de Wazuh 4 de nivel 3 o más, **excluyentes** dentro de cada familia, como en Wazuh 4 (una alerta por evento): un evento da como mucho un finding y el informe no lo cuenta dos veces. Niveles según la tabla de `wazuh5.LEVELS` (3 → `informational`, 5 → `low`, 8 → `medium`). Los niveles 10 de Wazuh 4 pasan a `medium` y no a `high`, para no volver urgente lo que no lo era (urgente es nivel 12 o más). Los valores se comparan distinguiendo mayúsculas: se listan las grafías vistas.
 - **Detector:** una regla del espacio propio **no se evalúa hasta que un detector incluye su integración**, y promoverla no lo crea. Un detector por integración, con `POST /_plugins/_security_analytics/detectors` (`detector_type` = título de la integración, índice `wazuh-events-v5-network-activity`, `custom_rules` con los identificadores de las reglas en el Content Manager). Con él, los findings llegan a `wazuh-findings-v5-network-activity` en uno o dos minutos.
 - **Sincronización:** el gestor recoge los cambios del espacio propio cada **6 minutos**. Una línea que llega antes procesa con los decodificadores anteriores. La carga y la comprobación de que el contenido y los detectores están activos son de 22.6.
 - **Resultado en el laboratorio:** cada familia se guarda una vez, con la acción de Wazuh 4. Los siete casos de las reglas (amenaza, aviso de administración, evento crítico, caída, Hillstone de evento y de red, Zenarmor sin etiquetas) dan el finding esperado o ninguno.
@@ -158,6 +158,19 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
 - **Vulnerabilidades:** el índice `wazuh-states-vulnerabilities-*` tiene los mismos campos que en 4.14 salvo el agente, que pasa a `wazuh.agent.id`. El agente del laboratorio no tiene vulnerabilidades detectadas (con el catálogo de 433.143 cargado), así que se comprueba con el mapeo del índice, no con una fila real.
 - **Pendiente (segunda parte):** los eventos de Windows (Defender, 4625, 4740, 4624), que necesitan un equipo Windows con agente 5.0 en el laboratorio (decidido el 17/12: se espera a tenerlo, en lugar de usar solo muestras de logtest), y los cambios de la integridad de archivos. Tras modificar archivos vigilados y analizar, Wazuh 5.0 no guardó eventos ni estados nuevos en el laboratorio. Hasta entonces, con Wazuh 5 esos dos flujos dan un aviso en Salud del SOC en lugar de «sin datos».
 - **Pendiente (tercera parte):** agentes de los clientes a 5.0, grupos y configuración centralizada, y la etiqueta `soc.cliente` que propone el cliente de un agente nuevo.
+
+**22.6, primera parte (17/12/2026): contenido propio, detectores y lector.** Lo que en 22.2 se cargaba con un script del laboratorio pasa al SOC:
+- **`core/wazuh5_loader.py` y `manage.py wazuh5_contenido --comprobar|--aplicar`** (root, certificado de administración del indexador; nunca desde una vista):
+  - compara el espacio propio, el que procesa los eventos, con el repositorio: integraciones, decodificadores, reglas, raíz de la política y un detector activo por integración con todas sus reglas;
+  - solo escribe lo que difiere: en el borrador, luego la raíz, después promueve borrador → prueba → propio y crea o actualiza los detectores;
+  - un rechazo del Content Manager detiene la carga antes de promover.
+- **Probado en el laboratorio:**
+  - sin nada que hacer, no cambia nada;
+  - un detector borrado se detecta y se vuelve a crear;
+  - una regla nueva se aplica, se promueve y se revierte sin diferencias.
+- **Salud del SOC** lo comprueba cada 30 minutos con Wazuh 5 y abre un aviso crítico con lo que falta y cómo aplicarlo. Si no puede leerlo, también avisa.
+- **Lector del indexador:** su rol lee además `wazuh-events-v5-*`, `wazuh-findings-v5-*` y `wazuh-states-sca-*` (comprobado en el laboratorio). No lee el catálogo de contenido ni el inventario.
+- **Sigue en 22.6:** rutas, servicios, copias y recuperación; proyección por cliente; paneles y SSO; scripts de actualización.
 
 ## Datos
 

@@ -272,6 +272,32 @@ def dispatch(no_notify=False):
     if failed:raise RuntimeError('No se pudieron iniciar todos los trabajos.')
     return count
 
+CONTENT_EVERY=timedelta(minutes=30)
+
+def wazuh5_content_health(now):
+    """Wazuh 5 (M22, 22.6): sin el contenido propio y sus detectores, UniFi, Hillstone y Zenarmor se pierden o no
+    dan findings. Se comprueba cada 30 minutos; un fallo es un aviso, nunca «sin detecciones» (invariante 4)."""
+    from django.conf import settings
+    from .models import OperationalIssue
+    from .operations import set_issue
+    key='platform:wazuh5-content'
+    if getattr(settings,'SOC_WAZUH_VERSION',4)!=5:
+        return
+    state=WorkerState.objects.filter(pk='wazuh5-content').first()
+    if state and state.last_run_at and now-state.last_run_at<CONTENT_EVERY:
+        return
+    from .wazuh5_loader import problems
+    try:
+        bad=problems()
+    except (OSError,ValueError,RuntimeError,KeyError):
+        bad=['No se pudo leer el contenido del indexador con el certificado de administración.']
+    WorkerState.objects.update_or_create(pk='wazuh5-content',defaults={'last_run_at':now,'details':{'problems':len(bad)}})
+    if bad:
+        set_issue(key,'Contenido propio de Wazuh 5 incompleto',severity='critical',
+            details=(' '.join(bad[:3])+' Ejecutar manage.py wazuh5_contenido --aplicar.')[:900],now=now)
+    else:
+        OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
+
 def check_health(now=None):
     from .models import OperationalIssue
     from .operations import set_issue
@@ -289,6 +315,7 @@ def check_health(now=None):
             or bool(row.error) or (row.details.get('running') and row.last_run_at and now-row.last_run_at>timedelta(seconds=BUDGET+60)))
         if bad:set_issue(key,'Trabajo pendiente de revisión: '+label,details='Revisar la fecha de éxito, duración y reintentos en Salud del SOC.',now=now)
         else:OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
+    wazuh5_content_health(now)
     # Device-scoped queue incidents remain visible to the corresponding team.
     from .models import SecureLogChannel
     for channel in SecureLogChannel.objects.select_related('device').all():

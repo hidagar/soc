@@ -36,6 +36,7 @@ Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo 
 | SOC_PORTAL_EXTRA_SYSLOG_IPS | IPs adicionales separadas por comas | Opciones de transición, no reconocimiento automático de clientes. |
 | SOC_INDEXER_READER_FILE | Ruta JSON privada | `username` y `password` del reader, fuera de Git. |
 | SOC_INDEXER_CA | Ruta a CA privada del indexador | Se exige validación del servidor. |
+| SOC_INDEXER_ADMIN_URL | URL del indexador para el certificado de administración (por defecto `https://127.0.0.1:9200`) | Solo trabajos root y ensayos de laboratorio (p. ej. `manage.py wazuh5_contenido`). No cambia el certificado ni la verificación TLS. |
 | SOC_PORTAL_TRUSTED_PROXIES | IPs de proxies separadas por comas | Por defecto `127.0.0.1,::1`. Solo desde ellas se acepta `X-Real-IP` para el límite de login por IP. |
 | SOC_PORTAL_LOGIN_IP_LIMIT | Entero | Fallos de contraseña por IP en 15 minutos (30 por defecto). |
 | SOC_PORTAL_HEARTBEAT_URL | URL HTTPS sin credenciales | Latido saliente para un monitor exterior (p. ej. Healthchecks.io): cada 5 minutos si el SOC está sano y `<URL>/fail` si no. Vacía, sin latido. Véase [operación](operations.md#monitor-exterior). |

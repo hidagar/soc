@@ -1,0 +1,1665 @@
+{
+ "_origen": "Documentos reales del catálogo del Content Manager y de Security Analytics de Wazuh 5.0.0 con el contenido propio cargado por core/wazuh5_loader (laboratorio, 17/12/2026). Solo lo nuestro (soc-*) y la política de cada espacio.",
+ "detectors": [
+  {
+   "_id": "aXgghKIB1ki8NWLhm8_C",
+   "_source": {
+    "detector": {
+     "detector_type": "soc-unifi",
+     "enabled": true,
+     "inputs": [
+      {
+       "detector_input": {
+        "custom_rules": [
+         {
+          "id": "525979cb-b1b0-4c39-9537-75252f4720f1"
+         },
+         {
+          "id": "3dc1b90a-abd0-4206-a01e-0803116fbf93"
+         }
+        ],
+        "description": "Detector del Centro SOC para soc-unifi",
+        "indices": [
+         "wazuh-events-v5-network-activity"
+        ],
+        "pre_packaged_rules": []
+       }
+      }
+     ],
+     "name": "soc-unifi"
+    }
+   }
+  },
+  {
+   "_id": "iBZOhaIBQqAWXJa4kWJD",
+   "_source": {
+    "detector": {
+     "detector_type": "soc-zenarmor",
+     "enabled": true,
+     "inputs": [
+      {
+       "detector_input": {
+        "custom_rules": [
+         {
+          "id": "6bfe87c3-1479-4f10-a7ff-375cbb4ed17e"
+         },
+         {
+          "id": "b53f7b05-dee2-4bc9-b446-4ed3af8f5e7f"
+         },
+         {
+          "id": "cc7f7a32-834c-4a0a-b90c-9eda95bda761"
+         }
+        ],
+        "description": "Detector del Centro SOC para soc-zenarmor",
+        "indices": [
+         "wazuh-events-v5-network-activity"
+        ],
+        "pre_packaged_rules": []
+       }
+      }
+     ],
+     "name": "soc-zenarmor"
+    }
+   }
+  },
+  {
+   "_id": "F3gchKIB1ki8NWLh-c9z",
+   "_source": {
+    "detector": {
+     "detector_type": "soc-hillstone",
+     "enabled": true,
+     "inputs": [
+      {
+       "detector_input": {
+        "custom_rules": [
+         {
+          "id": "a8480024-1da9-49bb-a99e-1d1bad90b712"
+         },
+         {
+          "id": "78642da0-eb77-4152-a116-1f4a4f91a6ab"
+         }
+        ],
+        "description": "Detector del Centro SOC para soc-hillstone",
+        "indices": [
+         "wazuh-events-v5-network-activity"
+        ],
+        "pre_packaged_rules": []
+       }
+      }
+     ],
+     "name": "soc-hillstone"
+    }
+   }
+  }
+ ],
+ "spaces": {
+  "custom": {
+   "decoders": [
+    {
+     "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|\")",
+     "enabled": true,
+     "id": "dd517bb2-5980-41c3-ab1c-2e5180db7932",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:06Z",
+      "description": "Cabecera CEF de UniFi: identificador y nombre del evento, categoría, acción, IP y puertos, firma IPS y riesgo.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi Network CEF"
+     },
+     "name": "decoder/soc-unifi/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Ubiquiti"
+        },
+        {
+         "observer.product": "UniFi Network"
+        },
+        {
+         "_cef": "regex_extract($event.original, 'CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|(.*)$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "event.code": "regex_extract($_cef, '^[^|]*\\\\|([^|]*)\\\\|')"
+        },
+        {
+         "event.reason": "regex_extract($_cef, '^[^|]*\\\\|[^|]*\\\\|([^|]*)\\\\|')"
+        },
+        {
+         "_sev": "regex_extract($_cef, '^(?:[^|]*\\\\|){3}([0-9]+)\\\\|')"
+        },
+        {
+         "_ext": "regex_extract($_cef, '^(?:[^|]*\\\\|){4}(.*)$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "rule.category": "regex_extract($_ext, '(?:^| )UNIFIcategory=(\\\\S+)')"
+        },
+        {
+         "event.action": "regex_extract($_ext, '(?:^| )act=(\\\\S+)')"
+        },
+        {
+         "source.ip": "regex_extract($_ext, '(?:^| )src=(\\\\S+)')"
+        },
+        {
+         "destination.ip": "regex_extract($_ext, '(?:^| )dst=(\\\\S+)')"
+        },
+        {
+         "_spt": "regex_extract($_ext, '(?:^| )spt=(\\\\S+)')"
+        },
+        {
+         "_dpt": "regex_extract($_ext, '(?:^| )dpt=(\\\\S+)')"
+        },
+        {
+         "_proto": "regex_extract($_ext, '(?:^| )proto=(\\\\S+)')"
+        },
+        {
+         "rule.name": "regex_extract($_ext, '(?:^| )UNIFIipsSignature=(.*?)(?: [A-Za-z][A-Za-z0-9]*=|$)')"
+        },
+        {
+         "rule.id": "regex_extract($_ext, '(?:^| )UNIFIipsSignatureId=(\\\\S+)')"
+        },
+        {
+         "log.level": "regex_extract($_ext, '(?:^| )UNIFIrisk=(\\\\S+)')"
+        },
+        {
+         "event.provider": "regex_extract($_ext, '(?:^| )UNIFIsubCategory=(\\\\S+)')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_sev": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "event.severity": "parse_long($_sev)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_spt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "source.port": "parse_long($_spt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dpt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dpt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_proto": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "network.transport": "lowercase($_proto)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "event.action": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_action_l": "lowercase($event.action)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:blocked|block|drop|dropped|deny|denied)$\")",
+       "map": [
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:allowed|allow|alert)$\")",
+       "map": [
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"HillstoneNetworks#[A-Za-z-]+@[^:]+:\")",
+     "enabled": true,
+     "id": "43865a43-983f-40f5-a89b-d9b04da81fb7",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Categoría, código y mensaje del registro de StoneOS, y lo básico de Threat@FLOW (IP, puerto, acción). El significado completo lo calcula el Centro SOC con el mensaje (hillstone_events.flow).",
+      "modified": "2026-12-17T13:20:19Z",
+      "supports": [],
+      "title": "Hillstone StoneOS"
+     },
+     "name": "decoder/soc-hillstone/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Hillstone"
+        },
+        {
+         "observer.product": "StoneOS"
+        },
+        {
+         "rule.category": "regex_extract($event.original, 'HillstoneNetworks#([A-Za-z-]+)@')"
+        },
+        {
+         "event.code": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@([^:]+):')"
+        },
+        {
+         "message": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@[^:]+:\\\\s*(.*)$')"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($event.original, \"(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),\")",
+       "map": [
+        {
+         "source.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "destination.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "_dpt": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "event.action": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*([^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dpt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dpt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "event.action": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_action_l": "lowercase($event.action)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:drop|dropped|deny|denied|blocked|block|block\\\\-ip|reset|reset\\\\-conn)$\")",
+       "map": [
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:allow|allowed|alarm|log\\\\-only|log\\\\ only)$\")",
+       "map": [
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+     "enabled": true,
+     "id": "f1fbea4e-65e4-4e77-a7a4-81a54dab9031",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "JSON de Zenarmor: origen, destino, puerto, etiquetas de seguridad, amenaza y si se bloqueó. Admite la cabecera clásica y la de fecha ISO.",
+      "modified": "2026-12-17T13:20:21Z",
+      "supports": [],
+      "title": "Zenarmor"
+     },
+     "name": "decoder/soc-zenarmor/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Zenarmor"
+        },
+        {
+         "observer.product": "Zenarmor"
+        },
+        {
+         "_json": "regex_extract($event.original, 'data=\\\\s*(\\\\{.*\\\\})\\\\s*$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "_z": "parse_json($_json)"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "source.ip": "$_z.ip_src_saddr"
+        },
+        {
+         "destination.ip": "$_z.ip_dst_saddr"
+        },
+        {
+         "_dport": "$_z.ip_dst_port"
+        },
+        {
+         "tags": "$_z.security_tags"
+        },
+        {
+         "rule.name": "$_z.threat_name"
+        },
+        {
+         "rule.category": "$_z.security_category"
+        },
+        {
+         "_blocked": "$_z.is_blocked"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dport": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_dport_s": "to_string($_dport)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dport_s": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dport_s)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_blocked": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_blocked_s": "to_string($_blocked)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_blocked_s, \"^(?i:1|true)$\")",
+       "map": [
+        {
+         "event.action": "blocked"
+        },
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_blocked_s, \"^(?i:0|false)$\")",
+       "map": [
+        {
+         "event.action": "allowed"
+        },
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\||HillstoneNetworks#[A-Za-z-]+@[^:]+:|zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+     "enabled": true,
+     "id": "86cab08a-d040-43b8-a56a-77cb3f9e2366",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:47:56Z",
+      "description": "Raíz de los decodificadores propios. Solo acepta líneas de nuestras familias (UniFi, Hillstone, Zenarmor): cualquier otra la interpreta el contenido estándar de Wazuh y no se duplica aquí. Toma el nombre del equipo de la cabecera Syslog.",
+      "modified": "2026-12-17T14:46:19Z",
+      "supports": [],
+      "title": "Raíz del Centro SOC"
+     },
+     "name": "decoder/soc-root/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "_soc_host": "regex_extract($event.original, '^(?:<\\\\d+>)?(?:\\\\d+ )?(?:[A-Z][a-z]{2} +\\\\d+ \\\\d{2}:\\\\d{2}:\\\\d{2}|\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\S+) (\\\\S+) ')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_soc_host": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "host.hostname": "$_soc_host"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "integrations": [
+    {
+     "category": "network-activity",
+     "decoders": [
+      "dd517bb2-5980-41c3-ab1c-2e5180db7932"
+     ],
+     "enabled": true,
+     "id": "3f4a4c54-8949-4cd8-92a6-8990acd1d839",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:06Z",
+      "description": "UniFi Network por Syslog en formato CEF (Activity Logging), como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:16Z",
+      "supports": [],
+      "title": "soc-unifi"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "525979cb-b1b0-4c39-9537-75252f4720f1",
+      "3dc1b90a-abd0-4206-a01e-0803116fbf93"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "43865a43-983f-40f5-a89b-d9b04da81fb7"
+     ],
+     "enabled": true,
+     "id": "594ce1e8-ecf3-4d04-925b-7851f4552996",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Hillstone StoneOS por Syslog (HillstoneNetworks#Categoría@Código), como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:18Z",
+      "supports": [],
+      "title": "soc-hillstone"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "a8480024-1da9-49bb-a99e-1d1bad90b712",
+      "78642da0-eb77-4152-a116-1f4a4f91a6ab"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "f1fbea4e-65e4-4e77-a7a4-81a54dab9031"
+     ],
+     "enabled": true,
+     "id": "2b2dcb17-10ef-4788-9909-d5bd3ae4622a",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Zenarmor (Sensei) por Syslog con su JSON, como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:20Z",
+      "supports": [],
+      "title": "soc-zenarmor"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "b53f7b05-dee2-4bc9-b446-4ed3af8f5e7f",
+      "6bfe87c3-1479-4f10-a7ff-375cbb4ed17e",
+      "cc7f7a32-834c-4a0a-b90c-9eda95bda761"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "86cab08a-d040-43b8-a56a-77cb3f9e2366"
+     ],
+     "enabled": true,
+     "id": "d87c7183-aa91-49b0-9faa-0cd18a785f49",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:47:55Z",
+      "description": "Raíz del espacio propio del Centro SOC: recibe las líneas de UniFi, Hillstone y Zenarmor.",
+      "modified": "2026-12-17T14:46:18Z",
+      "supports": [],
+      "title": "soc-base"
+     },
+     "mode": "user-managed",
+     "rules": []
+    }
+   ],
+   "policies": [
+    {
+     "enabled": true,
+     "id": "4a2bbfac-1235-37ba-ac04-0cefe3ecace0",
+     "index_unclassified_events": false,
+     "root_decoder": "86cab08a-d040-43b8-a56a-77cb3f9e2366"
+    }
+   ],
+   "rules": [
+    {
+     "detection": {
+      "admin": {
+       "event.provider": "Admin",
+       "rule.category": "System"
+      },
+      "audit": {
+       "rule.category": "Audit"
+      },
+      "condition": "selection and (security or critical)",
+      "critical": {
+       "event.severity": [
+        8,
+        9,
+        10
+       ]
+      },
+      "security": {
+       "rule.category": "Security"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-unifi"
+      }
+     },
+     "enabled": true,
+     "id": "525979cb-b1b0-4c39-9537-75252f4720f1",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-unifi"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:34Z",
+      "description": "Equivale a las reglas 111102, 111103 y 111104 de Wazuh 4 (nivel 8 y 10): categoría Security o severidad CEF de 8 a 10.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi: detección de seguridad o evento crítico"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "admin": {
+       "event.provider": "Admin",
+       "rule.category": "System"
+      },
+      "audit": {
+       "rule.category": "Audit"
+      },
+      "condition": "selection and (audit or admin) and not security and not critical",
+      "critical": {
+       "event.severity": [
+        8,
+        9,
+        10
+       ]
+      },
+      "security": {
+       "rule.category": "Security"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-unifi"
+      }
+     },
+     "enabled": true,
+     "id": "3dc1b90a-abd0-4206-a01e-0803116fbf93",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-unifi"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:35Z",
+      "description": "Equivale a las reglas 111101 y 111105 de Wazuh 4 (nivel 3), salvo que el evento sea de seguridad o crítico.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi: auditoría o actividad de administración"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "condition": "selection and threat",
+      "network": {
+       "rule.category": "Network"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-hillstone"
+      },
+      "threat": {
+       "rule.category": [
+        "Threat",
+        "THREAT",
+        "threat"
+       ]
+      }
+     },
+     "enabled": true,
+     "id": "a8480024-1da9-49bb-a99e-1d1bad90b712",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-hillstone"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:04:17Z",
+      "description": "Equivale a la regla 110602 de Wazuh 4 (nivel 8): categoría Threat.",
+      "modified": "2026-12-17T13:20:19Z",
+      "supports": [],
+      "title": "Hillstone: amenaza detectada"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "condition": "selection and not threat and not network",
+      "network": {
+       "rule.category": "Network"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-hillstone"
+      },
+      "threat": {
+       "rule.category": [
+        "Threat",
+        "THREAT",
+        "threat"
+       ]
+      }
+     },
+     "enabled": true,
+     "id": "78642da0-eb77-4152-a116-1f4a4f91a6ab",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-hillstone"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:37Z",
+      "description": "Equivale a la regla 110600 de Wazuh 4 (nivel 3): cualquier categoría salvo Network (110601, nivel 0) y Threat (la regla anterior).",
+      "modified": "2026-12-17T18:41:05Z",
+      "supports": [],
+      "title": "Hillstone: evento registrado"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "decided and security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "b53f7b05-dee2-4bc9-b446-4ed3af8f5e7f",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a las reglas 110102 y 110105 de Wazuh 4 (nivel 8 y 10): etiquetas de seguridad, bloqueada o no.",
+      "modified": "2026-12-17T13:20:21Z",
+      "supports": [],
+      "title": "Zenarmor: categoría de seguridad"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "blocked and not security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "6bfe87c3-1479-4f10-a7ff-375cbb4ed17e",
+     "level": "low",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a la regla 110101 de Wazuh 4 (nivel 5): bloqueada sin etiquetas de seguridad.",
+      "modified": "2026-12-17T13:20:22Z",
+      "supports": [],
+      "title": "Zenarmor: conexión bloqueada"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "allowed and not security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "cc7f7a32-834c-4a0a-b90c-9eda95bda761",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a la regla 110103 de Wazuh 4 (nivel 3): permitida sin etiquetas de seguridad.",
+      "modified": "2026-12-17T13:20:22Z",
+      "supports": [],
+      "title": "Zenarmor: conexión registrada"
+     },
+     "status": "stable"
+    }
+   ]
+  },
+  "draft": {
+   "decoders": [
+    {
+     "check": "regex_match($event.original, \"zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+     "enabled": true,
+     "id": "f1fbea4e-65e4-4e77-a7a4-81a54dab9031",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "JSON de Zenarmor: origen, destino, puerto, etiquetas de seguridad, amenaza y si se bloqueó. Admite la cabecera clásica y la de fecha ISO.",
+      "modified": "2026-12-17T13:20:21Z",
+      "supports": [],
+      "title": "Zenarmor"
+     },
+     "name": "decoder/soc-zenarmor/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Zenarmor"
+        },
+        {
+         "observer.product": "Zenarmor"
+        },
+        {
+         "_json": "regex_extract($event.original, 'data=\\\\s*(\\\\{.*\\\\})\\\\s*$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "_z": "parse_json($_json)"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "source.ip": "$_z.ip_src_saddr"
+        },
+        {
+         "destination.ip": "$_z.ip_dst_saddr"
+        },
+        {
+         "_dport": "$_z.ip_dst_port"
+        },
+        {
+         "tags": "$_z.security_tags"
+        },
+        {
+         "rule.name": "$_z.threat_name"
+        },
+        {
+         "rule.category": "$_z.security_category"
+        },
+        {
+         "_blocked": "$_z.is_blocked"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dport": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_dport_s": "to_string($_dport)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dport_s": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dport_s)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_blocked": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_blocked_s": "to_string($_blocked)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_blocked_s, \"^(?i:1|true)$\")",
+       "map": [
+        {
+         "event.action": "blocked"
+        },
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_blocked_s, \"^(?i:0|false)$\")",
+       "map": [
+        {
+         "event.action": "allowed"
+        },
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"HillstoneNetworks#[A-Za-z-]+@[^:]+:\")",
+     "enabled": true,
+     "id": "43865a43-983f-40f5-a89b-d9b04da81fb7",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Categoría, código y mensaje del registro de StoneOS, y lo básico de Threat@FLOW (IP, puerto, acción). El significado completo lo calcula el Centro SOC con el mensaje (hillstone_events.flow).",
+      "modified": "2026-12-17T13:20:19Z",
+      "supports": [],
+      "title": "Hillstone StoneOS"
+     },
+     "name": "decoder/soc-hillstone/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Hillstone"
+        },
+        {
+         "observer.product": "StoneOS"
+        },
+        {
+         "rule.category": "regex_extract($event.original, 'HillstoneNetworks#([A-Za-z-]+)@')"
+        },
+        {
+         "event.code": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@([^:]+):')"
+        },
+        {
+         "message": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@[^:]+:\\\\s*(.*)$')"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($event.original, \"(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),\")",
+       "map": [
+        {
+         "source.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "destination.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "_dpt": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        },
+        {
+         "event.action": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*([^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dpt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dpt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "event.action": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_action_l": "lowercase($event.action)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:drop|dropped|deny|denied|blocked|block|block\\\\-ip|reset|reset\\\\-conn)$\")",
+       "map": [
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:allow|allowed|alarm|log\\\\-only|log\\\\ only)$\")",
+       "map": [
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|\")",
+     "enabled": true,
+     "id": "dd517bb2-5980-41c3-ab1c-2e5180db7932",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:06Z",
+      "description": "Cabecera CEF de UniFi: identificador y nombre del evento, categoría, acción, IP y puertos, firma IPS y riesgo.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi Network CEF"
+     },
+     "name": "decoder/soc-unifi/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "event.kind": "event"
+        },
+        {
+         "observer.vendor": "Ubiquiti"
+        },
+        {
+         "observer.product": "UniFi Network"
+        },
+        {
+         "_cef": "regex_extract($event.original, 'CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|(.*)$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "event.code": "regex_extract($_cef, '^[^|]*\\\\|([^|]*)\\\\|')"
+        },
+        {
+         "event.reason": "regex_extract($_cef, '^[^|]*\\\\|[^|]*\\\\|([^|]*)\\\\|')"
+        },
+        {
+         "_sev": "regex_extract($_cef, '^(?:[^|]*\\\\|){3}([0-9]+)\\\\|')"
+        },
+        {
+         "_ext": "regex_extract($_cef, '^(?:[^|]*\\\\|){4}(.*)$')"
+        }
+       ]
+      },
+      {
+       "map": [
+        {
+         "rule.category": "regex_extract($_ext, '(?:^| )UNIFIcategory=(\\\\S+)')"
+        },
+        {
+         "event.action": "regex_extract($_ext, '(?:^| )act=(\\\\S+)')"
+        },
+        {
+         "source.ip": "regex_extract($_ext, '(?:^| )src=(\\\\S+)')"
+        },
+        {
+         "destination.ip": "regex_extract($_ext, '(?:^| )dst=(\\\\S+)')"
+        },
+        {
+         "_spt": "regex_extract($_ext, '(?:^| )spt=(\\\\S+)')"
+        },
+        {
+         "_dpt": "regex_extract($_ext, '(?:^| )dpt=(\\\\S+)')"
+        },
+        {
+         "_proto": "regex_extract($_ext, '(?:^| )proto=(\\\\S+)')"
+        },
+        {
+         "rule.name": "regex_extract($_ext, '(?:^| )UNIFIipsSignature=(.*?)(?: [A-Za-z][A-Za-z0-9]*=|$)')"
+        },
+        {
+         "rule.id": "regex_extract($_ext, '(?:^| )UNIFIipsSignatureId=(\\\\S+)')"
+        },
+        {
+         "log.level": "regex_extract($_ext, '(?:^| )UNIFIrisk=(\\\\S+)')"
+        },
+        {
+         "event.provider": "regex_extract($_ext, '(?:^| )UNIFIsubCategory=(\\\\S+)')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_sev": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "event.severity": "parse_long($_sev)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_spt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "source.port": "parse_long($_spt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_dpt": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "destination.port": "parse_long($_dpt)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_proto": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "network.transport": "lowercase($_proto)"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "event.action": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "_action_l": "lowercase($event.action)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:blocked|block|drop|dropped|deny|denied)$\")",
+       "map": [
+        {
+         "event.type": "array_append(denied)"
+        }
+       ]
+      },
+      {
+       "check": "regex_match($_action_l, \"^(?:allowed|allow|alert)$\")",
+       "map": [
+        {
+         "event.type": "array_append(allowed)"
+        }
+       ]
+      }
+     ],
+     "parents": [
+      "decoder/soc-root/0"
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\||HillstoneNetworks#[A-Za-z-]+@[^:]+:|zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+     "enabled": true,
+     "id": "86cab08a-d040-43b8-a56a-77cb3f9e2366",
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:47:56Z",
+      "description": "Raíz de los decodificadores propios. Solo acepta líneas de nuestras familias (UniFi, Hillstone, Zenarmor): cualquier otra la interpreta el contenido estándar de Wazuh y no se duplica aquí. Toma el nombre del equipo de la cabecera Syslog.",
+      "modified": "2026-12-17T14:46:19Z",
+      "supports": [],
+      "title": "Raíz del Centro SOC"
+     },
+     "name": "decoder/soc-root/0",
+     "normalize": [
+      {
+       "map": [
+        {
+         "_soc_host": "regex_extract($event.original, '^(?:<\\\\d+>)?(?:\\\\d+ )?(?:[A-Z][a-z]{2} +\\\\d+ \\\\d{2}:\\\\d{2}:\\\\d{2}|\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\S+) (\\\\S+) ')"
+        }
+       ]
+      },
+      {
+       "check": [
+        {
+         "_soc_host": "exists()"
+        }
+       ],
+       "map": [
+        {
+         "host.hostname": "$_soc_host"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "integrations": [
+    {
+     "category": "network-activity",
+     "decoders": [
+      "f1fbea4e-65e4-4e77-a7a4-81a54dab9031"
+     ],
+     "enabled": true,
+     "id": "2b2dcb17-10ef-4788-9909-d5bd3ae4622a",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Zenarmor (Sensei) por Syslog con su JSON, como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:20Z",
+      "supports": [],
+      "title": "soc-zenarmor"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "b53f7b05-dee2-4bc9-b446-4ed3af8f5e7f",
+      "6bfe87c3-1479-4f10-a7ff-375cbb4ed17e",
+      "cc7f7a32-834c-4a0a-b90c-9eda95bda761"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "43865a43-983f-40f5-a89b-d9b04da81fb7"
+     ],
+     "enabled": true,
+     "id": "594ce1e8-ecf3-4d04-925b-7851f4552996",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:07Z",
+      "description": "Hillstone StoneOS por Syslog (HillstoneNetworks#Categoría@Código), como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:18Z",
+      "supports": [],
+      "title": "soc-hillstone"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "a8480024-1da9-49bb-a99e-1d1bad90b712",
+      "78642da0-eb77-4152-a116-1f4a4f91a6ab"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "dd517bb2-5980-41c3-ab1c-2e5180db7932"
+     ],
+     "enabled": true,
+     "id": "3f4a4c54-8949-4cd8-92a6-8990acd1d839",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:54:06Z",
+      "description": "UniFi Network por Syslog en formato CEF (Activity Logging), como lo interpreta el Centro SOC.",
+      "modified": "2026-12-17T13:20:16Z",
+      "supports": [],
+      "title": "soc-unifi"
+     },
+     "mode": "user-managed",
+     "rules": [
+      "525979cb-b1b0-4c39-9537-75252f4720f1",
+      "3dc1b90a-abd0-4206-a01e-0803116fbf93"
+     ]
+    },
+    {
+     "category": "network-activity",
+     "decoders": [
+      "86cab08a-d040-43b8-a56a-77cb3f9e2366"
+     ],
+     "enabled": true,
+     "id": "d87c7183-aa91-49b0-9faa-0cd18a785f49",
+     "kvdbs": [],
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T12:47:55Z",
+      "description": "Raíz del espacio propio del Centro SOC: recibe las líneas de UniFi, Hillstone y Zenarmor.",
+      "modified": "2026-12-17T14:46:18Z",
+      "supports": [],
+      "title": "soc-base"
+     },
+     "mode": "user-managed",
+     "rules": []
+    }
+   ],
+   "policies": [
+    {
+     "enabled": true,
+     "id": "4a2bbfac-1235-37ba-ac04-0cefe3ecace0",
+     "index_unclassified_events": false,
+     "root_decoder": "86cab08a-d040-43b8-a56a-77cb3f9e2366"
+    }
+   ],
+   "rules": [
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "decided and security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "b53f7b05-dee2-4bc9-b446-4ed3af8f5e7f",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a las reglas 110102 y 110105 de Wazuh 4 (nivel 8 y 10): etiquetas de seguridad, bloqueada o no.",
+      "modified": "2026-12-17T13:20:21Z",
+      "supports": [],
+      "title": "Zenarmor: categoría de seguridad"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "blocked and not security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "6bfe87c3-1479-4f10-a7ff-375cbb4ed17e",
+     "level": "low",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a la regla 110101 de Wazuh 4 (nivel 5): bloqueada sin etiquetas de seguridad.",
+      "modified": "2026-12-17T13:20:22Z",
+      "supports": [],
+      "title": "Zenarmor: conexión bloqueada"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "allowed": {
+       "event.type": "allowed",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "blocked": {
+       "event.type": "denied",
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "condition": "allowed and not security",
+      "decided": {
+       "event.type": [
+        "denied",
+        "allowed"
+       ],
+       "wazuh.integration.name": "soc-zenarmor"
+      },
+      "security": {
+       "tags": "*"
+      }
+     },
+     "enabled": true,
+     "id": "cc7f7a32-834c-4a0a-b90c-9eda95bda761",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-zenarmor"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:39Z",
+      "description": "Equivale a la regla 110103 de Wazuh 4 (nivel 3): permitida sin etiquetas de seguridad.",
+      "modified": "2026-12-17T13:20:22Z",
+      "supports": [],
+      "title": "Zenarmor: conexión registrada"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "condition": "selection and threat",
+      "network": {
+       "rule.category": "Network"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-hillstone"
+      },
+      "threat": {
+       "rule.category": [
+        "Threat",
+        "THREAT",
+        "threat"
+       ]
+      }
+     },
+     "enabled": true,
+     "id": "a8480024-1da9-49bb-a99e-1d1bad90b712",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-hillstone"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:04:17Z",
+      "description": "Equivale a la regla 110602 de Wazuh 4 (nivel 8): categoría Threat.",
+      "modified": "2026-12-17T13:20:19Z",
+      "supports": [],
+      "title": "Hillstone: amenaza detectada"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "condition": "selection and not threat and not network",
+      "network": {
+       "rule.category": "Network"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-hillstone"
+      },
+      "threat": {
+       "rule.category": [
+        "Threat",
+        "THREAT",
+        "threat"
+       ]
+      }
+     },
+     "enabled": true,
+     "id": "78642da0-eb77-4152-a116-1f4a4f91a6ab",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-hillstone"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:37Z",
+      "description": "Equivale a la regla 110600 de Wazuh 4 (nivel 3): cualquier categoría salvo Network (110601, nivel 0) y Threat (la regla anterior).",
+      "modified": "2026-12-17T18:41:05Z",
+      "supports": [],
+      "title": "Hillstone: evento registrado"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "admin": {
+       "event.provider": "Admin",
+       "rule.category": "System"
+      },
+      "audit": {
+       "rule.category": "Audit"
+      },
+      "condition": "selection and (security or critical)",
+      "critical": {
+       "event.severity": [
+        8,
+        9,
+        10
+       ]
+      },
+      "security": {
+       "rule.category": "Security"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-unifi"
+      }
+     },
+     "enabled": true,
+     "id": "525979cb-b1b0-4c39-9537-75252f4720f1",
+     "level": "medium",
+     "logsource": {
+      "product": "soc-unifi"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:34Z",
+      "description": "Equivale a las reglas 111102, 111103 y 111104 de Wazuh 4 (nivel 8 y 10): categoría Security o severidad CEF de 8 a 10.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi: detección de seguridad o evento crítico"
+     },
+     "status": "stable"
+    },
+    {
+     "detection": {
+      "admin": {
+       "event.provider": "Admin",
+       "rule.category": "System"
+      },
+      "audit": {
+       "rule.category": "Audit"
+      },
+      "condition": "selection and (audit or admin) and not security and not critical",
+      "critical": {
+       "event.severity": [
+        8,
+        9,
+        10
+       ]
+      },
+      "security": {
+       "rule.category": "Security"
+      },
+      "selection": {
+       "wazuh.integration.name": "soc-unifi"
+      }
+     },
+     "enabled": true,
+     "id": "3dc1b90a-abd0-4206-a01e-0803116fbf93",
+     "level": "informational",
+     "logsource": {
+      "product": "soc-unifi"
+     },
+     "metadata": {
+      "author": "Centro SOC",
+      "date": "2026-12-17T13:10:35Z",
+      "description": "Equivale a las reglas 111101 y 111105 de Wazuh 4 (nivel 3), salvo que el evento sea de seguridad o crítico.",
+      "modified": "2026-12-17T13:20:17Z",
+      "supports": [],
+      "title": "UniFi: auditoría o actividad de administración"
+     },
+     "status": "stable"
+    }
+   ]
+  }
+ }
+}
