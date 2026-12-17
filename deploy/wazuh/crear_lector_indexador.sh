@@ -28,17 +28,25 @@ api() { curl -sS --fail-with-body --cert "$CERTS/admin.pem" --key "$CERTS/admin-
 
 show() {
   [[ -r "$CERTS/admin.pem" ]] || die "No se encuentra el certificado de administración en $CERTS."
-  if [[ -r "$READER" ]]; then echo "Archivo del portal: $READER (presente)."; else echo "Archivo del portal: $READER (NO existe)."; fi
-  if api "$URL/_plugins/_security/api/internalusers/$NAME" >/dev/null 2>&1; then
-    echo "Usuario $NAME en el indexador: existe."
+  local user=$NAME
+  if [[ -r "$READER" ]]; then
+    echo "Archivo del portal: $READER (presente)."
+    # El portal usa el usuario del archivo; en instalaciones anteriores al instalador no se llama soc_portal_reader.
+    user=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["username"])' "$READER")
   else
-    echo "Usuario $NAME en el indexador: NO existe."
+    echo "Archivo del portal: $READER (NO existe)."
   fi
-  if api "$URL/_plugins/_security/api/rolesmapping/$NAME" 2>/dev/null | grep -q "\"$NAME\""; then
-    echo "Rol de lectura $NAME: asignado."
+  if api "$URL/_plugins/_security/api/internalusers/$user" >/dev/null 2>&1; then
+    echo "Usuario del portal $user en el indexador: existe."
   else
-    echo "Rol de lectura $NAME: NO asignado."
+    echo "Usuario del portal $user en el indexador: NO existe."
   fi
+  local roles
+  roles=$(api "$URL/_plugins/_security/api/rolesmapping" 2>/dev/null | python3 -I -c '
+import json, sys
+user = sys.argv[1]
+print(" ".join(sorted(role for role, item in json.load(sys.stdin).items() if user in item.get("users", []))))' "$user" || true)
+  if [[ -n $roles ]]; then echo "Roles asignados a $user: $roles."; else echo "Roles asignados a $user: ninguno."; fi
 }
 
 apply() {

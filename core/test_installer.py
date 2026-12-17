@@ -165,3 +165,29 @@ class InstallerScriptTests(SimpleTestCase):
         self.assertIn('no se cambia nada', result.stdout)
         self.assertIn('no-se-toca', reader.read_text())
         self.assertNotIn('no-se-toca', result.stdout + result.stderr)
+
+    def test_the_reader_check_uses_the_portal_user_and_its_roles(self):
+        """Producción usa soc_reports_reader (anterior al instalador): --ver no debe decir que no existe el lector."""
+        certs = self.dir / 'certs'
+        certs.mkdir()
+        (certs / 'admin.pem').write_text('x')
+        reader = self.dir / 'reader.json'
+        reader.write_text('{"username":"soc_reports_reader","password":"secreta-no-mostrar"}')
+        (self.dir / 'bin').mkdir()
+        (self.dir / 'bin' / 'curl').write_text('''#!/bin/bash
+case "$*" in
+  *internalusers/soc_reports_reader*) echo '{"soc_reports_reader":{}}' ;;
+  *internalusers/*) exit 22 ;;
+  *rolesmapping*) echo '{"soc_portal_reader":{"users":["soc_reports_reader"]},"soc_vulnerabilities_reader":{"users":[]},"all_access":{"users":["admin"]}}' ;;
+  *) exit 22 ;;
+esac
+''')
+        (self.dir / 'bin' / 'curl').chmod(0o755)
+        env = {**os.environ, 'PATH': f'{self.dir}/bin:{os.environ["PATH"]}', 'SOC_INDEXER_CERTS': str(certs),
+               'SOC_INDEXER_READER_FILE': str(reader)}
+        result = subprocess.run(['bash', str(ROOT / 'deploy/wazuh/crear_lector_indexador.sh'), '--ver'],
+                                env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Usuario del portal soc_reports_reader en el indexador: existe.', result.stdout)
+        self.assertIn('Roles asignados a soc_reports_reader: soc_portal_reader.', result.stdout)
+        self.assertNotIn('secreta-no-mostrar', result.stdout + result.stderr)
