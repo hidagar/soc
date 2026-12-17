@@ -215,7 +215,8 @@ RESTORE_WAIT_ROUNDS=10  # hasta 10 minutos esperando a que se recuperen las rép
 def index_family(name):
     """Familia de un índice sin la fecha final: los diarios de alertas son una sola familia."""
     import re
-    return re.sub(r'\d{4}[.-]\d{2}(?:[.-]\d{2})?\Z','*',name)
+    # Wazuh 5: los índices de respaldo de un data stream llevan la generación (-000001), no la fecha.
+    return re.sub(r'-\d{6}\Z','-*',re.sub(r'\d{4}[.-]\d{2}(?:[.-]\d{2})?\Z','*',name))
 
 def restore_sample(indices):
     """El índice más reciente de cada familia: prueba que el snapshot se restaura sin duplicar

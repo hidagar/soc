@@ -6,6 +6,13 @@ Portal SQLite, índices/objetos/seguridad OpenSearch, RBAC/API Wazuh, secretos/c
 
 `recovery.py`: copia consistente de la base del portal (API backup de SQLite o `pg_dump` con PostgreSQL; ver [base de datos](database.md)), snapshot nativo, manifiesto/hashes, cifrado y verificación. `recovery_components.py`: perfil/componentes exigidos. RBAC se copia separadamente evitando WAL obsoleto. Revisar rutas exactas de la versión instalada.
 
+**Con Wazuh 5** ([migración](specs/m22-migracion-wazuh-5.md), 22.6):
+- **Snapshot:** copia los índices de respaldo de los data streams de eventos y findings (`.ds-wazuh-events-v5-*`, `.ds-wazuh-findings-v5-*`), además de los objetos guardados y la proyección por cliente.
+- **Lo que no copia:** los estados (`wazuh-states-*`) los reconstruyen los agentes, y el contenido propio lo vuelve a aplicar `manage.py wazuh5_contenido --aplicar`.
+- **Ensayo de restauración:** la familia de un índice de respaldo es la de su generación (`-000001`).
+- **Configuración copiada:** la del gestor (`/etc/wazuh-manager`), su API (`/var/wazuh-manager/api/configuration`, con `rbac.db` aparte) y la entrada Syslog.
+- **Probado en el laboratorio:** snapshot de 17 índices y restauración de prueba con prefijo de los 17 (2872 documentos), sin restos.
+
 | Evidencia | Qué acredita |
 |---|---|
 | local_verified | Archivo local validado, no persistencia fuera de VM. |

@@ -4,7 +4,9 @@ from pathlib import Path
 
 PROFILE=2
 SECURITY_KINDS=('securityconfig','roles','rolesmapping','actiongroups','internalusers','tenants')
-INDEX_NAME=re.compile(r'(?:wazuh-alerts-[a-zA-Z0-9_.-]+|soc-customer-[1-9][0-9]*-events|\.kibana[a-zA-Z0-9_.-]*|\.opensearch_dashboards[a-zA-Z0-9_.-]*)\Z')
+# Wazuh 5 (M22): eventos y findings son data streams; se copian sus índices de respaldo (.ds-…-000001). Los estados
+# (wazuh-states-*) los reconstruyen los agentes y el contenido propio lo vuelve a aplicar wazuh5_contenido.
+INDEX_NAME=re.compile(r'(?:wazuh-alerts-[a-zA-Z0-9_.-]+|\.ds-wazuh-(?:events|findings)-v5-[a-z-]+-[0-9]{6}|soc-customer-[1-9][0-9]*-events|\.kibana[a-zA-Z0-9_.-]*|\.opensearch_dashboards[a-zA-Z0-9_.-]*)\Z')
 REQUIRED=(
     'config/soc-portal/portal.env','code/portal/manage.py',
     'config/dashboard/opensearch_dashboards.yml','config/dashboard/opensearch_dashboards_sso.yml',
@@ -16,7 +18,7 @@ REQUIRED=(
 def selected_indices(rows):
     if not isinstance(rows,list) or len(rows)>10000:raise ValueError('Invalid index catalogue')
     names=sorted({r['index'] for r in rows if isinstance(r,dict) and isinstance(r.get('index'),str) and INDEX_NAME.fullmatch(r['index'])})
-    if not any(n.startswith('wazuh-alerts-') for n in names):raise ValueError('No alert indices')
+    if not any(n.startswith(('wazuh-alerts-','.ds-wazuh-events-v5-')) for n in names):raise ValueError('No alert indices')
     if not any(n.startswith(('.kibana','.opensearch_dashboards')) for n in names):raise ValueError('Saved objects index missing')
     return names
 

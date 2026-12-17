@@ -180,6 +180,15 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
 - **El instalador** reconoce también un gestor de Wazuh 5 para instalar los temporizadores.
 - **Sigue en 22.6:** el snapshot del indexador y su prueba de restauración, que hoy exigen índices `wazuh-alerts-*` y harían fallar la copia con Wazuh 5 (necesita un repositorio de snapshots en el laboratorio); proyección por cliente; paneles y SSO; scripts de actualización.
 
+**22.6, tercera parte (17/12/2026): snapshot del indexador.** El snapshot exigía índices `wazuh-alerts-*`, así que con Wazuh 5 la copia habría fallado.
+- **Qué copia:** los índices de respaldo de los data streams de eventos y findings (`.ds-wazuh-events-v5-*`, `.ds-wazuh-findings-v5-*`), además de los objetos guardados y la proyección por cliente.
+- **Qué no copia:** estados, catálogo, métricas ni eventos sin procesar. Los estados los reconstruyen los agentes y el contenido lo reaplica `wazuh5_contenido`.
+- **Ensayo de restauración:** la familia de un índice de respaldo es la de su generación.
+- **Probado en el laboratorio** (repositorio de snapshots como en producción): `native_snapshot` copió 17 índices y `test_indexer_restore` restauró con prefijo los 17 (2872 documentos), sin restos ni data streams nuevos.
+- **Margen de disco:** con el disco del laboratorio al 81 % la prueba quedó «pospuesta», como debe. Para ensayarla se subió el límite solo en esa ejecución.
+- **Pendiente para los paneles:** el perfil de la copia exige los archivos del SSO del panel y `wazuh-install-files.tar` de Wazuh 4. Con Wazuh 5 hay que revisarlos junto con los paneles.
+- **Sigue en 22.6:** proyección por cliente, paneles y SSO, scripts de actualización.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.
