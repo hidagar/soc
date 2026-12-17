@@ -84,6 +84,23 @@ Medido en el código el 17/12/2026:
 - [ ] Vuelta atrás ensayada en el laboratorio: volver a 4.14 en menos de una hora mientras los agentes sigan en 4.14.
 - [ ] Sin dato se sigue mostrando «sin dato», nunca 0 ni «correcto».
 
+## Resultados del laboratorio (22.0, 17/12/2026)
+
+Wazuh 5.0.0 oficial (Docker, un nodo: indexador, gestor y panel) en un entorno aislado, sin datos de clientes. Las muestras son las de nuestras pruebas, con IP de documentación, pasadas por el motor con su API de prueba (`logtest`).
+
+- **Datos:** eventos en `wazuh-events-v5-<categoría>` (seguridad, actividad de red, de sistema, de acceso…), findings en `wazuh-findings-v5-<categoría>` y estados en `wazuh-states-*` (vulnerabilidades, SCA, integridad, inventario).
+- **Contenido estándar:** 135 integraciones, 510 decodificadores y 619 reglas. Las de **Suricata y pfSense vienen desactivadas** («user-managed») y hay que activarlas una a una por la API del Content Manager.
+- **Suricata de OPNsense:** el decodificador estándar solo reconoce la línea si es **el JSON de EVE sin cabecera Syslog**. Con ella da `rule.name` (firma), `rule.id` (SID), `event.action` (`connection-denied` o `alert-triggered`) y origen y destino. Su regla estándar «Traffic blocked by IPS rule» da un finding de nivel `high` con etiquetas ATT&CK.
+- **Filtro de OPNsense (filterlog):** el decodificador de pfSense lo reconoce si llega en **RFC 5424** (`filterlog 777 - -`), no en el formato clásico (`filterlog[777]:`). OPNsense puede enviarlo así, o rsyslog lo puede reescribir.
+- **SSH (system-auth):** se decodifica sin activar nada (fallo, usuario, IP de origen).
+- **UniFi, Hillstone y Zenarmor:** no hay integración estándar; llegan como Syslog genérico (`wazuh-core`, sin clasificar). Necesitan decodificadores propios (22.2).
+- **Propiedad:** `wazuh.protocol.location` conserva la ruta del archivo (`/var/log/remote/<IP>.log`), así que la IP del emisor sigue disponible para atribuir (invariante 2).
+- **Salida a Internet:** el gestor descarga del servicio en la nube de Wazuh (`api.cloud.wazuh.com`) la geolocalización y las vulnerabilidades. Hay que permitirlo en producción y documentarlo en [seguridad](../security.md).
+
+**Sigue pendiente en el laboratorio:** el recorrido completo (rsyslog y agente 5.0 hasta el indexador), los eventos de Windows (Defender y accesos), la herramienta de migración y el histórico, y el SSO del panel.
+
+**22.1, primera parte:** `core/wazuh5.py` traduce los eventos de Wazuh 5 de Suricata, del filtro y de SSH a la forma que ya interpreta el SOC. Probado con las salidas reales del motor (`core/fixtures/wazuh5/`): la misma alerta da la misma interpretación en las dos versiones. Falta conectarlo al lector del indexador.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.
