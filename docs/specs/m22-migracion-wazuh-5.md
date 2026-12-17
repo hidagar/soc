@@ -63,10 +63,10 @@ Medido en el código el 17/12/2026:
 |---|---|
 | **22.0 Laboratorio** | VM con Wazuh 5.0 y una copia anonimizada de la configuración y de muestras de registros. Responde a las decisiones abiertas y mide recursos. Sin cambios de código. |
 | **22.1 Lectura con versiones** | Capa de lectura en `operations.normalize`/`event_contract` que entiende 4.x y 5.x (índices, campos, nivel, identificador de regla), con pruebas sobre documentos de ejemplo de las dos versiones. |
-| **22.2 Contenido** | Decodificadores YAML y reglas Sigma de nuestras familias, con pruebas de `logtest` sobre las mismas muestras de hoy. Correlación (fallos y acceso correcto, bloqueo de cuenta) en el SOC. |
+| **22.2 Contenido** | Decodificadores YAML y reglas Sigma de nuestras familias, con pruebas de `logtest` sobre las mismas muestras de hoy. |
 | **22.3 Ingesta Syslog** | rsyslog con un archivo por IP de origen y agente 5.x en el servidor. La IP de origen sigue siendo la identidad (`SourceOwnership`, invariante 2). Instalador y scripts de despliegue. |
 | **22.4 Motor HTTPS** | Rediseño del recibo nativo sin un segundo `analysisd` (opciones en «Decisiones abiertas»), conservando bandeja, UUID y verificación (invariante 6). |
-| **22.5 Equipos** | Agentes 4.14 → 5.0, grupos y `agent.conf`, Defender, SCA, integridad, accesos y vulnerabilidades con los índices nuevos. |
+| **22.5 Equipos** | Agentes 4.14 → 5.0, grupos y `agent.conf`, Defender, SCA, integridad, accesos y vulnerabilidades con los índices nuevos. Correlación de accesos (fallos y acceso correcto, bloqueo de cuenta) en el SOC. |
 | **22.6 Operación** | Rutas, servicios, copias y recuperación, lector del indexador y roles, proyección por cliente, paneles y SSO, `actualizar_*.sh`. |
 | **22.7 Cambio** | Migración de producción a una VM nueva con vuelta atrás ensayada, histórico 4.x accesible y retirada del canal heredado cuando no queden agentes 4.x. |
 
@@ -124,7 +124,7 @@ Quedan para 22.6, como dice la tabla de entregas: la proyección por cliente, lo
 - **Sincronización:** el gestor recoge los cambios del espacio propio cada **6 minutos**. Una línea que llega antes procesa con los decodificadores anteriores. La carga y la comprobación de que el contenido y los detectores están activos son de 22.6.
 - **Resultado en el laboratorio:** cada familia se guarda una vez, con la acción de Wazuh 4. Los siete casos de las reglas (amenaza, aviso de administración, evento crítico, caída, Hillstone de evento y de red, Zenarmor sin etiquetas) dan el finding esperado o ninguno.
 - **En el SOC:** el informe semanal, los avisos urgentes, la recuperación de alertas y la conexión a Internet leen ya estas familias. Solo queda fuera ClamAV: un cliente con ClamAV en sus equipos los últimos 30 días sigue sin informe con Wazuh 5.
-- **Correlación:** la tabla de entregas la ponía en 22.2. Se pasa a 22.5 porque solo afecta a los equipos (reglas 40112 y 60115 de `endpoint_access.py`), que se leen en 22.5. **Pendiente de confirmar con el responsable del producto.**
+- **Correlación:** la tabla de entregas la ponía en 22.2. Se pasa a 22.5 porque solo afecta a los equipos (reglas 40112 y 60115 de `endpoint_access.py`), que se leen en 22.5. Confirmado por el responsable del producto el 17/12.
 
 ## Datos
 
