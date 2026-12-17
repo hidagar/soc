@@ -189,6 +189,17 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
 - **Pendiente para los paneles:** el perfil de la copia exige los archivos del SSO del panel y `wazuh-install-files.tar` de Wazuh 4. Con Wazuh 5 hay que revisarlos junto con los paneles.
 - **Sigue en 22.6:** proyección por cliente, paneles y SSO, scripts de actualización.
 
+**22.6, cuarta parte (17/12/2026): proyección por cliente.** La proyección no lee Wazuh: publica las evidencias del SOC en su propio índice (`soc-customer-N-events`), con rol, DLS y tenant por cliente. Probado en el laboratorio de Wazuh 5.0.0, en el indexador:
+- **Rol y tenant:** se crean y se verifican como en `sync_client`.
+- **Lectura del cliente:** un usuario con ese rol solo lee sus documentos; uno de otro cliente inyectado en su índice queda oculto por el DLS. Borrar le da 403.
+- **Lo que se le deniega:** eventos, findings y estados de Wazuh, el índice de otro cliente, el comodín `soc-customer-*` y `*`. El comodín solo responde 200 si el único índice que coincide es el suyo, igual que en Wazuh 4.
+- **Rol reservado:** Wazuh 5 asigna a todos los usuarios (`*`) el rol `wazuh_ai_assistant`, que solo deja leer y escribir las sesiones propias del asistente de IA. Con él, la verificación de aislamiento habría fallado siempre. Ahora se tolera solo si su definición en el indexador es exactamente esa; si alguien lo amplía, el aislamiento deja de darse por bueno.
+- **Índices crudos:** con Wazuh 5 la verificación comprueba que se deniegan eventos, findings y estados, en lugar de `wazuh-alerts-*`, que no existe.
+- **Publicación y verificación** usan la dirección configurable del indexador (`SOC_INDEXER_ADMIN_URL`).
+- **Encontrado, para la siguiente parte:**
+  - la autenticación por proxy y la multitenencia, de las que dependen el SSO y los tenants de los clientes, no están en el repositorio: en producción se configuraron a mano, y Wazuh 5 las trae desactivadas;
+  - los paneles internos del SOC (`sync_wazuh_dashboards.py`, `soc_dashboard_design.py`) usan campos de Wazuh 4 y mezclan eventos y niveles, que en Wazuh 5 están en índices distintos: hay que rediseñarlos, no solo cambiar nombres.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.

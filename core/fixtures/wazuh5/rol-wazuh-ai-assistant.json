@@ -1,0 +1,40 @@
+{
+ "_origen": "Rol reservado y su asignación en la seguridad del indexador de Wazuh 5.0.0 (laboratorio, 17/12/2026).",
+ "rol": {
+  "wazuh_ai_assistant": {
+   "reserved": true,
+   "hidden": false,
+   "cluster_permissions": [
+    "plugin:wazuh/ai_assistant/session/write"
+   ],
+   "index_permissions": [
+    {
+     "index_patterns": [
+      "wazuh-ai-assistant-sessions*",
+      ".ds-wazuh-ai-assistant-sessions-*"
+     ],
+     "dls": "{\"term\": {\"user\": \"${user.name}\"}}",
+     "fls": [],
+     "masked_fields": [],
+     "allowed_actions": [
+      "read"
+     ]
+    }
+   ],
+   "tenant_permissions": [],
+   "static": false
+  }
+ },
+ "asignacion": {
+  "wazuh_ai_assistant": {
+   "hosts": [],
+   "users": [
+    "*"
+   ],
+   "reserved": true,
+   "hidden": false,
+   "backend_roles": [],
+   "and_backend_roles": []
+  }
+ }
+}

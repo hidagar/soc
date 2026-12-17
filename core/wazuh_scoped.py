@@ -50,7 +50,8 @@ def bulk_publish(rows):
     lines=[]
     for e in rows:
         lines.extend((json.dumps({'index':{'_index':names(e.client_scope_id)['index'],'_id':e.uid}}),json.dumps(document(e))))
-    req=urllib.request.Request('https://127.0.0.1:9200/_bulk?refresh=wait_for',data=('\n'.join(lines)+'\n').encode(),headers={'Content-Type':'application/x-ndjson'},method='POST')
+    from .indexer_admin import URL as INDEXER
+    req=urllib.request.Request(INDEXER+'/_bulk?refresh=wait_for',data=('\n'.join(lines)+'\n').encode(),headers={'Content-Type':'application/x-ndjson'},method='POST')
     with urllib.request.urlopen(req,context=ctx,timeout=30) as r:raw=r.read(2_000_001)
     if len(raw)>2_000_000:raise ValueError('Oversized bulk response')
     response=json.loads(raw)
