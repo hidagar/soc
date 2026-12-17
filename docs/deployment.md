@@ -154,7 +154,7 @@ bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh)
 bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh) --aplicar
 ```
 
-Pide escribir `ACTUALIZAR` antes de parar Wazuh y deja un registro y las copias en `/root/wazuh-4.14.11/`. Wazuh estará parado entre 15 y 30 minutos. Probado con un servidor simulado (`core/test_wazuh_upgrade_script.py`); no se ha ejecutado aún en producción.
+Pide escribir `ACTUALIZAR` antes de parar Wazuh y deja un registro y las copias en `/root/wazuh-4.14.11/`. Wazuh estará parado entre 15 y 30 minutos. Probado con un servidor simulado (`core/test_wazuh_upgrade_script.py`) y **ejecutado en producción el 17/12/2026** (4.14.8 → 4.14.11): copia con los 71 usuarios, roles y asignaciones, seguridad igual después, clúster en verde y ningún `.dpkg-dist` pendiente. Para otra corrección de 4.14, `SOC_WAZUH_OBJETIVO=4.14.N-1` delante del comando.
 
 ## IP real detrás de otro proxy
 

@@ -13,7 +13,7 @@
 >
 >   Están entregadas en código y desplegadas. Casi todas necesitan un paso del usuario para funcionar (licencias de terceros, configuración, pilotos): está en pendientes. El asistente de IA (M6) está en pausa desde el 10/12.
 > - **Revisión de código del 10/12:** hallazgos y correcciones en [seguridad](security.md#revisión-de-código-del-10122026); mejoras nuevas propuestas (M11 a M21) en la [hoja de ruta](roadmap.md#actualización-revisión-del-código-y-nuevas-mejoras-propuestas-10122026).
-> - **Wazuh en producción:** 4.14.8 en gestor, indexador y panel (comprobado el 17/12). Wazuh 5 no es compatible sin una migración: [evaluación](wazuh-5.md).
+> - **Wazuh en producción:** 4.14.11 en gestor, indexador y panel, actualizado el 17/12 desde 4.14.8 con `deploy/wazuh/actualizar_4_14.sh`; paquetes retenidos y repositorio desactivado. Wazuh 5 no es compatible sin una migración: [evaluación](wazuh-5.md).
 > - **Push desde el servidor:** el `git push origin main` del servidor no llega a GitHub desde #92. Hasta arreglarlo, `main` se avanza desde fuera, con permiso del usuario, hasta lo desplegado. Comprobar siempre `git log origin/main` antes de crear una rama.
 > - **Desde el 23/11** el SOC vigila también los equipos de los clientes por el agente Wazuh: antivirus, vulnerabilidades, accesos fallidos, configuración segura, integridad de archivos y Linux. Añade además evidencias de cumplimiento NIS2/ENS. Casi todo está desplegado sin validar con un equipo real: las pruebas concretas están en pendientes.
 >

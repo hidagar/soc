@@ -4,8 +4,8 @@ Evaluación del 17/12/2026, dos días después de la publicación de Wazuh 5.0.0
 
 ## Situación actual
 
-- **Producción** (comprobado por el usuario el 17/12/2026 con `wazuh-control info` y `dpkg -l`): gestor, indexador y panel en **4.14.8**. El gestor indica `WAZUH_REVISION="rc2"`; el paquete es el oficial `4.14.8-1`.
-- **Última 4.x publicada:** las notas de la 5.0.0 citan ya la 4.14.11. Producción va tres versiones de corrección por detrás.
+- **Producción:** gestor, indexador y panel en **4.14.11**, actualizados el 17/12/2026 desde 4.14.8 con [`deploy/wazuh/actualizar_4_14.sh`](deployment.md#actualizar-wazuh-dentro-de-414). Antes, el gestor indicaba la revisión `rc2`. Los paquetes quedan retenidos (`apt-mark hold`) y el repositorio de Wazuh, desactivado.
+- **Última 4.x publicada:** 4.14.11, la de producción (según las notas de la 5.0.0, consultadas el 17/12/2026).
 - **Instalador** (`deploy/instalar_soc.sh`): instala la 4.14 por defecto desde esta entrega. Antes instalaba la 4.12, más antigua que producción.
 - **Mínimo del código:** 4.8, por el índice de vulnerabilidades de los equipos.
 
@@ -56,7 +56,7 @@ Prácticamente todo lo que habla con Wazuh está escrito contra los detalles int
 ## Recomendación
 
 1. **No pasar a Wazuh 5 por ahora.** No es una actualización sino una migración a un servidor nuevo, y rompe la ingesta, las detecciones y los equipos. La 5.0.0 tiene dos días: conviene esperar a sus primeras correcciones y a que Wazuh publique hasta cuándo mantiene la 4.14.
-2. **Ahora, quedarse en 4.14 y ponerla al día:** actualizar producción de 4.14.8 a la última 4.14 (4.14.11 o posterior), con copia previa y en una ventana de mantenimiento, con [`deploy/wazuh/actualizar_4_14.sh`](deployment.md#actualizar-wazuh-dentro-de-414). Resuelve la duda de la revisión «rc2» y es el requisito para que los agentes puedan pasar a 5.0 algún día.
+2. **Quedarse en 4.14 y tenerla al día:** hecho el 17/12/2026 (4.14.8 → 4.14.11). Es también el requisito para que los agentes puedan pasar algún día a 5.0. Para futuras correcciones de 4.14, el mismo script con `SOC_WAZUH_OBJETIVO=<versión>`.
 3. **Agentes de los clientes en 4.14** a medida que se instalen.
 4. **Preparar la migración como un proyecto propio** (mejora M22 de la [hoja de ruta](roadmap.md)), empezando por una VM de laboratorio con Wazuh 5 para aclarar lo que la documentación no dice: Syslog remoto, autenticación del panel por proxy, nombres de índices y campos reales. Con eso se escribe su spec y se estima. Es una entrega grande: varias semanas, con reescritura de decodificadores, lectura de eventos, motor HTTPS y equipos.
 
