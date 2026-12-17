@@ -58,6 +58,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_PORTAL_VENDOR_KEY_FILE` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PUBLIC_ORIGIN` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_REPORT_EMAIL_BACKEND` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_RSYSLOG_GATE` | [core/test_wazuh5_ingesta.py](../../core/test_wazuh5_ingesta.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |
 | `SOC_WAZUH_PROXY_KEY` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_WAZUH_VERSION` | [socportal/settings.py](../../socportal/settings.py) |

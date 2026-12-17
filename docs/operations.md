@@ -107,7 +107,7 @@ Timers semanales y urgentes coexisten con dispatcher. Revisar unidad/overrides r
 |---|---|
 | `monitor_soc --no-notify` | Programa trabajos root; omite notifications/invitations del dispatcher. No es modo global de solo lectura: otras tareas/timers escriben o envían según configuración. |
 | `run_soc_job <job>` | Ejecuta tarea protegida con sus efectos. |
-| `sync_wazuh_sources` | Cambia receptor/reglas y puede reiniciar Wazuh tras validar. |
+| `sync_wazuh_sources` | Cambia receptor/reglas y puede reiniciar Wazuh tras validar. Con Wazuh 5, escribe los emisores en rsyslog y lo reinicia tras validarlo con `rsyslogd -N1` ([entrada Syslog con Wazuh 5](ingestion.md#entrada-syslog-con-wazuh-5)). |
 | `weekly_soc_reports` | Refresca informes; con `--send`, envía activados. |
 | `poll_urgent_alerts` | Escanea y envía pendientes. |
 | `rebuild_customer_projection --client ID` | Reencola proyección derivada; no borra evidencia original. |

@@ -49,7 +49,7 @@ def confirm_onboarding_events(lines, now=None):
     confirmed = 0
     for line in lines:
         try:
-            event = json.loads(line)
+            event = line if isinstance(line, dict) else json.loads(line)
             if not isinstance(event, dict):
                 continue
             row = by_source.get(event.get('location'))
@@ -58,8 +58,12 @@ def confirm_onboarding_events(lines, now=None):
             event_at = parse_datetime(event.get('timestamp', ''))
             decoder = event.get('decoder', {}).get('name', '')
             rule = str(event.get('rule', {}).get('id', ''))
+            # Wazuh 4: una alerta (regla numérica). Wazuh 5: un evento clasificado por su integración; el genérico
+            # (`wazuh-core`) no acredita que el equipo se interprete (invariante 4).
+            recognised = (event.get('integration') not in ('', None, 'wazuh-core') if event.get('wazuh_version') == 5
+                          else rule.isdecimal())
             if (not event_at or timezone.is_naive(event_at) or event_at < row.verification_started_at
-                    or event_at > now + timedelta(seconds=5) or not decoder or not rule.isdecimal()):
+                    or event_at > now + timedelta(seconds=5) or not decoder or not recognised):
                 continue
             if row.device.vendor == Device.Vendor.UNIFI and decoder != 'soc-unifi-cef':
                 continue
@@ -101,10 +105,38 @@ def confirm_onboarding_events(lines, now=None):
     return confirmed
 
 
+def wazuh5_events(search=None, limit=500):
+    """Wazuh 5 (M22): no hay `alerts.json`; los eventos recientes de los emisores pendientes salen del indexador.
+    Una respuesta incompleta es un error, nunca «sin eventos» (invariante 5)."""
+    from . import wazuh5
+    from .indexer_results import complete, hits
+    pending = list(FirewallOnboarding.objects.filter(step=5, verified_at__isnull=True, verification_started_at__isnull=False)
+                   .values_list('device__export_configuration__source_ip', 'verification_started_at'))
+    sources = sorted({source for source, _ in pending if source})
+    if not sources:
+        return []
+    if search is None:
+        from .reporting import _search, indexer_authorization
+        search = lambda body: _search(body, indexer_authorization(), wazuh5.INDICES[5])  # noqa: E731
+    start = min(started for _, started in pending)
+    body = {'size': limit, 'track_total_hits': False, 'sort': [{'@timestamp': 'asc'}],
+            'query': {'bool': {'filter': [{'terms': {'wazuh.protocol.location': [wazuh5.remote_file(s) for s in sources]}},
+                                          {'range': {'@timestamp': {'gte': start.isoformat()}}}]}}}
+    return [wazuh5.to_legacy(hit.get('_source') or {}) for hit in hits(complete(search(body)))]
+
+
 def verify_pending_onboardings():
     if not FirewallOnboarding.objects.filter(step=5, verified_at__isnull=True,
                                              verification_started_at__isnull=False).exists():
         return 0
+    from django.conf import settings
+    if getattr(settings, 'SOC_WAZUH_VERSION', 4) == 5:
+        try:
+            return confirm_onboarding_events(wazuh5_events())
+        except (OSError, ValueError, RuntimeError):  # indexador no disponible o respuesta incompleta: se dice, no se confirma
+            FirewallOnboarding.objects.filter(step=5, verified_at__isnull=True).update(
+                checked_at=timezone.now(), verification_error='No se pudo leer la salida de Wazuh. El equipo SOC debe revisar el receptor.')
+            return 0
     try:
         return confirm_onboarding_events(_tail_lines(ALERTS_PATH))
     except OSError:

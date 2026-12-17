@@ -1,6 +1,6 @@
 [Unit]
 Description=Sync Centro SOC syslog sources into Wazuh
-After=wazuh-manager.service
+After=wazuh-manager.service rsyslog.service wazuh-agent.service
 
 [Service]
 Type=oneshot
@@ -13,4 +13,5 @@ TimeoutStartSec=600
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
-ReadWritePaths=/var/ossec/etc /srv/soc-portal/data
+# Wazuh 4: <allowed-ips> en /var/ossec/etc. Wazuh 5: emisores en /etc/rsyslog.d (M22). El «-» admite que falte.
+ReadWritePaths=-/var/ossec/etc -/etc/rsyslog.d /srv/soc-portal/data

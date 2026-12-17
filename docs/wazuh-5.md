@@ -47,7 +47,7 @@ Prácticamente todo lo que habla con Wazuh está escrito contra los detalles int
 
 | Parte del Centro SOC | Dónde | Con Wazuh 5 |
 |---|---|---|
-| Firewalls por Syslog (UDP 5514) al gestor | [ingesta](ingestion.md), `deploy/` | **Sin confirmar.** Si el gestor no recibe Syslog remoto, hace falta otro colector delante. |
+| Firewalls por Syslog (UDP 5514) al gestor | [ingesta](ingestion.md), `deploy/` | **Confirmado:** el gestor ya no recibe Syslog. Resuelto en la migración (22.3) con rsyslog en el mismo puerto y un agente 5.x en el servidor ([entrada Syslog con Wazuh 5](ingestion.md#entrada-syslog-con-wazuh-5)). |
 | Decodificadores y reglas propios (Hillstone, UniFi, Zenarmor, Suricata por Syslog, JSON del motor HTTPS, Defender) | `deploy/wazuh/*.xml` | **Reescribir** en el formato nuevo y volver a validar cada familia con muestras anonimizadas. |
 | Lectura de alertas e interpretación del evento | `operations.normalize`, `event_contract`, `wazuh-alerts-4.x-*` con `rule.*`, `data.*`, `decoder.name` | **Reescribir** contra los índices y campos nuevos, sin romper las invariantes 4 y 5. Es el núcleo de detecciones, informes y mapa. |
 | Motor HTTPS privado (segunda instancia de `analysisd` y `wazuh-db`, archivo nativo, `create` con identificador estable) | `core/wazuh_delivery.py`, `deploy/wazuh/install_https_engine.sh` | **Rediseñar.** Depende de binarios, rutas y del índice de alertas de 4.x (invariante 6). |

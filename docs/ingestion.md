@@ -5,7 +5,26 @@
 1. **Existente:** firewall → Syslog UDP 5514 → manager principal → Filebeat/indexador → lector local/reconciliación del portal.
 2. **HTTPS opcional:** firewall → UDP LAN 5515 → relay con SQLite → HTTPS por canal → bandeja cifrada → motor Wazuh privado → archivo nativo → índice → proyección del portal.
 
+**Con Wazuh 5** (`SOC_WAZUH_VERSION=5`, [migración](specs/m22-migracion-wazuh-5.md), 22.3), el primer recorrido cambia de receptor y no de puerto: firewall → Syslog UDP 5514 → **rsyslog** → `/var/log/remote/<IP>.log` → agente 5.x del servidor → gestor → indexador. Las sedes, el DNAT y la regla de la VPN no cambian. Ver [entrada Syslog con Wazuh 5](#entrada-syslog-con-wazuh-5).
+
 El segundo permite cambiar IP pública sin usarla como identidad. Requiere un reenviador/emisor compatible; no convierte automáticamente un firewall Syslog en cliente HTTPS. El piloto en sede está pendiente.
+
+## Entrada Syslog con Wazuh 5
+
+El gestor de Wazuh 5 no recibe Syslog. `core/wazuh5_syslog.py` genera `/etc/rsyslog.d/60-soc-remoto.conf` y lo aplica el mismo trabajo root de siempre (`sync_wazuh_sources`, cada minuto) en lugar de `<allowed-ips>`:
+
+- **Identidad:** un archivo por IP de red del emisor (`%fromhost-ip%`), que Wazuh guarda en `wazuh.protocol.location` y `wazuh5.sender` convierte en la IP. El nombre que dice el mensaje no cuenta (invariante 2).
+- **Emisores:** solo se escribe lo que llega de una IP registrada; el resto se descarta sin crear archivos. Como `<allowed-ips>`, la lista solo crece.
+- **Aplicación:** se valida toda la configuración con `rsyslogd -N1`, se reinicia rsyslog solo si cambia y, ante un fallo, se restaura la anterior. El receptor queda listo (`receiver_ready`) solo con rsyslog y el agente activos y el agente leyendo `/var/log/remote/*.log`.
+- **La línea:** fecha, equipo, programa y mensaje, como la recibía Wazuh 4, con los caracteres de control escapados (un salto de línea no crea un segundo evento) y hasta 64 KB. Dos adaptaciones que piden los decodificadores estándar: el EVE de Suricata sin cabecera y filterlog con la cabecera RFC 5424 completa. Lo que llega en RFC 5424 se escribe con la cabecera clásica.
+- **Agente:** `only-future-events` en `no`, para seguir cada archivo desde donde lo dejó al reiniciarse. Con el valor por defecto, lo escrito mientras está parado se pierde.
+- **Rotación:** diaria, con HUP a rsyslog. Sin el HUP, rsyslog sigue escribiendo en el archivo rotado, que el agente ya no lee.
+- **Preparación del servidor:** `deploy/wazuh5/ingesta/preparar_ingesta.sh --comprobar|--aplicar` crea `/var/log/remote` (syslog:adm, 0750), instala la rotación y añade la lectura al agente. No escribe la lista de emisores.
+- **Verificación del asistente:** sin `alerts.json`, lee del indexador los eventos del archivo del emisor desde el inicio de la verificación. Solo acredita un evento clasificado por su integración, nunca el Syslog genérico (`wazuh-core`), y una respuesta incompleta es un error.
+
+Límites comprobados en el laboratorio:
+- Un archivo nuevo se descubre en la siguiente revisión del agente (alrededor de un minuto) y se lee desde el principio. Si se rotara antes, lo de ese minuto se perdería; con la rotación diaria no ocurre.
+- Si el agente está parado durante una rotación, no lee lo que quedó en el archivo rotado.
 
 ```mermaid
 sequenceDiagram

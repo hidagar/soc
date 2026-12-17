@@ -18,6 +18,7 @@ from core.provisioning import PORT
 
 CONFIG_PATH = Path("/var/ossec/etc/ossec.conf")
 REMOTE_BLOCK = re.compile(r"<remote>.*?</remote>", re.DOTALL)
+AGENT_CONFIG = Path("/var/ossec/etc/ossec.conf")  # el agente 5.x del servidor (Wazuh 5 lleva el gestor a /var/wazuh-manager)
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 UNIFI_FILES = (
     (PROJECT_ROOT / "deploy/wazuh/soc_unifi_decoder.xml", Path("/var/ossec/etc/decoders/soc_unifi_decoder.xml")),
@@ -51,13 +52,13 @@ def add_sources(contents, sources):
     raise ValueError(f"No se encontró el receptor syslog UDP {PORT} en Wazuh.")
 
 
-def _replace_file(path, data, previous_stat=None):
+def _replace_file(path, data, previous_stat=None, user="wazuh", group_name="wazuh", mode=0o660):
     import pwd
     import grp
-    owner = pwd.getpwnam("wazuh").pw_uid
-    group = grp.getgrnam("wazuh").gr_gid
     if previous_stat is not None:
         owner, group = previous_stat.st_uid, previous_stat.st_gid
+    else:
+        owner, group = pwd.getpwnam(user).pw_uid, grp.getgrnam(group_name).gr_gid
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.soc-", delete=False) as handle:
         temp_path = Path(handle.name)
         handle.write(data)
@@ -65,7 +66,7 @@ def _replace_file(path, data, previous_stat=None):
         os.fsync(handle.fileno())
     try:
         os.chown(temp_path, owner, group)
-        os.chmod(temp_path, (previous_stat.st_mode & 0o777) if previous_stat else 0o660)
+        os.chmod(temp_path, (previous_stat.st_mode & 0o777) if previous_stat else mode)
         os.replace(temp_path, path)
     finally:
         temp_path.unlink(missing_ok=True)
@@ -73,6 +74,45 @@ def _replace_file(path, data, previous_stat=None):
 
 def _validate_xml_fragments(contents):
     ET.fromstring("<soc-root>" + contents + "</soc-root>")
+
+
+def _systemctl(*args, timeout=90):
+    return subprocess.run(["/usr/bin/systemctl", *args], capture_output=True, text=True, timeout=timeout)
+
+
+def apply_rsyslog(sources):
+    """Wazuh 5 (M22, 22.3): los emisores van a la configuración de rsyslog en lugar de `<allowed-ips>`.
+
+    Como en Wazuh 4, la lista solo crece. Se valida con `rsyslogd -N1` (toda la configuración del sistema) y solo se
+    reinicia rsyslog si el archivo cambia; ante cualquier fallo se restaura el anterior. El receptor queda listo solo
+    si rsyslog y el agente están activos y el agente lee los archivos de los emisores.
+    """
+    from core import wazuh5_syslog
+    path = Path(wazuh5_syslog.CONFIG)
+    old_data = path.read_bytes() if path.exists() else None
+    old_stat = path.stat() if path.exists() else None
+    allowed = wazuh5_syslog.sources_in(old_data.decode("utf-8") if old_data else "") | set(sources)
+    desired = wazuh5_syslog.render(allowed, PORT).encode("utf-8")
+    if desired != old_data:
+        if old_data is not None:
+            shutil.copy2(path, path.with_name(f".{path.name}.soc-backup-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"))
+        try:
+            _replace_file(path, desired, old_stat, user="root", group_name="root", mode=0o644)
+            check = subprocess.run(["/usr/sbin/rsyslogd", "-N1"], capture_output=True, text=True, timeout=45)
+            if check.returncode != 0:
+                raise CommandError("rsyslog rechazó la configuración de los emisores.")
+            if _systemctl("restart", "rsyslog").returncode != 0:
+                raise CommandError("rsyslog no inició con la configuración nueva.")
+        except (OSError, subprocess.TimeoutExpired, CommandError) as exc:
+            _restore([(path, old_data, old_stat)])
+            _systemctl("restart", "rsyslog")
+            raise CommandError("No se pudo aplicar la configuración de rsyslog; se restauró la anterior.") from exc
+    for unit, name in (("rsyslog", "rsyslog"), ("wazuh-agent", "El agente de Wazuh del servidor")):
+        if _systemctl("is-active", unit, timeout=10).stdout.strip() != "active":
+            raise CommandError(f"{name} no está activo; no se marca el receptor como listo.")
+    agent = AGENT_CONFIG.read_text(encoding="utf-8") if AGENT_CONFIG.exists() else ""
+    if f"<location>{wazuh5_syslog.DIRECTORY}/*.log</location>" not in agent:
+        raise CommandError("El agente del servidor no lee los archivos de los emisores (deploy/wazuh5/ingesta).")
 
 
 def _restore(changes):
@@ -102,6 +142,23 @@ class Command(BaseCommand):
             if source.version == 4:
                 sources.append(str(source))
         sources.extend(channel.source_identity for channel in channels)
+        from django.conf import settings
+        if getattr(settings, "SOC_WAZUH_VERSION", 4) == 5:
+            apply_rsyslog(sources)
+        else:
+            self.apply_wazuh4(all_configs, sources)
+        from core.source_ownership import synchronize,desired
+        ownership_before=desired()
+        ExportConfiguration.objects.filter(pk__in=[row.pk for row in configs]).update(receiver_ready=True)
+        from core.models import SecureLogChannel
+        SecureLogChannel.objects.filter(pk__in=[channel.pk for channel in channels]).update(receiver_ready=True)
+        synchronize(expected_before=ownership_before)
+        from core.onboarding_verification import verify_pending_onboardings
+        confirmed = verify_pending_onboardings()
+        self.stdout.write(f"Asistente: {confirmed} equipo(s) verificados con eventos reales de Wazuh.")
+        self.stdout.write(f"Receptor activo; {len(sources)} IP de origen registradas.")
+
+    def apply_wazuh4(self, all_configs, sources):
         contents = CONFIG_PATH.read_text(encoding="utf-8")
         try:
             updated, changed = add_sources(contents, sources)
@@ -151,13 +208,3 @@ class Command(BaseCommand):
         active = subprocess.run(["/usr/bin/systemctl", "is-active", "wazuh-manager"], capture_output=True, text=True, timeout=10)
         if active.stdout.strip() != "active":
             raise CommandError("Wazuh no está activo; no se marca el receptor como listo.")
-        from core.source_ownership import synchronize,desired
-        ownership_before=desired()
-        ExportConfiguration.objects.filter(pk__in=[row.pk for row in configs]).update(receiver_ready=True)
-        from core.models import SecureLogChannel
-        SecureLogChannel.objects.filter(pk__in=[channel.pk for channel in channels]).update(receiver_ready=True)
-        synchronize(expected_before=ownership_before)
-        from core.onboarding_verification import verify_pending_onboardings
-        confirmed = verify_pending_onboardings()
-        self.stdout.write(f"Asistente: {confirmed} equipo(s) verificados con eventos reales de Wazuh.")
-        self.stdout.write(f"Wazuh activo; {len(sources)} IP de origen registradas.")

@@ -1,0 +1,5 @@
+<localfile>
+  <location>/var/log/remote/*.log</location>
+  <only-future-events>no</only-future-events>
+  <log_format>syslog</log_format>
+</localfile>

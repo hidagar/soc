@@ -126,6 +126,15 @@ Quedan para 22.6, como dice la tabla de entregas: la proyección por cliente, lo
 - **En el SOC:** el informe semanal, los avisos urgentes, la recuperación de alertas y la conexión a Internet leen ya estas familias. Solo queda fuera ClamAV: un cliente con ClamAV en sus equipos los últimos 30 días sigue sin informe con Wazuh 5.
 - **Correlación:** la tabla de entregas la ponía en 22.2. Se pasa a 22.5 porque solo afecta a los equipos (reglas 40112 y 60115 de `endpoint_access.py`), que se leen en 22.5. Confirmado por el responsable del producto el 17/12.
 
+**22.3, entrada Syslog (17/12/2026):** rsyslog en el mismo puerto UDP 5514, un archivo por IP de origen y el agente 5.x del servidor, aplicado por el trabajo root de siempre (`sync_wazuh_sources`). Detalle en la [guía de ingesta](../ingestion.md#entrada-syslog-con-wazuh-5). Probado en el laboratorio con rsyslog 8.2312 real (configuración de Ubuntu más la nuestra) y el recorrido completo:
+- **Emisores y formato:** solo se escriben los emisores registrados. Cada familia (Suricata, filterlog en BSD y en RFC 5424, SSH, UniFi, Hillstone y Zenarmor en BSD y en RFC 5424) llega clasificada por su integración, con un EVE de unos 9 KB entero. Un salto de línea inyectado queda escapado.
+- **Formatos que exigen los decodificadores estándar:** Suricata, el JSON de EVE sin cabecera. filterlog, la cabecera RFC 5424 **con prioridad** (`<134>1 …`); sin ella el evento se descarta como sin clasificar.
+- **Agente parado:** con el valor por defecto, lo escrito mientras está parado se pierde, porque al arrancar lee los archivos conocidos desde el final. Con `only-future-events` en `no` lo recupera todo.
+- **Rotación:** con el HUP de rsyslog, 300 de 300 líneas sin repetir, rotando en mitad de una ráfaga. Sin el HUP, rsyslog sigue escribiendo en el archivo rotado.
+- **Archivo nuevo:** el agente lo descubre en su siguiente revisión, en torno a un minuto, y lo lee desde el principio.
+- **Agente:** la lectura se añade como un bloque `<ossec_config>` más al final de su configuración, y el agente 5.0 lo acepta.
+- **El canal HTTPS v1** sigue entrando por el mismo puerto con su identidad `127.80.x`, que pasa a ser el nombre de su archivo. El motor privado (v2) es de 22.4.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.
