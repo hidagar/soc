@@ -143,6 +143,9 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 - Mostrar al cliente el cumplimiento de los plazos de atención (decidir qué se publica de los casos internos).
 - Jornadas partidas en el horario laboral (las guardias ya existen: M9).
 
+### Motor HTTPS privado de Wazuh
+- Copiar en su perfil la base de referencia `mitre.db` del gestor (datos de ATT&CK, sin nada de clientes), desde `prepare_https_engine.py`. Hoy el motor avisa al arrancar «Couldn't open DB mitre» y sus alertas no llevan los nombres de táctica y técnica; el portal no los usa, pero hará falta para la cobertura por técnica (M18). Visto el 17/12.
+
 ### Vulnerabilidades de los firewalls
 - UniFi Network Application, si se obtiene su versión.
 - Productos de Hillstone y Grandstream con datos reales de NVD.
