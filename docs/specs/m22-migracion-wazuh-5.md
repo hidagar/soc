@@ -97,9 +97,17 @@ Wazuh 5.0.0 oficial (Docker, un nodo: indexador, gestor y panel) en un entorno a
 - **Propiedad:** `wazuh.protocol.location` conserva la ruta del archivo (`/var/log/remote/<IP>.log`), así que la IP del emisor sigue disponible para atribuir (invariante 2).
 - **Salida a Internet:** el gestor descarga del servicio en la nube de Wazuh (`api.cloud.wazuh.com`) la geolocalización y las vulnerabilidades. Hay que permitirlo en producción y documentarlo en [seguridad](../security.md).
 
-**Sigue pendiente en el laboratorio:** el recorrido completo (rsyslog y agente 5.0 hasta el indexador), los eventos de Windows (Defender y accesos), la herramienta de migración y el histórico, y el SSO del panel.
+**Recorrido completo** (archivos por IP como los deja rsyslog, agente 5.0 con token y CA, gestor e indexador):
+- Suricata, el filtro y SSH se guardan en `wazuh-events-v5-security`, `-network-activity` y `-system-activity`, con `wazuh.protocol.location` = `/var/log/remote/<IP>.log` y el agente colector en `wazuh.agent`.
+- Los detectores generan findings en `wazuh-findings-v5-<categoría>`. Un finding es el evento completo más `wazuh.rule`: UUID, nivel, título, etiquetas ATT&CK y cumplimiento (incluido **NIS2**).
+- **Los eventos sin clasificar se descartan:** la política estándar trae `index_unclassified_events: false`, así que la línea de UniFi no se guardó. **Hasta tener los decodificadores propios (22.2), UniFi, Hillstone y Zenarmor se perderían en Wazuh 5.** El cambio de producción (22.7) no puede hacerse antes de 22.2.
+- Campos útiles para consultar: `wazuh.protocol.location`, `wazuh.event.id` y `wazuh.integration.name` son `keyword`; `@timestamp` es `date_nanos`.
 
-**22.1, primera parte:** `core/wazuh5.py` traduce los eventos de Wazuh 5 de Suricata, del filtro y de SSH a la forma que ya interpreta el SOC. Probado con las salidas reales del motor (`core/fixtures/wazuh5/`): la misma alerta da la misma interpretación en las dos versiones. Falta conectarlo al lector del indexador.
+**Sigue pendiente en el laboratorio:** los eventos de Windows (Defender y accesos), la herramienta de migración y el histórico, y el SSO del panel.
+
+**22.1, primera parte:** `core/wazuh5.py` traduce los eventos de Wazuh 5 de Suricata, del filtro y de SSH a la forma que ya interpreta el SOC. Probado con las salidas reales del motor (`core/fixtures/wazuh5/`): la misma alerta da la misma interpretación en las dos versiones.
+
+**22.1, segunda parte:** `ingest_events` acepta documentos de Wazuh 5 y `reconcile_security` consulta `wazuh-events-v5-*` cuando `SOC_WAZUH_VERSION=5`, con el mismo cursor, la misma comprobación de respuesta completa (invariante 5) y la misma atribución (invariante 2). Probado con documentos guardados de verdad por el laboratorio. Pendiente en 22.1: los informes (`reporting.py`), los paneles y la proyección por cliente, que siguen consultando los campos de Wazuh 4.
 
 ## Datos
 

@@ -1,0 +1,149 @@
+{
+ "_index": ".ds-wazuh-findings-v5-system-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 en el indexador (laboratorio, 17/12/2026: rsyslog simulado, agente 5.0 y gestor); IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T10:57:18.999051873Z",
+  "event": {
+   "action": "authentication-failure",
+   "category": [
+    "authentication"
+   ],
+   "dataset": "system-auth",
+   "doc_id": "GPIFTzOUAbMnne278470bBlK5jI",
+   "index": ".ds-wazuh-events-v5-system-activity-000001",
+   "kind": "event",
+   "original": "Dec 17 10:56:45 srv-lab sshd[999]: Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+   "outcome": "failure",
+   "reason": "Failed password",
+   "start": "2026-12-17T10:56:45.000Z",
+   "type": [
+    "info"
+   ]
+  },
+  "host": {
+   "hostname": "srv-lab"
+  },
+  "message": "Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+  "process": {
+   "name": "sshd",
+   "pid": 999
+  },
+  "related": {
+   "hosts": [
+    "srv-lab"
+   ],
+   "ip": [
+    "203.0.113.5"
+   ],
+   "user": [
+    "admin"
+   ]
+  },
+  "source": {
+   "address": "203.0.113.5",
+   "ip": "203.0.113.5",
+   "port": 52144
+  },
+  "user": {
+   "name": "admin"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "49a972bd-c162-4012-8237-c3022379945f"
+   },
+   "integration": {
+    "category": "system-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/syslog/0",
+     "decoder/system-auth/0"
+    ],
+    "name": "system-auth"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.14.log",
+    "queue": 49
+   },
+   "rule": {
+    "compliance": {
+     "gdpr": [
+      "Article 32",
+      "Article 33",
+      "Article 5"
+     ],
+     "hipaa": [
+      "164.308(a)(5)(ii)(C)"
+     ],
+     "nis2": [
+      "IR-3.2"
+     ],
+     "pci_dss": [
+      "10.2.1.4"
+     ]
+    },
+    "id": "1e487526-76e8-52c4-8741-0119d86dfda1",
+    "level": "low",
+    "mitre": {
+     "tactic": {
+      "id": [
+       "TA0006",
+       "TA0001"
+      ],
+      "name": [
+       "Credential Access",
+       "Initial Access"
+      ]
+     },
+     "technique": {
+      "id": [
+       "T1110",
+       "T1078"
+      ],
+      "name": [
+       "Brute Force",
+       "Valid Accounts"
+      ]
+     }
+    },
+    "status": "stable",
+    "tags": [
+     "low",
+     "normalized-authentication",
+     "attack.credential-access",
+     "attack.initial-access",
+     "attack.t1110",
+     "attack.t1078"
+    ],
+    "title": "Failed authentication attempt - admin"
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ },
+ "sort": [
+  1797505038999051873
+ ]
+}

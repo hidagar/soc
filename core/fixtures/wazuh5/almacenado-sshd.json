@@ -1,0 +1,95 @@
+{
+ "_index": ".ds-wazuh-events-v5-system-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 en el indexador (laboratorio, 17/12/2026: rsyslog simulado, agente 5.0 y gestor); IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T10:57:18.999051873Z",
+  "event": {
+   "action": "authentication-failure",
+   "category": [
+    "authentication"
+   ],
+   "dataset": "system-auth",
+   "kind": "event",
+   "original": "Dec 17 10:56:45 srv-lab sshd[999]: Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+   "outcome": "failure",
+   "reason": "Failed password",
+   "start": "2026-12-17T10:56:45.000Z",
+   "type": [
+    "info"
+   ]
+  },
+  "host": {
+   "hostname": "srv-lab"
+  },
+  "message": "Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+  "process": {
+   "name": "sshd",
+   "pid": 999
+  },
+  "related": {
+   "hosts": [
+    "srv-lab"
+   ],
+   "ip": [
+    "203.0.113.5"
+   ],
+   "user": [
+    "admin"
+   ]
+  },
+  "source": {
+   "address": "203.0.113.5",
+   "ip": "203.0.113.5",
+   "port": 52144
+  },
+  "user": {
+   "name": "admin"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "49a972bd-c162-4012-8237-c3022379945f"
+   },
+   "integration": {
+    "category": "system-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/syslog/0",
+     "decoder/system-auth/0"
+    ],
+    "name": "system-auth"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.14.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ },
+ "sort": [
+  1797505038999051873
+ ]
+}

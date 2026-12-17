@@ -155,9 +155,11 @@ def ingest_events(events, now=None):
     endpoint_cache = {}  # agentes de PC y servidores vistos en este lote (antivirus de equipos)
     for device in conflicts:
         set_issue(f'device:{device.pk}:source-conflict','IP de origen compartida: atribución suspendida',device, severity='critical',now=now)
+    from .wazuh5 import readable
     for source in events:
         if not isinstance(source,dict):
             continue
+        source=readable(source)  # Wazuh 5: misma interpretación que Wazuh 4 (M22)
         delivery=None
         if str(source.get('location','')).startswith('127.80.'):
             from .wazuh_delivery import identify,canonical
@@ -562,18 +564,26 @@ def reconcile_security(now=None,pages=3,page_size=200,state_name='security-recon
     accepted=0
     try:
         authorization=indexer_authorization()
+        from django.conf import settings as django_settings
+        from . import wazuh5
+        # Invariante 5: la misma comprobación que el resto (incluye terminated_early).
+        from .indexer_results import complete
+        v5=getattr(django_settings,'SOC_WAZUH_VERSION',4)==5  # M22: mismos emisores y cursor, otros índices y campos
         for _ in range(pages):
-            body={'size':page_size,'track_total_hits':False,
-                'query':{'bool':{'filter':[{'terms':{'location':window_sources}},security_filter(),
-                    {'range':{'timestamp':{'gte':details['start'],'lt':details['end']}}}]}},
-                'sort':[{'timestamp':'asc'},{'id':{'order':'asc','unmapped_type':'keyword'}},{'_index':'asc'}]}
-            if details.get('after'): body['search_after']=details['after']
-            # Invariante 5: la misma comprobación que el resto (incluye terminated_early).
-            from .indexer_results import complete
-            result=complete(_search(body,authorization))
+            if v5:
+                body=wazuh5.reconcile_query(window_sources,details['start'],details['end'],page_size,details.get('after'))
+                index,identity=wazuh5.INDICES[5],lambda s:((s.get('wazuh') or {}).get('event') or {}).get('id')
+            else:
+                body={'size':page_size,'track_total_hits':False,
+                    'query':{'bool':{'filter':[{'terms':{'location':window_sources}},security_filter(),
+                        {'range':{'timestamp':{'gte':details['start'],'lt':details['end']}}}]}},
+                    'sort':[{'timestamp':'asc'},{'id':{'order':'asc','unmapped_type':'keyword'}},{'_index':'asc'}]}
+                if details.get('after'): body['search_after']=details['after']
+                index,identity=None,lambda s:s.get('id')
+            result=complete(_search(body,authorization,index))
             hits=result.get('hits',{}).get('hits')
             if not isinstance(hits,list): raise ValueError('Respuesta del indexador incompleta.')
-            if hits and (not all(h.get('_source',{}).get('id') for h in hits) or len(hits[-1].get('sort',[]))!=3):
+            if hits and (not all(identity(h.get('_source',{})) for h in hits) or len(hits[-1].get('sort',[]))!=3):
                 raise ValueError('Falta una identidad estable para reanudar.')
             with transaction.atomic():
                 WorkerState.objects.filter(pk=state.pk).update(offset=F('offset'))

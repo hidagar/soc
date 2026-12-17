@@ -28,8 +28,10 @@ def indexer_authorization():
     return 'Basic '+base64.b64encode((credentials['username']+':'+credentials['password']).encode()).decode()
 
 
-def _search(body, authorization):
-    req = urllib.request.Request(INDEXER_URL, json.dumps(body).encode(), {
+def _search(body, authorization, index=None):
+    """Búsqueda en el indexador local. `index`, si se da, sustituye al patrón de Wazuh 4 (p. ej. los de Wazuh 5)."""
+    url = INDEXER_URL if index is None else f"https://127.0.0.1:9200/{index}/_search"
+    req = urllib.request.Request(url, json.dumps(body).encode(), {
         "Authorization": authorization, "Content-Type": "application/json",
     })
     from .indexer_tls import context as tls_context

@@ -60,3 +60,4 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_REPORT_EMAIL_BACKEND` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |
 | `SOC_WAZUH_PROXY_KEY` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_WAZUH_VERSION` | [socportal/settings.py](../../socportal/settings.py) |

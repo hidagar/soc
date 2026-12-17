@@ -92,6 +92,10 @@ SOC_CENTRAL_URL = os.environ.get('SOC_PORTAL_CENTRAL_URL', '')
 SOC_CENTRAL_TOKEN = os.environ.get('SOC_PORTAL_CENTRAL_TOKEN', '')
 SOC_LICENSE_PUBLIC_KEYS = os.environ.get('SOC_PORTAL_LICENSE_PUBLIC_KEYS', '')
 SOC_WAZUH_PROXY_KEY = os.environ.get('SOC_WAZUH_PROXY_KEY', '')
+# Versión mayor de Wazuh de esta instalación (M22): 4 (por defecto) o 5. Elige los índices y campos que se leen.
+SOC_WAZUH_VERSION = int(os.environ.get('SOC_WAZUH_VERSION', '4'))
+if SOC_WAZUH_VERSION not in (4, 5):
+    raise RuntimeError('SOC_WAZUH_VERSION debe ser 4 o 5.')
 # Claves Fernet de la bóveda «nueva,anterior»; vacío = solo la derivada de SECRET_KEY (comportamiento previo).
 SOC_VAULT_KEYS = os.environ.get('SOC_PORTAL_VAULT_KEYS', '')
 # Receptor Syslog UDP de Wazuh en la VM. Los valores por defecto son los de la instalación actual.

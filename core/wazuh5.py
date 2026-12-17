@@ -105,8 +105,10 @@ def to_legacy(source, finding=None):
     """Documento de Wazuh 5 → forma de una alerta de Wazuh 4 para `operations.normalize` e `ingest_events`.
 
     `finding` es, si existe, la regla tipo Sigma que coincidió con el evento (`{'id', 'title', 'level', 'tags'}`):
-    aporta el nivel y la descripción, como hacía la regla de Wazuh 4.
+    aporta el nivel y la descripción, como hacía la regla de Wazuh 4. Un documento de `wazuh-findings-v5-*` ya la
+    lleva en `wazuh.rule` (es el evento completo más su regla) y se usa esa.
     """
+    finding = finding or (_get(source, 'wazuh.rule') if isinstance(_get(source, 'wazuh.rule'), dict) else None)
     integration = str(_get(source, 'wazuh.integration.name', ''))
     agent = _get(source, 'wazuh.agent', {}) or {}
     legacy = {
@@ -134,3 +136,28 @@ def to_legacy(source, finding=None):
 def readable(source):
     """Documento listo para la interpretación de siempre, venga de Wazuh 4 o de Wazuh 5."""
     return to_legacy(source) if is_v5(source) else source
+
+
+# --- Consultas al indexador de Wazuh 5 --------------------------------------------------------------------------
+
+def remote_file(ip):
+    """Ruta que rsyslog escribe para un emisor (el valor de `wazuh.protocol.location`)."""
+    return f'/var/log/remote/{ipaddress.ip_address(ip)}.log'
+
+
+def security_filter():
+    """Lo que en Wazuh 4 es una detección de seguridad (`event_contract.security_filter`), con el contenido estándar
+    de Wazuh 5: las alertas de Suricata. UniFi, Hillstone y Zenarmor se añadirán con sus decodificadores (22.2); el
+    registro del filtro no es una detección, como en Wazuh 4."""
+    return {'bool': {'filter': [{'term': {'wazuh.integration.name': 'suricata'}}, {'term': {'event.kind': 'alert'}}]}}
+
+
+def reconcile_query(sources, start, end, size, after=None):
+    """Página de `reconcile_security` en Wazuh 5: mismos emisores, ventana fija y orden estable para reanudar."""
+    body = {'size': size, 'track_total_hits': False,
+            'query': {'bool': {'filter': [{'terms': {'wazuh.protocol.location': [remote_file(s) for s in sources]}}, security_filter(),
+                                          {'range': {'@timestamp': {'gte': start, 'lt': end}}}]}},
+            'sort': [{'@timestamp': 'asc'}, {'wazuh.event.id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}]}
+    if after:
+        body['search_after'] = after
+    return body

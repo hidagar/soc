@@ -1,0 +1,93 @@
+{
+ "_index": ".ds-wazuh-events-v5-security-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 en el indexador (laboratorio, 17/12/2026: rsyslog simulado, agente 5.0 y gestor); IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T10:57:18.999017710Z",
+  "destination": {
+   "address": "10.0.0.20",
+   "ip": "10.0.0.20",
+   "port": 443
+  },
+  "event": {
+   "action": "connection-denied",
+   "category": [
+    "network",
+    "intrusion_detection"
+   ],
+   "code": "alert",
+   "kind": "alert",
+   "original": "{\"timestamp\": \"2026-12-17T10:56:45.000000+0000\", \"flow_id\": 2, \"in_iface\": \"vtnet0\", \"event_type\": \"alert\", \"src_ip\": \"203.0.113.9\", \"src_port\": 51000, \"dest_ip\": \"10.0.0.20\", \"dest_port\": 443, \"proto\": \"TCP\", \"alert\": {\"action\": \"blocked\", \"gid\": 1, \"signature_id\": 2010935, \"rev\": 3, \"signature\": \"ET SCAN Suspicious inbound to MSSQL port 1433\", \"category\": \"Potentially Bad Traffic\", \"severity\": 2}}",
+   "outcome": "failure",
+   "severity": 2,
+   "start": "2026-12-17T10:56:45.000Z",
+   "type": [
+    "denied"
+   ]
+  },
+  "message": "Potentially Bad Traffic",
+  "network": {
+   "transport": "tcp"
+  },
+  "related": {
+   "ip": [
+    "203.0.113.9",
+    "10.0.0.20"
+   ]
+  },
+  "rule": {
+   "category": "Potentially Bad Traffic",
+   "id": "2010935",
+   "name": "ET SCAN Suspicious inbound to MSSQL port 1433"
+  },
+  "source": {
+   "address": "203.0.113.9",
+   "ip": "203.0.113.9",
+   "port": 51000
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "2cbde40b-b734-4cac-9e10-10a611a578d7"
+   },
+   "integration": {
+    "category": "security",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/suricata/0"
+    ],
+    "name": "suricata"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.10.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ },
+ "sort": [
+  1797505038999017710
+ ]
+}

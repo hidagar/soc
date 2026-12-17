@@ -41,6 +41,7 @@ Las claves de Q-Feeds, CrowdSec, NVD, Telegram, el monitor exterior y el correo 
 | SOC_PORTAL_HEARTBEAT_URL | URL HTTPS sin credenciales | Latido saliente para un monitor exterior (p. ej. Healthchecks.io): cada 5 minutos si el SOC está sano y `<URL>/fail` si no. Vacía, sin latido. Véase [operación](operations.md#monitor-exterior). |
 | SOC_PORTAL_HSTS_SECONDS | Entero | Duración de HSTS en segundos (86400 por defecto; 0 lo desactiva). Subir a 31536000 tras comprobar que el nombre del portal solo se usa con HTTPS. |
 | SOC_WAZUH_PROXY_KEY | Secreto interno de autorización del proxy | El navegador no decide identidad/rol por cabeceras. |
+| SOC_WAZUH_VERSION | Versión mayor de Wazuh de la instalación: `4` (por defecto) o `5` | Con `5`, la recuperación de alertas lee `wazuh-events-v5-*` con los campos de Wazuh 5 ([migración](specs/m22-migracion-wazuh-5.md)). Los informes y paneles aún leen solo Wazuh 4: no usar `5` en producción hasta terminar la migración. |
 | SOC_GEOIP_DATABASE / SOC_ASN_DATABASE | Rutas a bases MMDB | Geografía/reputación de red son contexto aproximado, no atribución personal. |
 | SOC_REPORT_EMAIL_BACKEND | Backend de correo Django | No sustituye MailSettings ni bloquea el envío directo SendGrid. |
 | SOC_PORTAL_DB_ENGINE | `sqlite` (por defecto) o `postgresql` | Cambiarlo no traslada datos: seguir [base de datos](database.md). Otro valor detiene el arranque. |

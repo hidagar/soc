@@ -95,3 +95,85 @@ class Wazuh5ReadingTests(SimpleTestCase):
         v5 = fixture('suricata-alerta-bloqueada')['evento']
         self.assertEqual(wazuh5.to_legacy(v5, {'level': 'raro'})['rule']['level'], wazuh5.ALERT_LEVEL)
         self.assertEqual([wazuh5.LEVELS[k] for k in ('informational', 'low', 'medium', 'high', 'critical')], [3, 5, 8, 12, 15])
+
+
+from datetime import timedelta  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.test import TestCase, override_settings  # noqa: E402
+from django.utils import timezone  # noqa: E402
+from django.utils.dateparse import parse_datetime  # noqa: E402
+
+from .models import Client, Device, ExportConfiguration, SecurityEvidence, Site, WorkerState  # noqa: E402
+from .operations import ingest_events, reconcile_security  # noqa: E402
+
+
+class Wazuh5IngestTests(TestCase):
+    """Documentos reales guardados por Wazuh 5 en el indexador del laboratorio (rsyslog, agente 5.0 y gestor)."""
+
+    def setUp(self):
+        self.company = Client.objects.create(name='Talleres Ejemplo', code='talleres')
+        site = Site.objects.create(client=self.company, name='Palma', code='palma')
+        self.firewall = Device.objects.create(site=site, name='FW-Palma', vendor='opnsense')
+        ExportConfiguration.objects.create(device=self.firewall, source_ip='198.51.100.10', receiver_ready=True)
+        self.stored = fixture('almacenado-suricata')
+        # La IP pasa a ser de este equipo al crear su exportación: el evento tiene que ser posterior (invariante 2).
+        self.now = timezone.now() + timedelta(minutes=2)
+        self.stored['_source']['@timestamp'] = (self.now - timedelta(minutes=1)).isoformat().replace('+00:00', 'Z')
+
+    def hit(self):
+        """Respuesta a la consulta real: orden por fecha, identidad del evento e índice."""
+        source = self.stored['_source']
+        return {'_index': self.stored['_index'], '_source': source,
+                'sort': [int(parse_datetime(source['@timestamp']).timestamp() * 1000), source['wazuh']['event']['id'], self.stored['_index']]}
+
+    def test_a_stored_suricata_event_becomes_the_same_evidence_as_in_wazuh4(self):
+        self.assertEqual(ingest_events([self.stored['_source']], self.now), 1)
+        new = SecurityEvidence.objects.get()
+        old_doc = same_alert_in_wazuh4()
+        old_doc['timestamp'] = self.stored['_source']['@timestamp']
+        self.assertEqual(ingest_events([old_doc], self.now), 1)
+        old = SecurityEvidence.objects.exclude(pk=new.pk).get()
+        for field in ('device_id', 'client_scope_id', 'engine', 'category', 'signature', 'action', 'source_ip', 'destination_ip',
+                      'destination_port', 'level'):
+            self.assertEqual(getattr(new, field), getattr(old, field), field)
+        self.assertEqual((new.engine, new.action, new.client_scope_id), ('suricata', 'blocked', self.company.pk))
+        self.assertEqual(ingest_events([self.stored['_source']], self.now), 0)  # repetir no duplica (invariante 6)
+
+    def test_a_sender_without_owner_or_a_stored_finding_keeps_its_rules(self):
+        sshd = fixture('almacenado-sshd')['_source']  # 198.51.100.14 no es de ningún equipo
+        self.assertEqual(ingest_events([sshd], self.now), 0)
+        finding = fixture('finding-suricata')['_source']
+        legacy = wazuh5.to_legacy(finding)
+        self.assertEqual(legacy['rule']['level'], wazuh5.LEVELS[finding['wazuh']['rule']['level']])
+        self.assertEqual(legacy['rule']['finding']['id'], finding['wazuh']['rule']['id'])
+        self.assertEqual(legacy['location'], '198.51.100.10')
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_reconciliation_reads_the_wazuh5_indices_with_the_same_cursor(self):
+        calls = []
+
+        def search(body, authorization, index=None):
+            calls.append((body, index))
+            return {'timed_out': False, '_shards': {'total': 1, 'successful': 1, 'failed': 0},
+                    'hits': {'hits': [self.hit()]}}
+        with mock.patch('core.reporting._search', side_effect=search), mock.patch('core.reporting.indexer_authorization', return_value='Basic x'):
+            self.assertEqual(reconcile_security(now=self.now), 1)
+        body, index = calls[0]
+        self.assertEqual(index, 'wazuh-events-v5-*')
+        filters = body['query']['bool']['filter']
+        self.assertEqual(filters[0], {'terms': {'wazuh.protocol.location': ['/var/log/remote/198.51.100.10.log']}})
+        self.assertIn({'term': {'wazuh.integration.name': 'suricata'}}, filters[1]['bool']['filter'])
+        self.assertEqual([list(s)[0] for s in body['sort']], ['@timestamp', 'wazuh.event.id', '_index'])
+        self.assertIn('completed_until', WorkerState.objects.get(name='security-reconciliation').details)
+        self.assertEqual(SecurityEvidence.objects.get().action, 'blocked')
+
+    @override_settings(SOC_WAZUH_VERSION=5)
+    def test_an_incomplete_wazuh5_answer_does_not_move_the_cursor(self):
+        partial = {'timed_out': True, '_shards': {'total': 1, 'successful': 1, 'failed': 0},
+                   'hits': {'hits': [self.hit()]}}
+        with mock.patch('core.reporting._search', return_value=partial), mock.patch('core.reporting.indexer_authorization', return_value='Basic x'):
+            self.assertEqual(reconcile_security(now=self.now), 0)
+        state = WorkerState.objects.get(name='security-reconciliation')
+        self.assertNotIn('completed_until', state.details)  # invariante 5
+        self.assertFalse(SecurityEvidence.objects.exists())

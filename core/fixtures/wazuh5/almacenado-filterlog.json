@@ -1,0 +1,118 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 en el indexador (laboratorio, 17/12/2026: rsyslog simulado, agente 5.0 y gestor); IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T10:57:18.999034099Z",
+  "data_stream": {
+   "dataset": "pfsense.firewall",
+   "type": "logs"
+  },
+  "destination": {
+   "address": "10.0.0.20",
+   "ip": "10.0.0.20",
+   "port": 22
+  },
+  "event": {
+   "action": "connection-denied",
+   "category": [
+    "network"
+   ],
+   "dataset": "pfsense.firewall",
+   "kind": "event",
+   "original": "<134>1 2026-12-17T10:56:45+00:00 fw-lab filterlog 777 - - 5,,,1000000103,vtnet0,match,block,in,4,0x0,,64,12345,0,none,6,tcp,60,203.0.113.9,10.0.0.20,51000,22,0,S,1234567,,64240,,mss",
+   "outcome": "success",
+   "reason": "match",
+   "start": "2026-12-17T10:56:45.000Z",
+   "type": [
+    "connection",
+    "denied"
+   ]
+  },
+  "log": {
+   "syslog": {
+    "priority": 134
+   }
+  },
+  "message": "5,,,1000000103,vtnet0,match,block,in,4,0x0,,64,12345,0,none,6,tcp,60,203.0.113.9,10.0.0.20,51000,22,0,S,1234567,,64240,,mss",
+  "network": {
+   "bytes": 60,
+   "direction": "ingress",
+   "iana_number": "6",
+   "transport": "tcp",
+   "type": "ipv4"
+  },
+  "observer": {
+   "ingress": {
+    "interface": {
+     "name": "vtnet0"
+    }
+   },
+   "name": "fw-lab",
+   "type": "firewall",
+   "vendor": "Netgate"
+  },
+  "process": {
+   "name": "filterlog",
+   "pid": 777
+  },
+  "related": {
+   "ip": [
+    "203.0.113.9",
+    "10.0.0.20"
+   ]
+  },
+  "rule": {
+   "id": "1000000103"
+  },
+  "source": {
+   "address": "203.0.113.9",
+   "ip": "203.0.113.9",
+   "port": 51000
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "33fa410d-22fe-46b9-9771-46953a6c59cb"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/pfsense-firewall/0"
+    ],
+    "name": "pfsense"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.10.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ },
+ "sort": [
+  1797505038999034099
+ ]
+}
