@@ -1,6 +1,6 @@
 # M22 · Migración a Wazuh 5
 
-**Estado:** Borrador · **Pide:** responsable del producto (17/12/2026) · **Desarrolla:** equipo del Centro SOC · **Fecha:** 17/12/2026
+**Estado:** Acordada el 17/12/2026 (se aceptan las ocho recomendaciones de «Decisiones abiertas») · **Pide:** responsable del producto (17/12/2026) · **Desarrolla:** equipo del Centro SOC · **Fecha:** 17/12/2026
 
 Punto de partida: la [evaluación de Wazuh 5](../wazuh-5.md) y la documentación oficial de migración leída el 17/12/2026 (fuentes al final). Producción está en Wazuh 4.14.11 desde ese día.
 
@@ -113,6 +113,9 @@ Medido en el código el 17/12/2026:
 - Ensayo completo de cambio y vuelta atrás en el laboratorio, con tiempos medidos.
 
 ## Decisiones abiertas
+
+**Decididas el 17/12/2026:** el responsable del producto acepta las ocho recomendaciones marcadas abajo. Lo que dependa del laboratorio (histórico, motor HTTPS) se confirma en 22.0 antes de programarlo.
+
 
 1. **¿Cuándo?** Recomendado: laboratorio y entregas 22.1–22.6 ya, y el **cambio de producción con la 5.0.2 o posterior**, cuando Wazuh publique hasta cuándo mantiene la 4.14. La 5.0.0 tiene dos días y la propia documentación ya diverge entre versiones.
 2. **¿Servidor nuevo o el mismo?** Recomendado: **VM nueva**. Permite volver al 4.14 intacto, y es lo que recomienda Wazuh.
