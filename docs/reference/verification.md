@@ -159,6 +159,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_wazuh_delivery.py](../../core/test_wazuh_delivery.py) | 22 |
 | [core/test_wazuh_nginx.py](../../core/test_wazuh_nginx.py) | 6 |
 | [core/test_wazuh_sso.py](../../core/test_wazuh_sso.py) | 7 |
+| [core/test_wazuh_upgrade_script.py](../../core/test_wazuh_upgrade_script.py) | 5 |
 | [core/test_work_queue.py](../../core/test_work_queue.py) | 8 |
 | [core/test_zenarmor_export.py](../../core/test_zenarmor_export.py) | 9 |
 | [core/test_zenarmor_onboarding.py](../../core/test_zenarmor_onboarding.py) | 8 |

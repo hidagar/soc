@@ -56,7 +56,7 @@ Prácticamente todo lo que habla con Wazuh está escrito contra los detalles int
 ## Recomendación
 
 1. **No pasar a Wazuh 5 por ahora.** No es una actualización sino una migración a un servidor nuevo, y rompe la ingesta, las detecciones y los equipos. La 5.0.0 tiene dos días: conviene esperar a sus primeras correcciones y a que Wazuh publique hasta cuándo mantiene la 4.14.
-2. **Ahora, quedarse en 4.14 y ponerla al día:** actualizar producción de 4.14.8 a la última 4.14 (4.14.11 o posterior), con copia previa y en una ventana de mantenimiento. Resuelve la duda de la revisión «rc2» y es el requisito para que los agentes puedan pasar a 5.0 algún día.
+2. **Ahora, quedarse en 4.14 y ponerla al día:** actualizar producción de 4.14.8 a la última 4.14 (4.14.11 o posterior), con copia previa y en una ventana de mantenimiento, con [`deploy/wazuh/actualizar_4_14.sh`](deployment.md#actualizar-wazuh-dentro-de-414). Resuelve la duda de la revisión «rc2» y es el requisito para que los agentes puedan pasar a 5.0 algún día.
 3. **Agentes de los clientes en 4.14** a medida que se instalen.
 4. **Preparar la migración como un proyecto propio** (mejora M22 de la [hoja de ruta](roadmap.md)), empezando por una VM de laboratorio con Wazuh 5 para aclarar lo que la documentación no dice: Syslog remoto, autenticación del panel por proxy, nombres de índices y campos reales. Con eso se escribe su spec y se estima. Es una entrega grande: varias semanas, con reescritura de decodificadores, lectura de eventos, motor HTTPS y equipos.
 

@@ -135,6 +135,27 @@ Pasos manuales equivalentes o adicionales:
 5. Cotejar archivos/versión, esquema y éxito de tareas. Probar HTTPS/scope; no inyectar amenazas ficticias en clientes.
 6. Registrar respaldo privado y aceptación. `active` no acredita recepción.
 
+## Actualizar Wazuh dentro de 4.14
+
+`deploy/wazuh/actualizar_4_14.sh` actualiza indexador, gestor, panel y Filebeat a la última 4.14 (por defecto 4.14.11) en un servidor de un solo nodo. Sigue la guía oficial de Wazuh, con estas diferencias para nuestra instalación:
+- consulta el indexador con el certificado de administración y su CA, sin contraseña y sin `-k`;
+- antes de parar nada, comprueba que la copia de la seguridad del indexador contiene todos los usuarios, roles y asignaciones que hay ahora (el lector del SOC se crea por la API y solo vive en el índice), y después de actualizar, que siguen todos;
+- para el motor HTTPS privado del SOC, que usa el `wazuh-analysisd` que se sustituye, y lo vuelve a arrancar si estaba activo;
+- conserva los archivos de configuración (los nuevos de los paquetes quedan como `.dpkg-dist` y los lista al final);
+- al terminar, desactiva el repositorio de Wazuh y bloquea los paquetes (`apt-mark hold`), para que un `apt upgrade` no los toque;
+- se para en el primer error y, si Wazuh quedó parado, intenta arrancarlo todo;
+- nunca actualiza a Wazuh 5 ([evaluación](wazuh-5.md)).
+
+Antes: snapshot de la VM (la única vuelta atrás del indexador) y una copia verificada en «Copias y recuperación» (botón «Crear copia interna y comprobar integridad»; `soc-backup.service` solo procesa las copias en cola). Como root, desde el checkout del servidor:
+
+```sh
+cd /home/ibred/soc && runuser -u ibred -- git fetch origin
+bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh) --comprobar   # no cambia nada
+bash <(runuser -u ibred -- git show origin/main:deploy/wazuh/actualizar_4_14.sh) --aplicar
+```
+
+Pide escribir `ACTUALIZAR` antes de parar Wazuh y deja un registro y las copias en `/root/wazuh-4.14.11/`. Wazuh estará parado entre 15 y 30 minutos. Probado con un servidor simulado (`core/test_wazuh_upgrade_script.py`); no se ha ejecutado aún en producción.
+
 ## IP real detrás de otro proxy
 
 Si el portal se publica a través de otro Nginx (en la instalación actual, el Nginx público 172.20.10.112), el Nginx local ve siempre la IP de ese proxy. Entonces el límite de intentos por IP trata a todo internet como un solo usuario y la auditoría no ve el origen. «Salud del SOC» lo avisa (`platform:real-ip`) cuando todos los accesos de una semana llegan desde una única IP interna.

@@ -25,7 +25,7 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 
 | Pendiente | Origen | Notas |
 |---|---|---|
-| Actualizar Wazuh de 4.14.8 a la última 4.14 | Wazuh 5, 17/12 | Gestor, indexador y panel, con copia previa y en una ventana de mantenimiento. Resuelve la revisión «rc2» que indica el gestor y es requisito para pasar algún día a Wazuh 5. **No** actualizar a Wazuh 5: [evaluación](wazuh-5.md). |
+| Actualizar Wazuh de 4.14.8 a la última 4.14 | Wazuh 5, 17/12 | Gestor, indexador y panel, con snapshot de la VM, copia verificada y en una ventana de mantenimiento, con `deploy/wazuh/actualizar_4_14.sh` ([despliegue](deployment.md#actualizar-wazuh-dentro-de-414)): primero `--comprobar`, después `--aplicar`. Resuelve la revisión «rc2» que indica el gestor y es requisito para pasar algún día a Wazuh 5. **No** actualizar a Wazuh 5: [evaluación](wazuh-5.md). |
 | Reiniciar la VM | Acceso del 17/12 | Ubuntu avisa de que es necesario reiniciar y tiene 30 actualizaciones pendientes. En una ventana de mantenimiento, comprobando después los servicios en «Salud del SOC». |
 | Arreglar el `git push origin main` del servidor | 28/11 | Ver «Lo primero». |
 | Ejecutar `sudo deploy/configurar_registros.sh` | Auditoría 29/10 | Registros de Nginx y gunicorn sin URL secretas. [Despliegue](deployment.md#registros-sin-secretos-de-url). |
