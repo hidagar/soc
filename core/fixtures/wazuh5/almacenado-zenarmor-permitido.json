@@ -1,0 +1,81 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 con los decodificadores propios (deploy/wazuh5/contenido) en el laboratorio, 17/12/2026; IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T12:59:59.584969405Z",
+  "destination": {
+   "ip": "203.0.113.50",
+   "port": 8443
+  },
+  "event": {
+   "action": "allowed",
+   "kind": "event",
+   "original": "2026-12-17T10:30:05+00:00 fw-lab zenarmor[321]: daemon=zenarmor, index=alerts, data={\"ip_src_saddr\": \"10.0.0.21\", \"ip_dst_saddr\": \"203.0.113.50\", \"ip_dst_port\": \"8443\", \"security_tags\": [\"Phishing\"], \"is_blocked\": false, \"threat_name\": \"Phishing kit\", \"security_category\": \"Phishing\"}",
+   "type": [
+    "allowed"
+   ]
+  },
+  "host": {
+   "hostname": "fw-lab"
+  },
+  "observer": {
+   "product": "Zenarmor",
+   "vendor": "Zenarmor"
+  },
+  "rule": {
+   "category": "Phishing",
+   "name": "Phishing kit"
+  },
+  "source": {
+   "ip": "10.0.0.21"
+  },
+  "tags": [
+   "Phishing"
+  ],
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "fe4cf6cb-756f-4aaa-bdc8-33b0972343b0"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/soc-root/0",
+     "decoder/soc-zenarmor/0"
+    ],
+    "name": "soc-zenarmor"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.13.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "custom"
+   }
+  }
+ },
+ "sort": [
+  1797512399584969405
+ ]
+}

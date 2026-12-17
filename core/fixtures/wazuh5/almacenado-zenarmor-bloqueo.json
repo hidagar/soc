@@ -1,0 +1,77 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 con los decodificadores propios (deploy/wazuh5/contenido) en el laboratorio, 17/12/2026; IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T12:59:59.584966721Z",
+  "destination": {
+   "ip": "203.0.113.9",
+   "port": 443
+  },
+  "event": {
+   "action": "blocked",
+   "kind": "event",
+   "original": "Dec 17 12:59:53 fw-lab zenarmor: daemon=zenarmor, index=alerts, data={\"ip_src_saddr\": \"10.0.0.20\", \"ip_dst_saddr\": \"203.0.113.9\", \"ip_dst_port\": 443, \"security_tags\": [\"Malware\"], \"is_blocked\": 1}",
+   "type": [
+    "denied"
+   ]
+  },
+  "host": {
+   "hostname": "fw-lab"
+  },
+  "observer": {
+   "product": "Zenarmor",
+   "vendor": "Zenarmor"
+  },
+  "source": {
+   "ip": "10.0.0.20"
+  },
+  "tags": [
+   "Malware"
+  ],
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "7df646ec-a48b-44e3-988d-b8f2c4d968db"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/soc-root/0",
+     "decoder/soc-zenarmor/0"
+    ],
+    "name": "soc-zenarmor"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.13.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "custom"
+   }
+  }
+ },
+ "sort": [
+  1797512399584966721
+ ]
+}

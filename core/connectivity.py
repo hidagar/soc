@@ -49,32 +49,34 @@ def _devices_by_source():
 
 def collect(now=None, search=None):
     """Lee las caídas nuevas del índice. Devuelve cuántas se han guardado."""
+    from . import wazuh5
     from .indexer_results import complete, hits
     from .reporting import _search, indexer_authorization
     from .source_ownership import owns_at
     from .urgent_alerts import _ip, _source_owners
     now = now or timezone.now()
     from django.conf import settings as django_settings
-    if getattr(django_settings, 'SOC_WAZUH_VERSION', 4) == 5:
-        # Las caídas solo las cuenta UniFi, que Wazuh 5 aún no interpreta (M22, 22.2): sin UniFi no hay nada que leer;
-        # con UniFi, un error visible del trabajo en lugar de «sin caídas» sin comprobar (invariante 4).
-        from .models import Device
-        if Device.objects.filter(vendor='unifi', active=True, site__active=True).exists():
-            raise ValueError('Conexión a Internet con Wazuh 5: falta el decodificador de UniFi (M22, entrega 22.2); no se registran caídas.')
-        return 0
+    v5 = getattr(django_settings, 'SOC_WAZUH_VERSION', 4) == 5
     state = WorkerState.objects.filter(name=STATE).first()
     cursor = parse_datetime((state.details if state else {}).get('cursor') or '')
     start = (cursor - OVERLAP) if cursor else now - BACKFILL
     owners = {source: client for source, client in _source_owners().items() if client is not None}
     if not owners:
         return 0
-    search = search or (lambda body: _search(body, indexer_authorization()))
+    if v5:
+        # Wazuh 5 (M22): el aviso de UniFi llega con el decodificador propio; se lee igual y con la misma clave.
+        index = wazuh5.INDICES[5]
+        query = lambda after: wazuh5.outages_query(sorted(owners), start.isoformat(), now.isoformat(), PAGE, EVENTS, after)  # noqa: E731
+        search = search or (lambda body: _search(body, indexer_authorization(), index))
+    else:
+        query = lambda after: _query(sorted(owners), start, now, after)  # noqa: E731
+        search = search or (lambda body: _search(body, indexer_authorization()))
     devices = _devices_by_source()
     saved, after = 0, None
     while True:
-        rows = hits(complete(search(_query(sorted(owners), start, now, after))))
+        rows = hits(complete(search(query(after))))
         for hit in rows:
-            source = hit['_source']
+            source = wazuh5.to_legacy(hit['_source']) if v5 else hit['_source']
             location = _ip(source.get('location'))
             client = owners.get(location)
             kind = EVENTS.get(str(((source.get('data') or {}).get('unifi') or {}).get('event_name') or ''))

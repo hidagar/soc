@@ -14,9 +14,9 @@ Qué no hace:
 - No lee el indexador: eso lo hace el lector de cada versión.
 
 Cubre las integraciones estándar de Wazuh 5 que usamos (Suricata, filtro de pfSense/OPNsense y autenticación de
-Linux). Las familias sin integración estándar (UniFi, Hillstone, Zenarmor) llegan como Syslog genérico hasta que
-existan sus decodificadores propios (entrega 22.2). Comprobado con salidas reales del motor de Wazuh 5.0.0
-(`core/fixtures/wazuh5/`).
+Linux) y las propias del Centro SOC para UniFi, Hillstone y Zenarmor (`core/wazuh5_content.py`, entrega 22.2), que
+dejan lo del fabricante en campos ECS y aquí se devuelve a la forma de los decodificadores de Wazuh 4. Comprobado con
+salidas reales del motor de Wazuh 5.0.0 (`core/fixtures/wazuh5/`).
 """
 import ipaddress
 import re
@@ -98,7 +98,63 @@ def _system_auth(source, legacy):
     legacy['rule'].update({'groups': groups, 'description': _get(source, 'event.reason', '')})
 
 
-INTEGRATIONS = {'suricata': _suricata, 'pfsense': _pfsense, 'system-auth': _system_auth}
+def _put(target, key, value):
+    """Solo los valores presentes: un campo ausente sigue ausente, como en el decodificador de Wazuh 4."""
+    if value not in (None, '', [], {}):
+        target[key] = value if isinstance(value, (list, dict)) else str(value)
+
+
+def _addresses(source, legacy):
+    for key, path in (('srcip', 'source.ip'), ('dstip', 'destination.ip'), ('dstport', 'destination.port')):
+        _put(legacy['data'], key, _get(source, path))
+
+
+def _decided(source):
+    """'blocked'/'allowed' según `event.type`, que el decodificador propio solo pone con una acción del vocabulario."""
+    types = _types(source)
+    return 'blocked' if 'denied' in types else 'allowed' if 'allowed' in types else ''
+
+
+def _unifi(source, legacy):
+    # Decodificador soc-unifi-cef de Wazuh 4: data.unifi.* con el nombre del evento, categoría, acción y firma IPS.
+    legacy['decoder'] = {'name': 'soc-unifi-cef'}
+    unifi = {}
+    for key, path in (('event_id', 'event.code'), ('event_name', 'event.reason'), ('severity', 'event.severity'),
+                      ('category', 'rule.category'), ('subcategory', 'event.provider'), ('action', 'event.action'),
+                      ('ips_signature', 'rule.name'), ('ips_signature_id', 'rule.id'), ('risk', 'log.level')):
+        _put(unifi, key, _get(source, path))
+    legacy['data']['unifi'] = unifi
+    _addresses(source, legacy)
+    legacy['rule']['groups'] = ['soc', 'unifi']
+
+
+def _hillstone(source, legacy):
+    # Decodificador soc-hillstone de Wazuh 4: categoría, código y mensaje; IP, puerto y acción solo de Threat@FLOW.
+    legacy['decoder'] = {'name': 'soc-hillstone'}
+    hillstone = {}
+    for key, path in (('category', 'rule.category'), ('code', 'event.code'), ('message', 'message')):
+        _put(hillstone, key, _get(source, path))
+    legacy['data']['hillstone'] = hillstone
+    _addresses(source, legacy)
+    _put(legacy['data'], 'action', _get(source, 'event.action'))
+    legacy['rule']['groups'] = ['hillstone', 'syslog']
+
+
+def _zenarmor(source, legacy):
+    # Decodificador zenarmor de Wazuh 4: el JSON de Zenarmor con sus nombres de campo.
+    legacy['decoder'] = {'name': 'zenarmor'}
+    data = legacy['data']
+    for key, path in (('ip_src_saddr', 'source.ip'), ('ip_dst_saddr', 'destination.ip'), ('ip_dst_port', 'destination.port'),
+                      ('threat_name', 'rule.name'), ('security_category', 'rule.category')):
+        _put(data, key, _get(source, path))
+    tags = _get(source, 'tags', [])
+    data['security_tags'] = [str(t) for t in (tags if isinstance(tags, list) else [tags])]
+    _put(data, 'is_blocked', {'blocked': '1', 'allowed': '0'}.get(_decided(source)))
+    legacy['rule']['groups'] = ['zenarmor']
+
+
+INTEGRATIONS = {'suricata': _suricata, 'pfsense': _pfsense, 'system-auth': _system_auth,
+                'soc-unifi': _unifi, 'soc-hillstone': _hillstone, 'soc-zenarmor': _zenarmor}
 
 
 def to_legacy(source, finding=None):
@@ -146,10 +202,22 @@ def remote_file(ip):
 
 
 def security_filter():
-    """Lo que en Wazuh 4 es una detección de seguridad (`event_contract.security_filter`), con el contenido estándar
-    de Wazuh 5: las alertas de Suricata. UniFi, Hillstone y Zenarmor se añadirán con sus decodificadores (22.2); el
-    registro del filtro no es una detección, como en Wazuh 4."""
-    return {'bool': {'filter': [{'term': {'wazuh.integration.name': 'suricata'}}, {'term': {'event.kind': 'alert'}}]}}
+    """Lo que en Wazuh 4 es una detección de seguridad (`event_contract.security_filter`): alertas de Suricata,
+    categoría Security de UniFi, Threat de Hillstone y Zenarmor con etiquetas de seguridad. El registro del filtro no
+    es una detección, como en Wazuh 4. Mismas comparaciones sin distinguir mayúsculas que en Wazuh 4."""
+    from .event_contract import _all, _any, _values
+
+    def family(name, *clauses):
+        return _all({'term': {'wazuh.integration.name': name}}, *clauses)
+    return _any(family('suricata', {'term': {'event.kind': 'alert'}}),
+                family('soc-unifi', _values('rule.category', ('security',))),
+                family('soc-hillstone', _values('rule.category', ('threat',))),
+                family('soc-zenarmor', {'regexp': {'tags': '.*[a-zA-Z].*'}}))
+
+
+def availability_filter():
+    """Caídas de Internet que notifica UniFi (el «Internet Down» de `data.unifi.event_name` en Wazuh 4)."""
+    return {'bool': {'filter': [{'term': {'wazuh.integration.name': 'soc-unifi'}}, {'term': {'event.reason': 'Internet Down'}}]}}
 
 
 def reconcile_query(sources, start, end, size, after=None):
@@ -223,7 +291,9 @@ def translate(query):
 
 
 def action_filter(action):
-    """Acción de una detección de seguridad en Wazuh 5 (Suricata: `event.type` denied o allowed)."""
+    """Acción de una detección de seguridad en Wazuh 5: `event.type` denied o allowed. Suricata lo trae del
+    contenido estándar; UniFi, Hillstone y Zenarmor, de los decodificadores propios con el vocabulario de Wazuh 4
+    (`event_contract.ACTION_VALUES`). Sin `event.type`, la acción es desconocida y no cuenta en ninguno de los dos."""
     if action not in ('blocked', 'allowed'):
         raise ValueError('Acción no admitida.')
     return {'term': {'event.type': 'denied' if action == 'blocked' else 'allowed'}}
@@ -234,24 +304,22 @@ def level_filter(minimum):
     return {'terms': {'wazuh.rule.level': sorted(name for name, value in LEVELS.items() if value >= minimum)}}
 
 
-# Motores que Wazuh 5 interpreta ya con el mismo significado que Wazuh 4 (el resto, con los decodificadores de 22.2).
-SUPPORTED_ENGINES = {'suricata', 'system'}
+# Motores que Wazuh 5 interpreta con el mismo significado que Wazuh 4: el contenido estándar (Suricata, sistema) y el
+# propio de 22.2 (UniFi, Hillstone, Zenarmor). ClamAV aún no.
+SUPPORTED_ENGINES = {'suricata', 'system', 'unifi', 'hillstone', 'zenarmor'}
 RECENT = 30  # días de actividad observada que cuentan para saber qué familias envía un cliente
 
 
 def missing_families(client, now=None):
-    """Familias de los equipos de un cliente que Wazuh 5 aún no interpreta: por fabricante, por Zenarmor y por los
-    motores que sus equipos han enviado de verdad en los últimos días (p. ej. ClamAV)."""
+    """Motores que los equipos de un cliente han enviado de verdad en los últimos días y Wazuh 5 aún no interpreta
+    (p. ej. ClamAV). UniFi, Hillstone y Zenarmor se interpretan con el contenido propio (22.2)."""
     from datetime import timedelta
     from django.utils import timezone
     from .models import Device, FeedBucket
     now = now or timezone.now()
     devices = Device.objects.filter(site__client=client, active=True, site__active=True)
-    missing = {str(d.vendor) for d in devices if str(d.vendor) in ('unifi', 'hillstone')}
-    missing |= {'zenarmor' for d in devices if d.zenarmor_enabled}
     seen = FeedBucket.objects.filter(device__in=devices, hour__gte=now - timedelta(days=RECENT)).values_list('kind', flat=True).distinct()
-    missing |= {kind for kind in seen if kind not in SUPPORTED_ENGINES}
-    return sorted(missing)
+    return sorted({kind for kind in seen if kind not in SUPPORTED_ENGINES})
 
 
 def urgent_query(sources, start, end, size, after=None):
@@ -268,3 +336,15 @@ def urgent_query(sources, start, end, size, after=None):
 
 
 URGENT_INDICES = f'{INDICES[5]},{FINDINGS}'
+
+
+def outages_query(sources, start, end, size, names, after=None):
+    """Página del trabajo de conexión a Internet en Wazuh 5: los avisos de caída de UniFi de esos emisores."""
+    body = {'size': size, 'track_total_hits': False,
+            'query': {'bool': {'filter': [{'terms': {'wazuh.protocol.location': [remote_file(s) for s in sources]}},
+                                          {'range': {'@timestamp': {'gte': start, 'lt': end}}},
+                                          {'term': {'wazuh.integration.name': 'soc-unifi'}}, {'terms': {'event.reason': list(names)}}]}},
+            'sort': [{'@timestamp': 'asc'}, {'wazuh.event.id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}]}
+    if after:
+        body['search_after'] = after
+    return body

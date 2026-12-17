@@ -1,0 +1,45 @@
+{
+ "integration": {
+  "metadata": {
+   "title": "soc-base",
+   "author": "Centro SOC",
+   "description": "Raíz del espacio propio del Centro SOC: recibe las líneas de UniFi, Hillstone y Zenarmor."
+  },
+  "category": "network-activity",
+  "enabled": true
+ },
+ "decoders": [
+  {
+   "name": "decoder/soc-root/0",
+   "enabled": true,
+   "metadata": {
+    "title": "Raíz del Centro SOC",
+    "author": "Centro SOC",
+    "description": "Raíz de los decodificadores propios. Solo acepta líneas de nuestras familias (UniFi, Hillstone, Zenarmor): cualquier otra la interpreta el contenido estándar de Wazuh y no se duplica aquí. Toma el nombre del equipo de la cabecera Syslog."
+   },
+   "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\||HillstoneNetworks#[A-Za-z-]+@[^:]+:|zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+   "normalize": [
+    {
+     "map": [
+      {
+       "_soc_host": "regex_extract($event.original, '^(?:<\\\\d+>)?(?:\\\\d+ )?(?:[A-Z][a-z]{2} +\\\\d+ \\\\d{2}:\\\\d{2}:\\\\d{2}|\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\S+) (\\\\S+) ')"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_soc_host": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "host.hostname": "$_soc_host"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rules": []
+}

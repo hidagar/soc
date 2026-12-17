@@ -1,0 +1,167 @@
+{
+ "integration": {
+  "metadata": {
+   "title": "soc-hillstone",
+   "author": "Centro SOC",
+   "description": "Hillstone StoneOS por Syslog (HillstoneNetworks#Categoría@Código), como lo interpreta el Centro SOC."
+  },
+  "category": "network-activity",
+  "enabled": true
+ },
+ "decoders": [
+  {
+   "name": "decoder/soc-hillstone/0",
+   "enabled": true,
+   "metadata": {
+    "title": "Hillstone StoneOS",
+    "author": "Centro SOC",
+    "description": "Categoría, código y mensaje del registro de StoneOS, y lo básico de Threat@FLOW (IP, puerto, acción). El significado completo lo calcula el Centro SOC con el mensaje (hillstone_events.flow)."
+   },
+   "parents": [
+    "decoder/soc-root/0"
+   ],
+   "check": "regex_match($event.original, \"HillstoneNetworks#[A-Za-z-]+@[^:]+:\")",
+   "normalize": [
+    {
+     "map": [
+      {
+       "event.kind": "event"
+      },
+      {
+       "observer.vendor": "Hillstone"
+      },
+      {
+       "observer.product": "StoneOS"
+      },
+      {
+       "rule.category": "regex_extract($event.original, 'HillstoneNetworks#([A-Za-z-]+)@')"
+      },
+      {
+       "event.code": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@([^:]+):')"
+      },
+      {
+       "message": "regex_extract($event.original, 'HillstoneNetworks#[A-Za-z-]+@[^:]+:\\\\s*(.*)$')"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($event.original, \"(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),\")",
+     "map": [
+      {
+       "source.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+      },
+      {
+       "destination.ip": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+([0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+      },
+      {
+       "_dpt": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*(?:[^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+      },
+      {
+       "event.action": "regex_extract($event.original, '(?i)HillstoneNetworks#Threat@FLOW:\\\\s*from\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\)\\\\s+to\\\\s+(?:[0-9.]+):(?:\\\\d+)\\\\((?:[^)]*)\\\\),\\\\s*threat name:\\\\s*(?:[^,]+),\\\\s*threat type:\\\\s*(?:[^,]+),\\\\s*threat subtype:\\\\s*(?:[^,]*),\\\\s*App/Protocol:\\\\s*(?:[^,]*),\\\\s*action:\\\\s*([^,]+),\\\\s*defender:\\\\s*(?:[^,]+),\\\\s*severity:\\\\s*(?:[A-Za-z]+),')"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_dpt": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "destination.port": "parse_long($_dpt)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "event.action": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "_action_l": "lowercase($event.action)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_action_l, \"^(?:drop|dropped|deny|denied|blocked|block|block\\\\-ip|reset|reset\\\\-conn)$\")",
+     "map": [
+      {
+       "event.type": "array_append(denied)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_action_l, \"^(?:allow|allowed|alarm|log\\\\-only|log\\\\ only)$\")",
+     "map": [
+      {
+       "event.type": "array_append(allowed)"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "metadata": {
+    "title": "Hillstone: amenaza detectada",
+    "author": "Centro SOC",
+    "description": "Equivale a la regla 110602 de Wazuh 4 (nivel 8): categoría Threat."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "medium",
+   "detection": {
+    "selection": {
+     "wazuh.integration.name": "soc-hillstone"
+    },
+    "threat": {
+     "rule.category": [
+      "Threat",
+      "THREAT",
+      "threat"
+     ]
+    },
+    "network": {
+     "rule.category": "Network"
+    },
+    "condition": "selection and threat"
+   },
+   "logsource": {
+    "product": "soc-hillstone"
+   }
+  },
+  {
+   "metadata": {
+    "title": "Hillstone: evento registrado",
+    "author": "Centro SOC",
+    "description": "Equivale a la regla 110600 de Wazuh 4 (nivel 3): cualquier categoría salvo Network (110601, nivel 0) y Threat (la regla anterior)."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "informational",
+   "detection": {
+    "selection": {
+     "wazuh.integration.name": "soc-hillstone"
+    },
+    "threat": {
+     "rule.category": [
+      "Threat",
+      "THREAT",
+      "threat"
+     ]
+    },
+    "network": {
+     "rule.category": "Network"
+    },
+    "condition": "selection and not threat and not network"
+   },
+   "logsource": {
+    "product": "soc-hillstone"
+   }
+  }
+ ]
+}

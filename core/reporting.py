@@ -154,8 +154,8 @@ def collect_client_week(client, week_start, authorization):
 def _collect_week_v5(client, week_start, authorization, sources, ownership, ownership_fingerprint):
     """El mismo informe con Wazuh 5 (M22): eventos en `wazuh-events-v5-*` y findings en `wazuh-findings-v5-*`.
 
-    Un cliente con familias que Wazuh 5 aún no interpreta (UniFi, Hillstone, Zenarmor, ClamAV) no se recopila: sus
-    cifras saldrían a cero sin haberse comprobado. El error se queda en ese cliente y se conserva su último informe
+    Un cliente con motores que Wazuh 5 aún no interpreta (ClamAV) no se recopila: sus cifras saldrían a cero sin
+    haberse comprobado. UniFi, Hillstone y Zenarmor se leen con el contenido propio (`wazuh5_content`, 22.2). El error se queda en ese cliente y se conserva su último informe
     (invariantes 4 y 5). Las alertas de Wazuh 4 (reglas con nivel) equivalen a los findings; las detecciones de
     seguridad y su acción salen de los eventos; el detalle pasa por la misma interpretación con `wazuh5.to_legacy`.
     """
@@ -165,11 +165,12 @@ def _collect_week_v5(client, week_start, authorization, sources, ownership, owne
     start = timezone.make_aware(datetime.combine(week_start, time.min))
     missing = wazuh5.missing_families(client, start + timedelta(days=7))
     if missing:
-        raise ValueError('Informe con Wazuh 5 no disponible: Wazuh 5 aún no interpreta ' + ', '.join(missing) + ' (M22, entrega 22.2). Se conserva el último informe.')
+        raise ValueError('Informe con Wazuh 5 no disponible: Wazuh 5 aún no interpreta ' + ', '.join(missing) + ' (M22). Se conserva el último informe.')
     filters = wazuh5.translate([{"terms": {"location": sources}}, _range_filter(week_start), ownership])
     security, high = wazuh5.security_filter(), wazuh5.level_filter(8)
     events = complete(_search({"size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
-                               "aggs": {"security": {"filter": security, "aggs": {
+                               "aggs": {"availability": {"filter": wazuh5.availability_filter()},
+                                        "security": {"filter": security, "aggs": {
                                    "allowed": {"filter": wazuh5.action_filter('allowed')},
                                    "blocked": {"filter": wazuh5.action_filter('blocked')}}}}},
                               authorization, wazuh5.INDICES[5]))
@@ -179,6 +180,7 @@ def _collect_week_v5(client, week_start, authorization, sources, ownership, owne
     security_count = count(metrics.get('doc_count'))
     allowed = count(metrics.get('allowed', {}).get('doc_count')); blocked = count(metrics.get('blocked', {}).get('doc_count'))
     high_count = count(findings.get("aggregations", {}).get("high", {}).get("doc_count"))
+    availability_count = count(events.get("aggregations", {}).get("availability", {}).get("doc_count"))
     detail_query = {"size": 2000, "track_total_hits": True, "sort": [{"@timestamp": "desc"}]}
     security_hits = complete(_search({**detail_query, "query": {"bool": {"filter": filters + [security]}}}, authorization, wazuh5.INDICES[5]))
     high_hits = complete(_search({**detail_query, "query": {"bool": {"filter": filters + [high]}}}, authorization, wazuh5.FINDINGS))
@@ -194,8 +196,8 @@ def _collect_week_v5(client, week_start, authorization, sources, ownership, owne
         "sources": sources,
         "wazuh_alert_count": total(findings),
         "security_count": security_count,
-        "availability_count": 0,  # solo UniFi da avisos de disponibilidad, y un cliente con UniFi no llega aquí
-        "other_high_count": max(0, high_count - security_count),
+        "availability_count": availability_count,
+        "other_high_count": max(0, high_count - security_count - availability_count),  # la misma cuenta que en Wazuh 4
         "allowed_count": allowed,
         "blocked_count": blocked,
         "notable_alerts": notable,

@@ -1,0 +1,84 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 con los decodificadores propios (deploy/wazuh5/contenido) en el laboratorio, 17/12/2026; IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T13:17:19.779408538Z",
+  "destination": {
+   "ip": "10.0.0.20",
+   "port": 443
+  },
+  "event": {
+   "action": "blocked",
+   "code": "test",
+   "kind": "event",
+   "original": "Dec 17 13:17:11 udm-lab CEF:0|Ubiquiti|UniFi Network|1|test|Threat Detected and Blocked|5|UNIFIcategory=Security act=blocked src=203.0.113.9 dst=10.0.0.20 dpt=443 UNIFIipsSignature=Lab sample UNIFIrisk=medium",
+   "reason": "Threat Detected and Blocked",
+   "severity": 5,
+   "type": [
+    "denied"
+   ]
+  },
+  "host": {
+   "hostname": "udm-lab"
+  },
+  "log": {
+   "level": "medium"
+  },
+  "observer": {
+   "product": "UniFi Network",
+   "vendor": "Ubiquiti"
+  },
+  "rule": {
+   "category": "Security",
+   "name": "Lab sample"
+  },
+  "source": {
+   "ip": "203.0.113.9"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "5f4a7012-ffbf-447d-bbbe-110cb8566146"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/soc-root/0",
+     "decoder/soc-unifi/0"
+    ],
+    "name": "soc-unifi"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.11.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "custom"
+   }
+  }
+ },
+ "sort": [
+  1797513439779408538
+ ]
+}

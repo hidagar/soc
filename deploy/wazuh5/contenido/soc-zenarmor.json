@@ -1,0 +1,238 @@
+{
+ "integration": {
+  "metadata": {
+   "title": "soc-zenarmor",
+   "author": "Centro SOC",
+   "description": "Zenarmor (Sensei) por Syslog con su JSON, como lo interpreta el Centro SOC."
+  },
+  "category": "network-activity",
+  "enabled": true
+ },
+ "decoders": [
+  {
+   "name": "decoder/soc-zenarmor/0",
+   "enabled": true,
+   "metadata": {
+    "title": "Zenarmor",
+    "author": "Centro SOC",
+    "description": "JSON de Zenarmor: origen, destino, puerto, etiquetas de seguridad, amenaza y si se bloqueó. Admite la cabecera clásica y la de fecha ISO."
+   },
+   "parents": [
+    "decoder/soc-root/0"
+   ],
+   "check": "regex_match($event.original, \"zenarmor(?:\\\\[\\\\d+\\\\])?:\\\\s+daemon=zenarmor,\")",
+   "normalize": [
+    {
+     "map": [
+      {
+       "event.kind": "event"
+      },
+      {
+       "observer.vendor": "Zenarmor"
+      },
+      {
+       "observer.product": "Zenarmor"
+      },
+      {
+       "_json": "regex_extract($event.original, 'data=\\\\s*(\\\\{.*\\\\})\\\\s*$')"
+      }
+     ]
+    },
+    {
+     "map": [
+      {
+       "_z": "parse_json($_json)"
+      }
+     ]
+    },
+    {
+     "map": [
+      {
+       "source.ip": "$_z.ip_src_saddr"
+      },
+      {
+       "destination.ip": "$_z.ip_dst_saddr"
+      },
+      {
+       "_dport": "$_z.ip_dst_port"
+      },
+      {
+       "tags": "$_z.security_tags"
+      },
+      {
+       "rule.name": "$_z.threat_name"
+      },
+      {
+       "rule.category": "$_z.security_category"
+      },
+      {
+       "_blocked": "$_z.is_blocked"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_dport": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "_dport_s": "to_string($_dport)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_dport_s": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "destination.port": "parse_long($_dport_s)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_blocked": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "_blocked_s": "to_string($_blocked)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_blocked_s, \"^(?i:1|true)$\")",
+     "map": [
+      {
+       "event.action": "blocked"
+      },
+      {
+       "event.type": "array_append(denied)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_blocked_s, \"^(?i:0|false)$\")",
+     "map": [
+      {
+       "event.action": "allowed"
+      },
+      {
+       "event.type": "array_append(allowed)"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "metadata": {
+    "title": "Zenarmor: categoría de seguridad",
+    "author": "Centro SOC",
+    "description": "Equivale a las reglas 110102 y 110105 de Wazuh 4 (nivel 8 y 10): etiquetas de seguridad, bloqueada o no."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "medium",
+   "detection": {
+    "decided": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": [
+      "denied",
+      "allowed"
+     ]
+    },
+    "blocked": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "denied"
+    },
+    "allowed": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "allowed"
+    },
+    "security": {
+     "tags": "*"
+    },
+    "condition": "decided and security"
+   },
+   "logsource": {
+    "product": "soc-zenarmor"
+   }
+  },
+  {
+   "metadata": {
+    "title": "Zenarmor: conexión bloqueada",
+    "author": "Centro SOC",
+    "description": "Equivale a la regla 110101 de Wazuh 4 (nivel 5): bloqueada sin etiquetas de seguridad."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "low",
+   "detection": {
+    "decided": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": [
+      "denied",
+      "allowed"
+     ]
+    },
+    "blocked": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "denied"
+    },
+    "allowed": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "allowed"
+    },
+    "security": {
+     "tags": "*"
+    },
+    "condition": "blocked and not security"
+   },
+   "logsource": {
+    "product": "soc-zenarmor"
+   }
+  },
+  {
+   "metadata": {
+    "title": "Zenarmor: conexión registrada",
+    "author": "Centro SOC",
+    "description": "Equivale a la regla 110103 de Wazuh 4 (nivel 3): permitida sin etiquetas de seguridad."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "informational",
+   "detection": {
+    "decided": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": [
+      "denied",
+      "allowed"
+     ]
+    },
+    "blocked": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "denied"
+    },
+    "allowed": {
+     "wazuh.integration.name": "soc-zenarmor",
+     "event.type": "allowed"
+    },
+    "security": {
+     "tags": "*"
+    },
+    "condition": "allowed and not security"
+   },
+   "logsource": {
+    "product": "soc-zenarmor"
+   }
+  }
+ ]
+}

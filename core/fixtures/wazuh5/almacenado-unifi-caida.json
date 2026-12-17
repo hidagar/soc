@@ -1,0 +1,67 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 con los decodificadores propios (deploy/wazuh5/contenido) en el laboratorio, 17/12/2026; IP de documentación. La línea de «Internet Down» está construida con la estructura CEF de UniFi, no capturada de un equipo real.",
+ "_source": {
+  "@timestamp": "2026-12-17T13:14:29.731901980Z",
+  "event": {
+   "code": "400",
+   "kind": "event",
+   "original": "Dec 17 13:14:29 udm-lab CEF:0|Ubiquiti|UniFi Network|9.0.114|400|Internet Down|3|UNIFIcategory=System UNIFIsubCategory=WAN UNIFIhost=udm-lab",
+   "provider": "WAN",
+   "reason": "Internet Down",
+   "severity": 3
+  },
+  "host": {
+   "hostname": "udm-lab"
+  },
+  "observer": {
+   "product": "UniFi Network",
+   "vendor": "Ubiquiti"
+  },
+  "rule": {
+   "category": "System"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "3a395e67-6f29-4e29-bb7b-57a449607a00"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/soc-root/0",
+     "decoder/soc-unifi/0"
+    ],
+    "name": "soc-unifi"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.11.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "custom"
+   }
+  }
+ }
+}

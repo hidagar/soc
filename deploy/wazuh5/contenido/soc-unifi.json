@@ -1,0 +1,247 @@
+{
+ "integration": {
+  "metadata": {
+   "title": "soc-unifi",
+   "author": "Centro SOC",
+   "description": "UniFi Network por Syslog en formato CEF (Activity Logging), como lo interpreta el Centro SOC."
+  },
+  "category": "network-activity",
+  "enabled": true
+ },
+ "decoders": [
+  {
+   "name": "decoder/soc-unifi/0",
+   "enabled": true,
+   "metadata": {
+    "title": "UniFi Network CEF",
+    "author": "Centro SOC",
+    "description": "Cabecera CEF de UniFi: identificador y nombre del evento, categoría, acción, IP y puertos, firma IPS y riesgo."
+   },
+   "parents": [
+    "decoder/soc-root/0"
+   ],
+   "check": "regex_match($event.original, \"CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|\")",
+   "normalize": [
+    {
+     "map": [
+      {
+       "event.kind": "event"
+      },
+      {
+       "observer.vendor": "Ubiquiti"
+      },
+      {
+       "observer.product": "UniFi Network"
+      },
+      {
+       "_cef": "regex_extract($event.original, 'CEF:0\\\\|Ubiquiti\\\\|UniFi Network\\\\|(.*)$')"
+      }
+     ]
+    },
+    {
+     "map": [
+      {
+       "event.code": "regex_extract($_cef, '^[^|]*\\\\|([^|]*)\\\\|')"
+      },
+      {
+       "event.reason": "regex_extract($_cef, '^[^|]*\\\\|[^|]*\\\\|([^|]*)\\\\|')"
+      },
+      {
+       "_sev": "regex_extract($_cef, '^(?:[^|]*\\\\|){3}([0-9]+)\\\\|')"
+      },
+      {
+       "_ext": "regex_extract($_cef, '^(?:[^|]*\\\\|){4}(.*)$')"
+      }
+     ]
+    },
+    {
+     "map": [
+      {
+       "rule.category": "regex_extract($_ext, '(?:^| )UNIFIcategory=(\\\\S+)')"
+      },
+      {
+       "event.action": "regex_extract($_ext, '(?:^| )act=(\\\\S+)')"
+      },
+      {
+       "source.ip": "regex_extract($_ext, '(?:^| )src=(\\\\S+)')"
+      },
+      {
+       "destination.ip": "regex_extract($_ext, '(?:^| )dst=(\\\\S+)')"
+      },
+      {
+       "_spt": "regex_extract($_ext, '(?:^| )spt=(\\\\S+)')"
+      },
+      {
+       "_dpt": "regex_extract($_ext, '(?:^| )dpt=(\\\\S+)')"
+      },
+      {
+       "_proto": "regex_extract($_ext, '(?:^| )proto=(\\\\S+)')"
+      },
+      {
+       "rule.name": "regex_extract($_ext, '(?:^| )UNIFIipsSignature=(.*?)(?: [A-Za-z][A-Za-z0-9]*=|$)')"
+      },
+      {
+       "rule.id": "regex_extract($_ext, '(?:^| )UNIFIipsSignatureId=(\\\\S+)')"
+      },
+      {
+       "log.level": "regex_extract($_ext, '(?:^| )UNIFIrisk=(\\\\S+)')"
+      },
+      {
+       "event.provider": "regex_extract($_ext, '(?:^| )UNIFIsubCategory=(\\\\S+)')"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_sev": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "event.severity": "parse_long($_sev)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_spt": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "source.port": "parse_long($_spt)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_dpt": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "destination.port": "parse_long($_dpt)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "_proto": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "network.transport": "lowercase($_proto)"
+      }
+     ]
+    },
+    {
+     "check": [
+      {
+       "event.action": "exists()"
+      }
+     ],
+     "map": [
+      {
+       "_action_l": "lowercase($event.action)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_action_l, \"^(?:blocked|block|drop|dropped|deny|denied)$\")",
+     "map": [
+      {
+       "event.type": "array_append(denied)"
+      }
+     ]
+    },
+    {
+     "check": "regex_match($_action_l, \"^(?:allowed|allow|alert)$\")",
+     "map": [
+      {
+       "event.type": "array_append(allowed)"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "metadata": {
+    "title": "UniFi: detección de seguridad o evento crítico",
+    "author": "Centro SOC",
+    "description": "Equivale a las reglas 111102, 111103 y 111104 de Wazuh 4 (nivel 8 y 10): categoría Security o severidad CEF de 8 a 10."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "medium",
+   "detection": {
+    "selection": {
+     "wazuh.integration.name": "soc-unifi"
+    },
+    "security": {
+     "rule.category": "Security"
+    },
+    "critical": {
+     "event.severity": [
+      8,
+      9,
+      10
+     ]
+    },
+    "audit": {
+     "rule.category": "Audit"
+    },
+    "admin": {
+     "rule.category": "System",
+     "event.provider": "Admin"
+    },
+    "condition": "selection and (security or critical)"
+   },
+   "logsource": {
+    "product": "soc-unifi"
+   }
+  },
+  {
+   "metadata": {
+    "title": "UniFi: auditoría o actividad de administración",
+    "author": "Centro SOC",
+    "description": "Equivale a las reglas 111101 y 111105 de Wazuh 4 (nivel 3), salvo que el evento sea de seguridad o crítico."
+   },
+   "status": "stable",
+   "enabled": true,
+   "level": "informational",
+   "detection": {
+    "selection": {
+     "wazuh.integration.name": "soc-unifi"
+    },
+    "security": {
+     "rule.category": "Security"
+    },
+    "critical": {
+     "event.severity": [
+      8,
+      9,
+      10
+     ]
+    },
+    "audit": {
+     "rule.category": "Audit"
+    },
+    "admin": {
+     "rule.category": "System",
+     "event.provider": "Admin"
+    },
+    "condition": "selection and (audit or admin) and not security and not critical"
+   },
+   "logsource": {
+    "product": "soc-unifi"
+   }
+  }
+ ]
+}

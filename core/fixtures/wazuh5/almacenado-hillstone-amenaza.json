@@ -1,0 +1,79 @@
+{
+ "_index": ".ds-wazuh-events-v5-network-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 con los decodificadores propios (deploy/wazuh5/contenido) en el laboratorio, 17/12/2026; IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T12:59:59.584243929Z",
+  "destination": {
+   "ip": "10.20.0.8",
+   "port": 8082
+  },
+  "event": {
+   "action": "Log-Only",
+   "code": "FLOW",
+   "kind": "event",
+   "original": "Dec 17 12:59:53 hs-lab HillstoneNetworks#Threat@FLOW: FROM 203.0.113.9:61009(ethernet0/0) to 10.20.0.8:8082(-), threat name:IP-Reputation, threat type:Attack, threat subtype:Risk IP, App/Protocol:, action:Log-Only, defender:PTF, severity:High, reason:hit ip-reputation category Bot, hit-count:1(in the last 60 seconds)",
+   "type": [
+    "allowed"
+   ]
+  },
+  "host": {
+   "hostname": "hs-lab"
+  },
+  "message": "FROM 203.0.113.9:61009(ethernet0/0) to 10.20.0.8:8082(-), threat name:IP-Reputation, threat type:Attack, threat subtype:Risk IP, App/Protocol:, action:Log-Only, defender:PTF, severity:High, reason:hit ip-reputation category Bot, hit-count:1(in the last 60 seconds)",
+  "observer": {
+   "product": "StoneOS",
+   "vendor": "Hillstone"
+  },
+  "rule": {
+   "category": "Threat"
+  },
+  "source": {
+   "ip": "203.0.113.9"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "f4f4653c-ff3a-40f8-aa54-f3a7b7d3213a"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/soc-root/0",
+     "decoder/soc-hillstone/0"
+    ],
+    "name": "soc-hillstone"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.12.log",
+    "queue": 49
+   },
+   "space": {
+    "name": "custom"
+   }
+  }
+ },
+ "sort": [
+  1797512399584243929
+ ]
+}
