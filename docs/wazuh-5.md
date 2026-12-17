@@ -27,12 +27,16 @@ Según las notas de la versión y la guía de migración oficiales (fuentes al f
 - **Configuración más estricta:** el gestor valida el XML con un esquema, y opciones retiradas o desconocidas impiden arrancar.
 - **Indexador y panel:** pasan a OpenSearch 3, con el plugin de seguridad propio `wazuh-indexer-security`. Usuarios y roles por defecto cambian (el gestor usa `wazuh-server`; la API, `wazuh-internal-client`).
 
-**No aclarado** en lo que se pudo leer:
-- si el gestor sigue recibiendo Syslog remoto de los firewalls;
-- si se conservan los identificadores de reglas (los de Defender, 62100–62599);
-- el nombre del índice de vulnerabilidades;
-- los cambios de la API (puerto 55000);
+**Aclarado el 17/12** con la guía oficial de migración (detalle y fuentes en la [spec de M22](specs/m22-migracion-wazuh-5.md)):
+- **Syslog:** el gestor 5.0 ya no lo recibe. La alternativa oficial es rsyslog en el servidor y un agente 5.x que lee sus archivos; la IP de origen solo se conserva si rsyslog la escribe.
+- **Reglas:** pasan a tipo Sigma, con un UUID como identificador. No hay `if_sid`, ni correlación, ni herramienta oficial de conversión.
+- **Vulnerabilidades:** índice `wazuh-states-vulnerabilities*`.
+- **Migración:** hay herramienta oficial (`wazuh-migrate.sh`) para un servidor nuevo, con vuelta atrás mientras los agentes sigan en 4.14.
+
+**Sigue sin aclarar:**
 - la autenticación por proxy del panel (nuestro SSO);
+- los cambios de la API (puerto 55000);
+- si las reglas de Defender tienen equivalente;
 - hasta cuándo recibirá correcciones la 4.14.
 
 La guía oficial de migración del gestor y el plan de transición no se pudieron leer (la página del plan devolvió 404).

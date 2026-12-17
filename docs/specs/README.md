@@ -22,4 +22,6 @@ Una spec describe una funcionalidad **antes** de programarla: el problema, qué 
 
 | Código | Spec | Estado |
 |---|---|---|
-| — | Todavía no hay ninguna. Las mejoras M1 a M11 se definieron en la tabla de la [hoja de ruta](../roadmap.md), antes de existir esta carpeta. | — |
+| M22 | [Migración a Wazuh 5](m22-migracion-wazuh-5.md) | Borrador (17/12/2026) |
+
+Las mejoras M1 a M11 se definieron en la tabla de la [hoja de ruta](../roadmap.md), antes de existir esta carpeta.

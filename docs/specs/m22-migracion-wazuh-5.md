@@ -1,0 +1,140 @@
+# M22 · Migración a Wazuh 5
+
+**Estado:** Borrador · **Pide:** responsable del producto (17/12/2026) · **Desarrolla:** equipo del Centro SOC · **Fecha:** 17/12/2026
+
+Punto de partida: la [evaluación de Wazuh 5](../wazuh-5.md) y la documentación oficial de migración leída el 17/12/2026 (fuentes al final). Producción está en Wazuh 4.14.11 desde ese día.
+
+## Problema
+
+El Centro SOC está construido sobre Wazuh 4. Wazuh 5.0, publicado el 15/12/2026, no se actualiza en el mismo servidor y cambia casi todo lo que usamos:
+- **Ingesta:** el gestor ya no recibe Syslog.
+- **Contenido:** los decodificadores y reglas XML no se cargan.
+- **Detección:** se hace en el indexador con reglas tipo Sigma y no hay correlación.
+- **Datos:** cambian los índices, los campos y las rutas.
+
+Quedarse en 4.x indefinidamente no es una opción: Wazuh dejará de mantenerla, aunque aún no ha publicado la fecha. Hay que migrar sin perder la ingesta, las detecciones, los equipos de los clientes ni el histórico, y sin romper las invariantes de AGENTS.md.
+
+## Qué cambia en Wazuh 5 que nos afecta
+
+Según la documentación oficial (con lo que difiere entre fuentes marcado):
+- **Instalación nueva:** el gestor va en `/var/wazuh-manager`, con la configuración en `/etc/wazuh-manager/wazuh-manager.conf`, y lo ejecuta el usuario `wazuh-manager`. Necesita un indexador 5.0: no puede usar el de 4.x.
+- **Syslog:** el gestor rechaza `<remote><connection>syslog`. La alternativa oficial es rsyslog en el servidor, que escribe un archivo por equipo (`/var/log/remote/%FROMHOST-IP%.log`) o va al journal, más un **agente 5.x en el mismo servidor** que lo lee. La IP del equipo solo se conserva si rsyslog la registra (en el nombre del archivo).
+- **Decodificadores:** son YAML (parser `logpar`, campos del esquema común) y se guardan en el indexador a través de su Content Manager (borrador → prueba → personalizado), no como archivos del gestor. No hay herramienta oficial de conversión.
+- **Reglas:**
+  - pasan a tipo Sigma, se evalúan en el indexador y crean «findings» en `wazuh-findings-v5-<categoría>`;
+  - no se admiten `if_sid`, `frequency`, `timeframe` ni listas CDB, y la 5.0 no trae reglas de correlación;
+  - el identificador de una regla pasa a ser un UUID;
+  - el nivel pasa a ser una palabra: informational, low, medium, high o critical.
+- **Datos:** eventos en `wazuh-events-v5-<categoría>`, con campos ECS (`source.ip`, `destination.port`, `event.action`, `event.original`, `wazuh.agent.id`, `wazuh.integration.name`…). Vulnerabilidades en `wazuh-states-vulnerabilities*`. Desaparecen `wazuh-alerts-4.x-*`, `rule.id`, `rule.groups` y `decoder.name`.
+- **Agentes:**
+  - 1517/tcp (HTTPS, alta con token); los 4.14 siguen por 1514/1515 en modo heredado;
+  - un agente 5.0 solo se instala sobre un 4.14 o posterior;
+  - Windows solo se analiza con agentes 5.0;
+  - el inventario, la integridad de archivos, SCA y las vulnerabilidades no se migran.
+- **Herramientas de migración:**
+  - `wazuh-migrate.sh export/import` (documentación oficial): traslada agentes, claves, grupos, usuarios y paneles, y reindexa el histórico en `wazuh-legacy-4x-alerts-*` y `wazuh-legacy-4x-archives-*`;
+  - la guía del gestor del repositorio de Wazuh describe otra herramienta, `wazuh-migrate-identity.py`, y dice que el histórico **no** se migra;
+  - **a comprobar en el laboratorio.**
+- **Vuelta atrás:** con un servidor nuevo, el 4.14 queda parado e intacto y se puede volver mientras los agentes sigan en 4.14. Un agente ya pasado a 5.0 no vuelve a 4.14.
+
+## Qué tenemos que depende de Wazuh 4
+
+Medido en el código el 17/12/2026:
+- **22 archivos** leen índices y campos de 4.x (`rule.*`, `decoder.name`, `data.*`, `full_log`), sobre todo `operations.py`, `event_contract.py`, `urgent_alerts.py`, `reporting.py`, `wazuh_scoped.py` y `wazuh_tenant_objects.py`, más los paneles de `deploy/`.
+- **16 archivos** usan rutas `/var/ossec` (servicios, copias, recuperación, instalador, scripts de Wazuh).
+- **9 archivos de contenido propio** con 23 decodificadores y 16 reglas (OPNsense/Suricata, Zenarmor, UniFi, Hillstone, Defender y el JSON del motor HTTPS). Las 16 reglas usan `if_sid`.
+- **Correlación de Wazuh** usada por los equipos: la regla 40112 (acceso correcto tras varios fallos) y la 60115 (cuenta bloqueada) en `endpoint_access.py`. En 5.0 no existe la correlación.
+- **Motor HTTPS privado** (`wazuh_delivery.py`): una segunda instancia de `analysisd` con su archivo nativo como recibo (invariante 6). En 5.0 no está documentado cómo inyectar eventos en el motor por un socket local.
+- **Equipos:** Defender (reglas 62100–62599), SCA, integridad, accesos y vulnerabilidades de agentes 4.x, y grupos con `agent.conf`.
+- **Seguridad del indexador:** el lector del portal (`soc_reports_reader`), su rol y el de vulnerabilidades; la proyección por cliente (`wazuh-customer-*`); y los paneles con SSO detrás del proxy.
+
+## Qué se entrega
+
+**SOC:** el mismo servicio sobre Wazuh 5:
+- los firewalls siguen entrando por Syslog con su identidad de origen;
+- las detecciones, avisos urgentes, informes, mapa y equipos funcionan igual;
+- el histórico de 4.x sigue consultable para los informes.
+
+**Cliente:** nada visible. El portal muestra lo mismo; como mucho, cambian los nombres de algunas detecciones.
+
+**Por entregas**, cada una con su PR, sus pruebas y sin romper producción en 4.14. Hasta el cambio, el código admite las dos versiones:
+
+| Entrega | Qué incluye |
+|---|---|
+| **22.0 Laboratorio** | VM con Wazuh 5.0 y una copia anonimizada de la configuración y de muestras de registros. Responde a las decisiones abiertas y mide recursos. Sin cambios de código. |
+| **22.1 Lectura con versiones** | Capa de lectura en `operations.normalize`/`event_contract` que entiende 4.x y 5.x (índices, campos, nivel, identificador de regla), con pruebas sobre documentos de ejemplo de las dos versiones. |
+| **22.2 Contenido** | Decodificadores YAML y reglas Sigma de nuestras familias, con pruebas de `logtest` sobre las mismas muestras de hoy. Correlación (fallos y acceso correcto, bloqueo de cuenta) en el SOC. |
+| **22.3 Ingesta Syslog** | rsyslog con un archivo por IP de origen y agente 5.x en el servidor. La IP de origen sigue siendo la identidad (`SourceOwnership`, invariante 2). Instalador y scripts de despliegue. |
+| **22.4 Motor HTTPS** | Rediseño del recibo nativo sin un segundo `analysisd` (opciones en «Decisiones abiertas»), conservando bandeja, UUID y verificación (invariante 6). |
+| **22.5 Equipos** | Agentes 4.14 → 5.0, grupos y `agent.conf`, Defender, SCA, integridad, accesos y vulnerabilidades con los índices nuevos. |
+| **22.6 Operación** | Rutas, servicios, copias y recuperación, lector del indexador y roles, proyección por cliente, paneles y SSO, `actualizar_*.sh`. |
+| **22.7 Cambio** | Migración de producción a una VM nueva con vuelta atrás ensayada, histórico 4.x accesible y retirada del canal heredado cuando no queden agentes 4.x. |
+
+**Fuera del alcance:** clústeres de varios nodos, nuevas detecciones que no existan hoy y un rediseño del portal.
+
+## Criterios de aceptación
+
+- [ ] Cada familia de firewall (OPNsense/Suricata, Zenarmor, UniFi, Hillstone) produce en 5.0 las mismas detecciones, con la misma acción (permitida, bloqueada o `unknown`), sobre las mismas muestras anonimizadas que en 4.14 (invariante 4).
+- [ ] La identidad de cada fuente sigue siendo la IP de origen y nunca se deduce de la ficha actual del equipo (invariante 2). Un equipo que cambia de cliente no arrastra su histórico.
+- [ ] Una lectura incompleta del indexador 5.0 no avanza cursores ni sustituye informes (invariante 5).
+- [ ] El motor HTTPS conserva recibo, UUID y verificación del documento sin duplicar evidencias (invariante 6).
+- [ ] La correlación de accesos (fallos seguidos de acceso correcto, bloqueo de cuenta) da los mismos avisos que hoy, ahora calculada en el SOC.
+- [ ] El portal, los informes y el mapa de un cliente piloto son iguales antes y después del cambio. El histórico 4.x sigue en los informes del periodo.
+- [ ] El lector del portal solo lee lo necesario (índices de eventos, findings y estados) y no hay credenciales en registros ni pantallas.
+- [ ] Vuelta atrás ensayada en el laboratorio: volver a 4.14 en menos de una hora mientras los agentes sigan en 4.14.
+- [ ] Sin dato se sigue mostrando «sin dato», nunca 0 ni «correcto».
+
+## Datos
+
+- **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.
+- **Índices:** eventos y findings 5.x nuevos; histórico 4.x en solo lectura (`wazuh-legacy-4x-*` o el indexador viejo, según 22.0). La proyección por cliente (`wazuh-customer-*`) se rehace con los campos nuevos.
+- **Conservación:** la de hoy. El histórico 4.x se conserva el plazo de retención actual (pendiente de confirmar), y después se retira.
+
+## Seguridad y aislamiento
+
+- **Ámbito:** sin cambios en el portal. El indexador 5.0 tiene su propio plugin de seguridad (`wazuh-indexer-security`): rehacer el lector y los roles con el mínimo de permisos.
+- **Qué sale hacia fuera:** Wazuh 5 consulta su CTI para vulnerabilidades y contenido. Documentar destino y datos en [seguridad](../security.md) antes del cambio.
+- **Invariantes:** 1 (ámbito), 2 (propiedad histórica), 4 (interpretación), 5 (lecturas incompletas), 6 (recibos) y 9 (TLS sin excepciones nuevas) se verifican en cada entrega con pruebas propias.
+- **Puertos nuevos:** 1517/tcp para agentes 5.0; 514 o 5514 al rsyslog en lugar del gestor. Revisar las reglas del firewall de la VM y las VPN de las sedes.
+
+## Dependencias y pasos del usuario
+
+- Una **VM de laboratorio** (orientativo: 4 vCPU, 8–16 GB y 150 GB) y, para el cambio, la **VM nueva** de producción (Ubuntu 24.04 o 26.04).
+- Muestras **anonimizadas** de registros de cada familia de firewall y de equipos Windows y Linux.
+- Un **cliente piloto** para el cambio y una ventana de mantenimiento.
+- Decidir las **opciones abiertas** de abajo.
+
+## Pruebas previstas
+
+- Documentos de ejemplo 4.x y 5.x en las pruebas de lectura, con el mismo resultado normalizado.
+- `logtest` de 5.0 en el laboratorio para cada decodificador, guardando la salida esperada en el repositorio.
+- Pruebas de aislamiento entre clientes y empresas con los índices nuevos.
+- Repetición del motor HTTPS y de la ingesta sin duplicados, y lectura parcial sin avance.
+- Ensayo completo de cambio y vuelta atrás en el laboratorio, con tiempos medidos.
+
+## Decisiones abiertas
+
+1. **¿Cuándo?** Recomendado: laboratorio y entregas 22.1–22.6 ya, y el **cambio de producción con la 5.0.2 o posterior**, cuando Wazuh publique hasta cuándo mantiene la 4.14. La 5.0.0 tiene dos días y la propia documentación ya diverge entre versiones.
+2. **¿Servidor nuevo o el mismo?** Recomendado: **VM nueva**. Permite volver al 4.14 intacto, y es lo que recomienda Wazuh.
+3. **Ingesta Syslog:** rsyslog y agente en el mismo servidor (recomendado, el mínimo cambio para las sedes), o un colector aparte.
+4. **Motor HTTPS:**
+   - (a) escribir cada mensaje verificado en un archivo que lee el agente 5.x local y confirmar con la búsqueda del evento en el indexador por su UUID (recomendado, si 22.0 confirma que el UUID llega intacto);
+   - (b) investigar una API del motor 5.0;
+   - (c) retirar la ruta HTTPS, cuyo piloto no ha empezado.
+5. **Correlación de accesos:** en el SOC, en Python y con pruebas (recomendado: no depende del indexador ni de sus límites), o con monitores de alertas del indexador.
+6. **Histórico 4.x:** reindexado con `wazuh-migrate.sh` si 22.0 confirma que funciona, o el indexador 4.14 en solo lectura durante el plazo de retención.
+7. **Código con dos versiones:** cuánto tiempo admitir 4.x después del cambio, por las instalaciones de otros clientes del producto (recomendado: hasta que Wazuh deje de mantener la 4.14).
+8. **Agentes de los clientes:** plazo para pasar todos a 5.0 y si se hace en remoto desde el gestor (recomendado, con los equipos propios primero).
+
+## Tamaño orientativo
+
+Grande: entre **10 y 12 semanas** de desarrollo para una persona, más el laboratorio y el cambio. La mayor parte es 22.1–22.3 (lectura, contenido e ingesta). Se revisa con los datos de 22.0.
+
+## Fuentes
+
+Documentación oficial de Wazuh, consultada el 17/12/2026:
+- [Notas de la versión 5.0.0](https://documentation.wazuh.com/current/release-notes/release-5-0-0.html).
+- [Guía de migración](https://documentation.wazuh.com/current/migration-guide/index.html): [preparación](https://documentation.wazuh.com/current/migration-guide/preparing-for-the-migration.html), [migración](https://documentation.wazuh.com/current/migration-guide/migrating-wazuh.html), [agentes](https://documentation.wazuh.com/current/migration-guide/connecting-and-upgrading-the-wazuh-agents.html) y [tareas posteriores](https://documentation.wazuh.com/current/migration-guide/post-migration-tasks.html).
+- Guías del repositorio de Wazuh: [gestor](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/manager-4x-to-5x.md), [entrada Syslog](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/syslog-input-4x-to-5x.md), [reglas](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/rules-4x-to-5x.md), [decodificadores XML](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/xml-decoders-migration.md), [motor](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/engine-introduction.md), [sin Filebeat](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/filebeat-to-indexer-connector.md) y [vulnerabilidades](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/vulnerability-detection-cti-feeds.md).
+
+Parte de estas páginas solo se pudo leer resumida: lo que se usa para decidir se comprueba en el laboratorio (22.0).

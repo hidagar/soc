@@ -232,4 +232,4 @@ Detalle, tamaño y criterio de cierre en la [hoja de ruta](roadmap.md#actualizac
 - **M19** Acceso del personal con SSO y llaves de seguridad.
 - **M20** Aislar un equipo con doble aprobación.
 - **M21** Credenciales filtradas del dominio del cliente (era una idea sin empezar; requiere un servicio de pago).
-- **M22** Migración a Wazuh 5 (añadida el 17/12): no es compatible sin rehacer ingesta, reglas, lectura de eventos y equipos ([evaluación](wazuh-5.md)). Primero, una VM de laboratorio con Wazuh 5 para aclarar Syslog remoto, SSO del panel e índices reales, y después su spec.
+- **M22** Migración a Wazuh 5: [spec](specs/m22-migracion-wazuh-5.md) en borrador (17/12), en ocho entregas (laboratorio, lectura con las dos versiones, contenido, ingesta Syslog, motor HTTPS, equipos, operación y cambio). Del usuario: decidir las ocho cuestiones abiertas de la spec y preparar la VM de laboratorio con muestras anonimizadas. Siguiente en código: 22.1, la lectura que entiende 4.x y 5.x.
