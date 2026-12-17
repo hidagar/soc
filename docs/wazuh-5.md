@@ -1,0 +1,67 @@
+# Wazuh 5: evaluación para el Centro SOC
+
+Evaluación del 17/12/2026, dos días después de la publicación de Wazuh 5.0.0 (15/12/2026). Resume qué cambia, qué partes del Centro SOC dependen de lo que cambia y qué conviene hacer. No se ha instalado Wazuh 5 ni se ha probado nada contra él: es una lectura de la documentación oficial frente a nuestro código.
+
+## Situación actual
+
+- **Producción** (comprobado por el usuario el 17/12/2026 con `wazuh-control info` y `dpkg -l`): gestor, indexador y panel en **4.14.8**. El gestor indica `WAZUH_REVISION="rc2"`; el paquete es el oficial `4.14.8-1`.
+- **Última 4.x publicada:** las notas de la 5.0.0 citan ya la 4.14.11. Producción va tres versiones de corrección por detrás.
+- **Instalador** (`deploy/instalar_soc.sh`): instala la 4.14 por defecto desde esta entrega. Antes instalaba la 4.12, más antigua que producción.
+- **Mínimo del código:** 4.8, por el índice de vulnerabilidades de los equipos.
+
+## Qué cambia en Wazuh 5
+
+Según las notas de la versión y la guía de migración oficiales (fuentes al final):
+
+- **No hay actualización en el mismo servidor.** Gestor, indexador y panel 5.0 se instalan como un despliegue nuevo: los paquetes y el instalador rechazan actualizar desde 4.x. Una herramienta traslada agentes, grupos, su configuración y usuarios de la API. **Los datos indexados de 4.x no se migran** a los índices nuevos.
+- **Rutas:** el gestor pasa de `/var/ossec` a `/var/wazuh-manager`, y su configuración a `/etc/wazuh-manager`, sin enlaces. El gestor ya no se vigila a sí mismo como agente 000.
+- **Sin Filebeat:** el gestor envía al indexador con su propio conector.
+- **Índices y campos nuevos:** el esquema común de Wazuh, alineado con ECS 9.1. Los eventos van a `wazuh-events-v5*`, las detecciones a `wazuh-findings-v5-<categoría>`, SCA a `wazuh-states-sca*` y la integridad de archivos a `wazuh-states-fim*`. Desaparece el patrón `wazuh-alerts*`. Los campos del agente pasan bajo `wazuh`, y el filtro por `rule.groups` del panel pasa a `wazuh.integration.decoders`.
+- **Decodificadores y reglas:** los decodificadores y reglas XML de 4.x **no se cargan** y hay que reescribirlos. Los decodificadores pasan a YAML con el esquema común y las reglas, a una sintaxis tipo Sigma que se evalúa en el indexador y produce «findings» en lugar de alertas. No se indica una herramienta de conversión.
+- **Agentes:**
+  - se conectan por HTTPS al puerto 1517 y se dan de alta con tokens;
+  - los 4.x siguen en 1514/1515 solo si se activa el modo heredado;
+  - un agente 5.0 solo se instala sobre un 4.14.0 o posterior;
+  - los agentes 4.14 funcionan con un gestor 5 «con capacidades limitadas»: una guía de terceros indica que el inventario, la integridad, SCA y las vulnerabilidades solo llegan de agentes 5.0;
+  - en la configuración, `<client>/<server>` pasa a `<agent>/<manager>`.
+- **Configuración más estricta:** el gestor valida el XML con un esquema, y opciones retiradas o desconocidas impiden arrancar.
+- **Indexador y panel:** pasan a OpenSearch 3, con el plugin de seguridad propio `wazuh-indexer-security`. Usuarios y roles por defecto cambian (el gestor usa `wazuh-server`; la API, `wazuh-internal-client`).
+
+**No aclarado** en lo que se pudo leer:
+- si el gestor sigue recibiendo Syslog remoto de los firewalls;
+- si se conservan los identificadores de reglas (los de Defender, 62100–62599);
+- el nombre del índice de vulnerabilidades;
+- los cambios de la API (puerto 55000);
+- la autenticación por proxy del panel (nuestro SSO);
+- hasta cuándo recibirá correcciones la 4.14.
+
+La guía oficial de migración del gestor y el plan de transición no se pudieron leer (la página del plan devolvió 404).
+
+## Qué nos afecta
+
+Prácticamente todo lo que habla con Wazuh está escrito contra los detalles internos de 4.x:
+
+| Parte del Centro SOC | Dónde | Con Wazuh 5 |
+|---|---|---|
+| Firewalls por Syslog (UDP 5514) al gestor | [ingesta](ingestion.md), `deploy/` | **Sin confirmar.** Si el gestor no recibe Syslog remoto, hace falta otro colector delante. |
+| Decodificadores y reglas propios (Hillstone, UniFi, Zenarmor, Suricata por Syslog, JSON del motor HTTPS, Defender) | `deploy/wazuh/*.xml` | **Reescribir** en el formato nuevo y volver a validar cada familia con muestras anonimizadas. |
+| Lectura de alertas e interpretación del evento | `operations.normalize`, `event_contract`, `wazuh-alerts-4.x-*` con `rule.*`, `data.*`, `decoder.name` | **Reescribir** contra los índices y campos nuevos, sin romper las invariantes 4 y 5. Es el núcleo de detecciones, informes y mapa. |
+| Motor HTTPS privado (segunda instancia de `analysisd` y `wazuh-db`, archivo nativo, `create` con identificador estable) | `core/wazuh_delivery.py`, `deploy/wazuh/install_https_engine.sh` | **Rediseñar.** Depende de binarios, rutas y del índice de alertas de 4.x (invariante 6). |
+| Equipos de clientes: grupos con `agent.conf`, reglas de Defender, vulnerabilidades, SCA, integridad y accesos fallidos | `deploy/wazuh/configurar_defender.sh`, `core/endpoint*.py` | **Adaptar:** rutas, índices y campos nuevos; reglas de Defender y accesos en el formato nuevo. Pasar los agentes a 4.14 y después a 5.0, que además abre el puerto 1517 en las VPN o publicaciones. |
+| Usuario de solo lectura del indexador y su rol | `deploy/wazuh/permitir_vulnerabilidades.sh`, `core/indexer_tls.py` | **Rehacer** con el plugin de seguridad nuevo y comprobar el perfil X.509 limitado (invariante 9). |
+| Proyección por cliente y paneles con SSO | `core/wazuh_scoped.py`, `soc-wazuh-dashboards` | **Comprobar** con OpenSearch 3 y la autenticación por proxy. |
+| Rutas `/var/ossec` en servicios, copias y recuperación | `deploy/systemd/`, `core/recovery*.py`, `core/onboarding_verification.py` | **Cambiar** a las rutas nuevas y volver a ensayar la recuperación. |
+| Histórico en el indexador | índices 4.x | **No se migra:** decidir cuánto se conserva en 4.x en solo lectura para los informes. |
+
+## Recomendación
+
+1. **No pasar a Wazuh 5 por ahora.** No es una actualización sino una migración a un servidor nuevo, y rompe la ingesta, las detecciones y los equipos. La 5.0.0 tiene dos días: conviene esperar a sus primeras correcciones y a que Wazuh publique hasta cuándo mantiene la 4.14.
+2. **Ahora, quedarse en 4.14 y ponerla al día:** actualizar producción de 4.14.8 a la última 4.14 (4.14.11 o posterior), con copia previa y en una ventana de mantenimiento. Resuelve la duda de la revisión «rc2» y es el requisito para que los agentes puedan pasar a 5.0 algún día.
+3. **Agentes de los clientes en 4.14** a medida que se instalen.
+4. **Preparar la migración como un proyecto propio** (mejora M22 de la [hoja de ruta](roadmap.md)), empezando por una VM de laboratorio con Wazuh 5 para aclarar lo que la documentación no dice: Syslog remoto, autenticación del panel por proxy, nombres de índices y campos reales. Con eso se escribe su spec y se estima. Es una entrega grande: varias semanas, con reescritura de decodificadores, lectura de eventos, motor HTTPS y equipos.
+
+## Fuentes
+
+- [Notas de la versión 5.0.0](https://documentation.wazuh.com/current/release-notes/release-5-0-0.html), Wazuh, 15/12/2026.
+- [Guía de migración de agentes de 4.x a 5.x](https://github.com/wazuh/wazuh/blob/main/docs/guide/migration/upgrade-4x-to-5x.md), repositorio de Wazuh.
+- Resúmenes de terceros, menos fiables que las fuentes oficiales: [Netways](https://netways.de/en/know-how/wazuh-5-0-whats-new-whats-been-removed-and-how-do-you-upgrade-from-4-x/), [wazuh.blog: migración desde 4.x](https://wazuh.blog/en/blog/wazuh-5-migration-from-4x/) y [wazuh.blog: lo que desaparece](https://wazuh.blog/en/blog/wazuh-5-for-4x-operators/).

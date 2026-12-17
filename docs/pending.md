@@ -25,6 +25,8 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 
 | Pendiente | Origen | Notas |
 |---|---|---|
+| Actualizar Wazuh de 4.14.8 a la última 4.14 | Wazuh 5, 17/12 | Gestor, indexador y panel, con copia previa y en una ventana de mantenimiento. Resuelve la revisión «rc2» que indica el gestor y es requisito para pasar algún día a Wazuh 5. **No** actualizar a Wazuh 5: [evaluación](wazuh-5.md). |
+| Reiniciar la VM | Acceso del 17/12 | Ubuntu avisa de que es necesario reiniciar y tiene 30 actualizaciones pendientes. En una ventana de mantenimiento, comprobando después los servicios en «Salud del SOC». |
 | Arreglar el `git push origin main` del servidor | 28/11 | Ver «Lo primero». |
 | Ejecutar `sudo deploy/configurar_registros.sh` | Auditoría 29/10 | Registros de Nginx y gunicorn sin URL secretas. [Despliegue](deployment.md#registros-sin-secretos-de-url). |
 | `X-Forwarded-For` en el Nginx público y `deploy/configurar_ip_real.sh` | Continuidad 29/10 | Sin esto, el límite de login por IP ve la IP del proxy. |
@@ -224,3 +226,4 @@ Detalle, tamaño y criterio de cierre en la [hoja de ruta](roadmap.md#actualizac
 - **M19** Acceso del personal con SSO y llaves de seguridad.
 - **M20** Aislar un equipo con doble aprobación.
 - **M21** Credenciales filtradas del dominio del cliente (era una idea sin empezar; requiere un servicio de pago).
+- **M22** Migración a Wazuh 5 (añadida el 17/12): no es compatible sin rehacer ingesta, reglas, lectura de eventos y equipos ([evaluación](wazuh-5.md)). Primero, una VM de laboratorio con Wazuh 5 para aclarar Syslog remoto, SSO del panel e índices reales, y después su spec.

@@ -29,7 +29,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 OS_RELEASE=${SOC_OS_RELEASE:-/etc/os-release}
 MEMINFO=${SOC_MEMINFO:-/proc/meminfo}
-WAZUH_VERSION=${SOC_WAZUH_VERSION:-4.12}
+WAZUH_VERSION=${SOC_WAZUH_VERSION:-4.14}  # la de producción; Wazuh 5 no es compatible (docs/wazuh-5.md)
 LOG=${SOC_INSTALL_LOG:-/var/log/soc-instalador.log}
 
 MODE='' ADDRESS='' DOMAIN='' PORT=8443 ZONE=Europe/Madrid WAZUH=0 CROWDSEC=0 DNS=0 ANTIVIRUS=0 DEMO=0 ASSUME_YES=0
