@@ -1,0 +1,136 @@
+"""Lectura de eventos de Wazuh 5 con la interpretación de siempre (M22, entrega 22.1).
+
+Wazuh 5 guarda los eventos en `wazuh-events-v5-<categoría>` con campos del esquema común (ECS): `source.ip`,
+`event.action`, `rule.name`, `wazuh.integration.name`, `wazuh.protocol.location`… Toda la interpretación del Centro
+SOC (`operations.normalize`, `event_contract`, `ingest_events`) está escrita y probada sobre el documento de Wazuh 4
+(`rule`, `decoder`, `data`, `location`). Este módulo traduce un evento de Wazuh 5 a esa forma, de modo que la
+interpretación sigue siendo una sola (invariante 4) y las dos versiones conviven mientras dure la migración.
+
+Qué no hace:
+- No inventa datos: lo que el evento de Wazuh 5 no trae queda vacío y la acción, `unknown`.
+- No decide la propiedad del evento. Solo saca la IP del emisor de la ruta del archivo que escribe rsyslog
+  (`/var/log/remote/<IP>.log`, que rsyslog nombra con la IP de red del emisor, no con el nombre que dice el mensaje);
+  `ingest_events` sigue atribuyéndolo con `source_map` (invariante 2). Una ruta sin IP no se atribuye a nadie.
+- No lee el indexador: eso lo hace el lector de cada versión.
+
+Cubre las integraciones estándar de Wazuh 5 que usamos (Suricata, filtro de pfSense/OPNsense y autenticación de
+Linux). Las familias sin integración estándar (UniFi, Hillstone, Zenarmor) llegan como Syslog genérico hasta que
+existan sus decodificadores propios (entrega 22.2). Comprobado con salidas reales del motor de Wazuh 5.0.0
+(`core/fixtures/wazuh5/`).
+"""
+import ipaddress
+import re
+
+# Prefijos de índice de cada versión. En 5.x cada categoría es un data stream propio.
+INDICES = {4: 'wazuh-alerts-*', 5: 'wazuh-events-v5-*'}
+FINDINGS = 'wazuh-findings-v5-*'
+
+# Nivel de una regla tipo Sigma (finding) a un nivel numérico de Wazuh 4, en el centro de cada tramo de la guía de
+# migración de Wazuh (1-3 informational, 4-6 low, 7-9 medium, 10-13 high, 14-16 critical).
+LEVELS = {'informational': 3, 'low': 5, 'medium': 8, 'high': 12, 'critical': 15}
+# Sin finding, una alerta de un IDS conserva el nivel que le daba Wazuh 4 a la alerta de Suricata (regla 86601).
+ALERT_LEVEL = 3
+
+REMOTE_FILE = re.compile(r'^/var/log/remote/(?P<ip>[0-9A-Fa-f:.]+)\.log$')
+
+
+def is_v5(source):
+    """Un documento de Wazuh 5 lleva el bloque `wazuh` con la integración o el protocolo, y no `decoder`."""
+    block = source.get('wazuh') if isinstance(source, dict) else None
+    return isinstance(block, dict) and ('integration' in block or 'protocol' in block) and 'decoder' not in source
+
+
+def _get(source, path, default=None):
+    value = source
+    for part in path.split('.'):
+        if not isinstance(value, dict):
+            return default
+        value = value.get(part)
+    return default if value is None else value
+
+
+def sender(source):
+    """IP del emisor según el archivo de rsyslog, o '' si la ruta no es la de un emisor por IP."""
+    match = REMOTE_FILE.match(str(_get(source, 'wazuh.protocol.location', '')))
+    if not match:
+        return ''
+    try:
+        return str(ipaddress.ip_address(match.group('ip')))
+    except ValueError:
+        return ''
+
+
+def _types(source):
+    value = _get(source, 'event.type', [])
+    return [str(v).lower() for v in (value if isinstance(value, list) else [value])]
+
+
+def _suricata(source, legacy):
+    types = _types(source)
+    action = 'blocked' if 'denied' in types else 'allowed' if 'allowed' in types else ''
+    alert = {'signature': _get(source, 'rule.name', ''), 'category': _get(source, 'rule.category', ''),
+             'signature_id': _get(source, 'rule.id', ''), 'action': action, 'severity': _get(source, 'event.severity', '')}
+    legacy['decoder'] = {'name': 'json'}
+    legacy['data'].update({'event_type': 'alert' if _get(source, 'event.kind') == 'alert' else _get(source, 'event.code', ''),
+                           'src_ip': _get(source, 'source.ip', ''), 'dest_ip': _get(source, 'destination.ip', ''),
+                           'dest_port': _get(source, 'destination.port', ''), 'alert': alert})
+    legacy['rule'].update({'groups': ['ids', 'suricata'], 'description': alert['signature']})
+    if _get(source, 'event.kind') == 'alert':
+        legacy['rule']['level'] = ALERT_LEVEL
+
+
+def _pfsense(source, legacy):
+    # Wazuh 4 no interpretaba el registro del filtro como detección: se conservan origen, destino y puerto, y la
+    # acción queda como la de Wazuh 4 (sin interpretar).
+    legacy['decoder'] = {'name': 'pf'}
+    legacy['data'].update({'srcip': _get(source, 'source.ip', ''), 'dstip': _get(source, 'destination.ip', ''),
+                           'dstport': _get(source, 'destination.port', ''), 'action': _get(source, 'event.action', '')})
+
+
+def _system_auth(source, legacy):
+    legacy['decoder'] = {'name': str(_get(source, 'process.name', '') or 'system-auth')}
+    groups = []
+    if 'authentication' in [str(c).lower() for c in (_get(source, 'event.category', []) or [])]:
+        outcome = str(_get(source, 'event.outcome', '')).lower()
+        groups.append({'failure': 'authentication_failed', 'success': 'authentication_success'}.get(outcome, 'authentication'))
+    legacy['data'].update({'srcip': _get(source, 'source.ip', ''), 'srcport': _get(source, 'source.port', ''),
+                           'dstuser': _get(source, 'user.name', '')})
+    legacy['rule'].update({'groups': groups, 'description': _get(source, 'event.reason', '')})
+
+
+INTEGRATIONS = {'suricata': _suricata, 'pfsense': _pfsense, 'system-auth': _system_auth}
+
+
+def to_legacy(source, finding=None):
+    """Documento de Wazuh 5 → forma de una alerta de Wazuh 4 para `operations.normalize` e `ingest_events`.
+
+    `finding` es, si existe, la regla tipo Sigma que coincidió con el evento (`{'id', 'title', 'level', 'tags'}`):
+    aporta el nivel y la descripción, como hacía la regla de Wazuh 4.
+    """
+    integration = str(_get(source, 'wazuh.integration.name', ''))
+    agent = _get(source, 'wazuh.agent', {}) or {}
+    legacy = {
+        'id': _get(source, 'wazuh.event.id', ''),
+        'timestamp': _get(source, '@timestamp', ''),
+        'location': sender(source),
+        'full_log': _get(source, 'event.original', ''),
+        'agent': {k: agent[k] for k in ('id', 'name') if k in agent},
+        'decoder': {'name': str(_get(source, 'process.name', '') or integration)},
+        'data': {},
+        'rule': {'level': 0, 'groups': [], 'description': ''},
+        'wazuh_version': 5,
+        'integration': integration,
+    }
+    handler = INTEGRATIONS.get(integration)
+    if handler:
+        handler(source, legacy)
+    if finding:
+        legacy['rule']['level'] = LEVELS.get(str(finding.get('level', '')).lower(), legacy['rule']['level'])
+        legacy['rule']['finding'] = {'id': finding.get('id', ''), 'title': finding.get('title', ''), 'tags': list(finding.get('tags') or [])}
+        legacy['rule']['description'] = legacy['rule']['description'] or finding.get('title', '')
+    return legacy
+
+
+def readable(source):
+    """Documento listo para la interpretación de siempre, venga de Wazuh 4 o de Wazuh 5."""
+    return to_legacy(source) if is_v5(source) else source

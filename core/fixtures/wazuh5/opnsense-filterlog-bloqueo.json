@@ -1,0 +1,92 @@
+{
+ "_origen": "Salida real del motor de Wazuh 5.0.0 (logtest del laboratorio, 17/12/2026); IP de documentación.",
+ "evento": {
+  "@timestamp": "2026-12-17T10:36:57.924260679Z",
+  "data_stream": {
+   "dataset": "pfsense.firewall",
+   "type": "logs"
+  },
+  "destination": {
+   "address": "10.0.0.20",
+   "ip": "10.0.0.20",
+   "port": 22
+  },
+  "event": {
+   "action": "connection-denied",
+   "category": [
+    "network"
+   ],
+   "dataset": "pfsense.firewall",
+   "kind": "event",
+   "original": "<134>1 2026-12-17T10:30:01+01:00 fw-lab filterlog 777 - - 5,,,1000000103,vtnet0,match,block,in,4,0x0,,64,12345,0,none,6,tcp,60,203.0.113.9,10.0.0.20,51000,22,0,S,1234567,,64240,,mss",
+   "outcome": "success",
+   "reason": "match",
+   "start": "2026-12-17T09:30:01.000Z",
+   "type": [
+    "connection",
+    "denied"
+   ]
+  },
+  "log": {
+   "syslog": {
+    "priority": 134
+   }
+  },
+  "message": "5,,,1000000103,vtnet0,match,block,in,4,0x0,,64,12345,0,none,6,tcp,60,203.0.113.9,10.0.0.20,51000,22,0,S,1234567,,64240,,mss",
+  "network": {
+   "bytes": 60,
+   "direction": "ingress",
+   "iana_number": "6",
+   "transport": "tcp",
+   "type": "ipv4"
+  },
+  "observer": {
+   "ingress": {
+    "interface": {
+     "name": "vtnet0"
+    }
+   },
+   "name": "fw-lab",
+   "type": "firewall",
+   "vendor": "Netgate"
+  },
+  "process": {
+   "name": "filterlog",
+   "pid": 777
+  },
+  "related": {
+   "ip": [
+    "203.0.113.9",
+    "10.0.0.20"
+   ]
+  },
+  "rule": {
+   "id": "1000000103"
+  },
+  "source": {
+   "address": "203.0.113.9",
+   "ip": "203.0.113.9",
+   "port": 51000
+  },
+  "wazuh": {
+   "event": {
+    "id": "fc238d10-3cf0-4e6c-a401-2f8dbe16c217"
+   },
+   "integration": {
+    "category": "network-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/pfsense-firewall/0"
+    ],
+    "name": "pfsense"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.10.log",
+    "queue": 1
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ }
+}

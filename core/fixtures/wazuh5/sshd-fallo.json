@@ -1,0 +1,69 @@
+{
+ "_origen": "Salida real del motor de Wazuh 5.0.0 (logtest del laboratorio, 17/12/2026); IP de documentación.",
+ "evento": {
+  "@timestamp": "2026-12-17T10:37:53.890883877Z",
+  "event": {
+   "action": "authentication-failure",
+   "category": [
+    "authentication"
+   ],
+   "dataset": "system-auth",
+   "kind": "event",
+   "original": "Dec 17 10:30:05 srv-lab sshd[999]: Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+   "outcome": "failure",
+   "reason": "Failed password",
+   "start": "2026-12-17T10:30:05.000Z",
+   "type": [
+    "info"
+   ]
+  },
+  "host": {
+   "hostname": "srv-lab"
+  },
+  "message": "Failed password for invalid user admin from 203.0.113.5 port 52144 ssh2",
+  "process": {
+   "name": "sshd",
+   "pid": 999
+  },
+  "related": {
+   "hosts": [
+    "srv-lab"
+   ],
+   "ip": [
+    "203.0.113.5"
+   ],
+   "user": [
+    "admin"
+   ]
+  },
+  "source": {
+   "address": "203.0.113.5",
+   "ip": "203.0.113.5",
+   "port": 52144
+  },
+  "user": {
+   "name": "admin"
+  },
+  "wazuh": {
+   "event": {
+    "id": "3e0d0076-834c-45e3-864d-0f433282aa44"
+   },
+   "integration": {
+    "category": "system-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/syslog/0",
+     "decoder/system-auth/0"
+    ],
+    "name": "system-auth"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.14.log",
+    "queue": 1
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ }
+}

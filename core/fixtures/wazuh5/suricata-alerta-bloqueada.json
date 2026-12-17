@@ -1,0 +1,87 @@
+{
+ "_origen": "Salida real del motor de Wazuh 5.0.0 (logtest del laboratorio, 17/12/2026); IP de documentación.",
+ "coincidencias": [
+  {
+   "matched_conditions": [
+    "wazuh.integration.name matched 'suricata'",
+    "event.kind matched 'alert'",
+    "event.type matched '*denied*'"
+   ],
+   "rule": {
+    "id": "c82a6898-61ed-52bf-aa95-9a0f9d334d0e",
+    "level": "high",
+    "tags": [
+     "attack.initial-access",
+     "attack.command-and-control",
+     "attack.t1190",
+     "attack.t1071"
+    ],
+    "title": "Suricata alert - Traffic blocked by IPS rule - {{rule.name}}"
+   }
+  }
+ ],
+ "evento": {
+  "@timestamp": "2026-12-17T10:37:08.444335132Z",
+  "destination": {
+   "address": "10.0.0.20",
+   "ip": "10.0.0.20",
+   "port": 443
+  },
+  "event": {
+   "action": "connection-denied",
+   "category": [
+    "network",
+    "intrusion_detection"
+   ],
+   "code": "alert",
+   "kind": "alert",
+   "original": "{\"timestamp\":\"2026-12-17T10:30:00.000000+0100\",\"flow_id\":1,\"in_iface\":\"vtnet0\",\"event_type\":\"alert\",\"src_ip\":\"203.0.113.9\",\"src_port\":51000,\"dest_ip\":\"10.0.0.20\",\"dest_port\":443,\"proto\":\"TCP\",\"alert\":{\"action\":\"blocked\",\"gid\":1,\"signature_id\":2010935,\"rev\":3,\"signature\":\"ET SCAN Suspicious inbound to MSSQL port 1433\",\"category\":\"Potentially Bad Traffic\",\"severity\":2}}",
+   "outcome": "failure",
+   "severity": 2,
+   "start": "2026-12-17T09:30:00.000Z",
+   "type": [
+    "denied"
+   ]
+  },
+  "message": "Potentially Bad Traffic",
+  "network": {
+   "transport": "tcp"
+  },
+  "related": {
+   "ip": [
+    "203.0.113.9",
+    "10.0.0.20"
+   ]
+  },
+  "rule": {
+   "category": "Potentially Bad Traffic",
+   "id": "2010935",
+   "name": "ET SCAN Suspicious inbound to MSSQL port 1433"
+  },
+  "source": {
+   "address": "203.0.113.9",
+   "ip": "203.0.113.9",
+   "port": 51000
+  },
+  "wazuh": {
+   "event": {
+    "id": "3ad234fd-29ee-4907-bc8f-03a69cbfb507"
+   },
+   "integration": {
+    "category": "security",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/suricata/0"
+    ],
+    "name": "suricata"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.10.log",
+    "queue": 1
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "_origen": "Salida real del motor de Wazuh 5.0.0 (logtest del laboratorio, 17/12/2026); IP de documentación.",
+ "evento": {
+  "@timestamp": "2026-12-17T10:32:51.337740902Z",
+  "event": {
+   "kind": "event",
+   "original": "Dec 17 10:30:02 udm-lab CEF:0|Ubiquiti|UniFi Network|1|test|Threat Detected and Blocked|5|UNIFIcategory=Security act=blocked src=203.0.113.9 dst=10.0.0.20 dpt=443 UNIFIipsSignature=Lab sample UNIFIrisk=medium",
+   "start": "2026-12-17T10:30:02.000Z"
+  },
+  "host": {
+   "hostname": "udm-lab"
+  },
+  "message": "CEF:0|Ubiquiti|UniFi Network|1|test|Threat Detected and Blocked|5|UNIFIcategory=Security act=blocked src=203.0.113.9 dst=10.0.0.20 dpt=443 UNIFIipsSignature=Lab sample UNIFIrisk=medium",
+  "related": {
+   "hosts": [
+    "udm-lab"
+   ]
+  },
+  "wazuh": {
+   "event": {
+    "id": "6a0af5e8-c21b-4a28-8b60-f35bb9fe9128"
+   },
+   "integration": {
+    "category": "unclassified",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/syslog/0"
+    ],
+    "name": "wazuh-core"
+   },
+   "protocol": {
+    "location": "/var/log/remote/198.51.100.11.log",
+    "queue": 1
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ }
+}
