@@ -3,12 +3,17 @@ import json,urllib.request,urllib.error
 from .wazuh_scoped import names
 from .indexer_tls import context
 
+# Instancia SSO del panel (deploy/wazuh5/sso). Configurable solo para el trabajo root y el laboratorio; la verificación
+# TLS no cambia.
+import os
+SSO_URL=os.environ.get('SOC_WAZUH_SSO_URL','https://127.0.0.1:5602/wazuh')
+
 def proxy_get(path,cid,*,dashboard=False,tenant=None,method='GET'):
     n=names(cid)
     headers={'x-soc-wazuh-user':f'soc-c{cid}-isolation-check','x-soc-wazuh-roles':n['role']+',soc_portal_scoped',
         'x-forwarded-for':'127.0.0.1','securitytenant':tenant or n['tenant'],'osd-xsrf':'true'}
     from .indexer_admin import URL as INDEXER
-    base='https://127.0.0.1:5602/wazuh' if dashboard else INDEXER
+    base=SSO_URL if dashboard else INDEXER
     ctx=context('/etc/wazuh-dashboard/certs/root-ca.pem' if dashboard else '/etc/wazuh-indexer/certs/root-ca.pem')
     try:
         with urllib.request.urlopen(urllib.request.Request(base+path,headers=headers,method=method),context=ctx,timeout=20) as response:

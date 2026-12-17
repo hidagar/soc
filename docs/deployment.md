@@ -179,6 +179,15 @@ sudo deploy/configurar_registros.sh          # --ver muestra el estado; --quitar
 
 Desde entonces, las opciones de gunicorn viajan con el código y `update.sh` las actualiza. `install.sh` ya instala así las instalaciones nuevas. Motivo y alcance: [seguridad](security.md#secretos-en-url-y-registros).
 
+## SSO del panel con Wazuh 5
+
+Con Wazuh 4 se configuró a mano en producción. En Wazuh 5 viene desactivado ([migración](specs/m22-migracion-wazuh-5.md), 22.6). En la VM nueva, como root y por este orden:
+1. `manage.py wazuh5_sso --aplicar`. Crea el rol `soc_portal_scoped` y las asignaciones por la API. El dominio por proxy con las cabeceras del portal, XFF solo para `127.0.0.1` y la multitenencia los carga con `securityadmin.sh`, porque la API no deja cambiarlos. `--comprobar` dice qué falta.
+2. Copiar `deploy/wazuh5/sso/opensearch_dashboards_sso.yml.example` a `/etc/wazuh-dashboard/opensearch_dashboards_sso.yml` (root:wazuh-dashboard, 0640) y `wazuh-dashboard-sso.service` a `/etc/systemd/system/`. Después, `systemctl enable --now wazuh-dashboard-sso`. Escucha solo en `127.0.0.1:5602`.
+3. Las rutas de Nginx, como en Wazuh 4 (abajo).
+
+Probado en el laboratorio de Wazuh 5.0.0: con la instancia SSO y la seguridad aplicadas, la verificación de aislamiento de un cliente pasa completa, y unas cabeceras de identidad que no llegan de un proxy interno reciben 401. La unidad de systemd no se ha probado: el laboratorio es de contenedores.
+
 ## Wazuh del SOC por nombre y por IP
 
 El botón «SOC general en Wazuh» (y el panel de cada cliente) lleva a `/wazuh/…` en el mismo host por el que se entró al portal. Nginx debe tener las rutas de Wazuh en **todos** los bloques del portal:

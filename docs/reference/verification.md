@@ -163,6 +163,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_wazuh5_ingesta.py](../../core/test_wazuh5_ingesta.py) | 11 |
 | [core/test_wazuh5_lectura.py](../../core/test_wazuh5_lectura.py) | 6 |
 | [core/test_wazuh5_loader.py](../../core/test_wazuh5_loader.py) | 11 |
+| [core/test_wazuh5_sso.py](../../core/test_wazuh5_sso.py) | 6 |
 | [core/test_wazuh_customer_isolation.py](../../core/test_wazuh_customer_isolation.py) | 10 |
 | [core/test_wazuh_delivery.py](../../core/test_wazuh_delivery.py) | 22 |
 | [core/test_wazuh_nginx.py](../../core/test_wazuh_nginx.py) | 6 |

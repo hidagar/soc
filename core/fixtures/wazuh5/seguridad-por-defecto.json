@@ -1,0 +1,13 @@
+{
+ "_origen": "Partes de la configuración de seguridad por defecto del indexador de Wazuh 5.0.0 (laboratorio, 17/12/2026, antes de aplicar el SSO): dominios de autenticación por proxy y básico, XFF y multitenencia.",
+ "config": {
+  "dynamic": {
+   "authc": {
+    "basic_internal_auth_domain": {"http_enabled": true, "order": 4, "http_authenticator": {"challenge": true, "type": "basic", "config": {}}, "authentication_backend": {"type": "intern", "config": {}}, "description": "Authenticate via HTTP Basic against internal users database"},
+    "proxy_auth_domain": {"http_enabled": false, "order": 3, "http_authenticator": {"challenge": false, "type": "proxy", "config": {"user_header": "x-proxy-user", "roles_header": "x-proxy-roles"}}, "authentication_backend": {"type": "noop", "config": {}}, "description": "Authenticate via proxy"}
+   },
+   "http": {"anonymous_auth_enabled": false, "xff": {"enabled": false, "internalProxies": "192\\.168\\.0\\.10|192\\.168\\.0\\.11", "remoteIpHeader": "X-Forwarded-For"}},
+   "kibana": {"multitenancy_enabled": false, "private_tenant_enabled": true, "default_tenant": "", "server_username": "kibanaserver", "index": ".kibana", "sign_in_options": ["BASIC"]}
+  }
+ }
+}

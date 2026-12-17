@@ -200,6 +200,18 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
   - la autenticación por proxy y la multitenencia, de las que dependen el SSO y los tenants de los clientes, no están en el repositorio: en producción se configuraron a mano, y Wazuh 5 las trae desactivadas;
   - los paneles internos del SOC (`sync_wazuh_dashboards.py`, `soc_dashboard_design.py`) usan campos de Wazuh 4 y mezclan eventos y niveles, que en Wazuh 5 están en índices distintos: hay que rediseñarlos, no solo cambiar nombres.
 
+**22.6, quinta parte (17/12/2026): SSO del panel.** Lo que en producción se configuró a mano queda en el repositorio y probado en el laboratorio:
+- **`manage.py wazuh5_sso --comprobar|--aplicar`** (`core/wazuh5_sso.py`):
+  - por la API: el rol `soc_portal_scoped` (marca sin datos) y las asignaciones de este y de `soc_portal_reader` al usuario global del SSO (sin quitar el usuario lector);
+  - el dominio por proxy con nuestras cabeceras, XFF solo para `127.0.0.1` y la multitenencia, con `securityadmin.sh` y el certificado de administración, verificando el nombre del indexador (sin `-nhnv`, invariante 9). Wazuh 5 no deja cambiar la configuración de seguridad por la API: responde 403 incluso con ese certificado.
+- **Instancia SSO del panel** (`deploy/wazuh5/sso`): configuración y unidad de systemd. Escucha en `127.0.0.1:5602/wazuh` con `auth.type: proxy`, multitenencia y verificación TLS completa hacia el indexador. Usa el almacén de claves del panel.
+- **Laboratorio:**
+  - la instancia SSO arrancó desde la imagen del panel de Wazuh 5.0.0 con esa configuración;
+  - `verify_isolation` del cliente 990 pasó completa: datos propios, denegaciones, solo su panel en su espacio, espacio global denegado y escrituras denegadas;
+  - unas cabeceras de identidad sin proxy interno recibieron 401.
+- **Sin probar:** la unidad de systemd (el laboratorio es de contenedores) y el inicio de sesión desde un navegador a través de Nginx y del portal.
+- **Sigue en 22.6:** los paneles internos del SOC rediseñados para eventos y findings, los componentes que exige el perfil de la copia (`wazuh-install-files.tar`) y los scripts de actualización.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.

@@ -1,0 +1,24 @@
+# Instancia SSO del panel de Wazuh 5 (Centro SOC, M22). Copiar a /etc/systemd/system/ y activar con
+# `systemctl enable --now wazuh-dashboard-sso`. Usa la configuración y el almacén de claves del panel
+# (/etc/wazuh-dashboard), con su propio archivo: opensearch_dashboards_sso.yml (de opensearch_dashboards_sso.yml.example).
+[Unit]
+Description=Wazuh dashboard SSO del Centro SOC (127.0.0.1:5602/wazuh)
+After=network-online.target wazuh-indexer.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wazuh-dashboard
+Group=wazuh-dashboard
+Environment=OSD_PATH_CONF=/etc/wazuh-dashboard
+ExecStart=/usr/share/wazuh-dashboard/bin/opensearch-dashboards -c /etc/wazuh-dashboard/opensearch_dashboards_sso.yml
+StateDirectory=wazuh-dashboard-sso
+RuntimeDirectory=wazuh-dashboard-sso
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

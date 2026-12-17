@@ -6,6 +6,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 
 | Variable | Lectores |
 |---|---|
+| `JAVA_HOME` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_ASN_DATABASE` | [core/asn.py](../../core/asn.py) |
 | `SOC_BROWSER_CHROMIUM` | [core/test_browser.py](../../core/test_browser.py) |
 | `SOC_BROWSER_TESTS` | [core/test_browser.py](../../core/test_browser.py) |
@@ -14,6 +15,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_GEOIP_DATABASE` | [core/m365.py](../../core/m365.py), [core/threat_map.py](../../core/threat_map.py), [core/vpn_security.py](../../core/vpn_security.py) |
 | `SOC_INDEXER_ADMIN_URL` | [core/indexer_admin.py](../../core/indexer_admin.py), [core/test_wazuh5_loader.py](../../core/test_wazuh5_loader.py) |
 | `SOC_INDEXER_CA` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py), [core/reporting.py](../../core/reporting.py) |
+| `SOC_INDEXER_CERTS` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_INDEXER_READER_FILE` | [core/first_run.py](../../core/first_run.py), [core/reporting.py](../../core/reporting.py) |
 | `SOC_NATIVE_ENGINE_GATE` | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) |
 | `SOC_PORTAL_ALLOWED_HOSTS` | [socportal/settings.py](../../socportal/settings.py) |
@@ -62,4 +64,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_RSYSLOG_GATE` | [core/test_wazuh5_ingesta.py](../../core/test_wazuh5_ingesta.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |
 | `SOC_WAZUH_PROXY_KEY` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_WAZUH_SECURITYADMIN` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
+| `SOC_WAZUH_SSO_PROXIES` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
+| `SOC_WAZUH_SSO_URL` | [core/wazuh_isolation.py](../../core/wazuh_isolation.py) |
 | `SOC_WAZUH_VERSION` | [socportal/settings.py](../../socportal/settings.py) |

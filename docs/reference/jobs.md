@@ -24,6 +24,7 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | [core/management/commands/version_publicar.py](../../core/management/commands/version_publicar.py) | parser.add_argument('--clave', required=True); parser.add_argument('--numero', required=True, help='Número de versión (AAAA.MM.N), igual que VERSION.'); parser.add_argument('--notas', default=''); parser.add_argument('--seguridad', action='store_true'); parser.add_argument('--url-base', default=''); parser.add_argument('--salida', required=True) |
 | [core/management/commands/version_verificar.py](../../core/management/commands/version_verificar.py) | parser.add_argument('--paquete', required=True); parser.add_argument('--manifiesto', required=True) |
 | [core/management/commands/wazuh5_contenido.py](../../core/management/commands/wazuh5_contenido.py) | mode.add_argument('--comprobar', action='store_true'); mode.add_argument('--aplicar', action='store_true') |
+| [core/management/commands/wazuh5_sso.py](../../core/management/commands/wazuh5_sso.py) | mode.add_argument('--comprobar', action='store_true'); mode.add_argument('--aplicar', action='store_true') |
 | [core/management/commands/weekly_soc_reports.py](../../core/management/commands/weekly_soc_reports.py) | parser.add_argument('--week', help='Lunes de la semana (AAAA-MM-DD); por defecto, la última semana completa'); parser.add_argument('--send', action='store_true', help='Enviar por SendGrid los informes activados') |
 
 ## Dispatcher
@@ -97,3 +98,4 @@ La unidad instalada puede tener overrides no presentes en Git. Consultar su conf
 - [deploy/systemd/soc-vpn.timer](../../deploy/systemd/soc-vpn.timer)
 - [deploy/systemd/soc-wazuh-https-db.service](../../deploy/systemd/soc-wazuh-https-db.service)
 - [deploy/systemd/soc-wazuh-https.service](../../deploy/systemd/soc-wazuh-https.service)
+- [deploy/wazuh5/sso/wazuh-dashboard-sso.service](../../deploy/wazuh5/sso/wazuh-dashboard-sso.service)
