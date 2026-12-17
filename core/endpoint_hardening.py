@@ -415,3 +415,106 @@ def recovery_filter():
     """Alertas que recupera `endpoints.reconcile` (flujo «sca»)."""
     return {'bool': {'filter': [{'term': {'rule.groups': 'sca'}},
                                 {'terms': {'data.sca.type': ['check', 'summary']}}]}}
+
+
+# --- Wazuh 5: estado actual desde el indexador (M22, entrega 22.5) --------------------------------------------
+#
+# Wazuh 5 no envía una alerta por comprobación: guarda el resultado vigente de cada una en `wazuh-states-sca-*`
+# (`check.id`, `check.name`, `check.result` «Passed» / «Failed» / «Not applicable», `policy.id`, `policy.name`,
+# `state.modified_at`). Se lee esa fotografía de los equipos asignados y se guarda con la misma función que las
+# alertas de Wazuh 4, así que el historial de cambios y las excepciones siguen igual. El resumen de cada política
+# se calcula del mismo estado (puntuación de Wazuh: superadas / (superadas + fallidas)), solo con una lectura
+# completa (invariante 5). El estado es la configuración actual del equipo y cuenta para el cliente al que está
+# asignado; nunca se fecha antes de la asignación (invariante 2).
+
+STATES_INDEX = 'wazuh-states-sca-*'
+STATES_EVERY = timedelta(minutes=30)  # Wazuh evalúa las políticas cada 12 horas: no hace falta leer en cada pasada
+STATES_PAGE = 500
+STATES_PAGES = 40
+
+
+def _state_stamp(value):
+    from django.utils.dateparse import parse_datetime
+    stamp = parse_datetime(str(value or '')) if value else None
+    return stamp if stamp and not timezone.is_naive(stamp) else None
+
+
+def read_states(agent_ids, search):
+    """Todas las comprobaciones de esos agentes, o ValueError si la lectura no termina (invariante 5)."""
+    from .indexer_results import complete, hits as checked_hits
+    rows, after = [], None
+    for _ in range(STATES_PAGES):
+        body = {'size': STATES_PAGE, 'track_total_hits': False,
+                'query': {'bool': {'filter': [{'terms': {'wazuh.agent.id': sorted(agent_ids)}}]}},
+                'sort': [{field: {'order': 'asc', 'unmapped_type': 'keyword'}} for field in ('wazuh.agent.id', 'policy.id', 'check.id')],
+                '_source': ['wazuh.agent.id', 'policy.id', 'policy.name', 'check.id', 'check.name', 'check.result',
+                            'check.description', 'check.rationale', 'check.remediation', 'check.compliance', 'state.modified_at']}
+        if after:
+            body['search_after'] = after
+        page = checked_hits(complete(search(body)))
+        rows.extend(page)
+        if len(page) < STATES_PAGE:
+            return rows
+        after = page[-1].get('sort')
+        if not isinstance(after, list) or len(after) != 3:
+            raise ValueError('Sin identidad estable para seguir leyendo el estado SCA.')
+    raise ValueError('Más comprobaciones SCA de las previstas: no se resume nada.')
+
+
+def sync_states(now=None, search=None):
+    """Trabajo de Wazuh 5: guarda el estado SCA de los equipos asignados. Devuelve cuántas comprobaciones leyó."""
+    from collections import defaultdict
+    from .models import WorkerState
+    now = now or timezone.now()
+    last = WorkerState.objects.filter(name='endpoint-sca-states').first()
+    if last and last.last_success_at and now - last.last_success_at < STATES_EVERY:
+        return 0
+    agents = {a.agent_id: a for a in EndpointAgent._base_manager.filter(status='assigned', retired_at__isnull=True,
+                                                                         assigned_at__isnull=False).select_related('client')}
+    if not agents:
+        return 0
+    if search is None:
+        from .reporting import _search, indexer_authorization
+        authorization = indexer_authorization()
+        search = lambda body: _search(body, authorization, STATES_INDEX)  # noqa: E731
+    rows = read_states(agents, search)
+    summaries = defaultdict(lambda: {'passed': 0, 'failed': 0, 'invalid': 0, 'stamp': None, 'name': ''})
+    counted = 0
+    with transaction.atomic():
+        WorkerState.reserve('endpoint-sca-states')  # escritor reservado antes de leer (SQLite, invariante 7)
+        cache = {}
+        known = {(row[0], row[1], row[2]): (row[3], row[4]) for row in EndpointPolicyCheck._base_manager.filter(
+            agent__in=agents.values()).values_list('agent_id', 'policy_id', 'check_id', 'observed_at', 'result')}
+        for hit in rows:
+            source = hit.get('_source') or {}
+            wazuh = source.get('wazuh') if isinstance(source.get('wazuh'), dict) else {}
+            agent = agents.get(str((wazuh.get('agent') or {}).get('id') or ''))
+            policy = source.get('policy') if isinstance(source.get('policy'), dict) else {}
+            check = source.get('check') if isinstance(source.get('check'), dict) else {}
+            modified = _state_stamp((source.get('state') or {}).get('modified_at') if isinstance(source.get('state'), dict) else None)
+            result = RESULTS.get(str(check.get('result') or '').strip().lower())
+            if agent is None or not policy.get('id') or not check.get('id') or not result or modified is None or modified > now:
+                continue
+            stamp = max(modified, agent.assigned_at)
+            summary = summaries[(agent.agent_id, str(policy['id']))]
+            summary['passed' if result == 'passed' else 'failed' if result == 'failed' else 'invalid'] += 1
+            summary['stamp'] = max(summary['stamp'] or stamp, stamp)
+            summary['name'] = policy.get('name') or summary['name']
+            counted += 1
+            seen = known.get((agent.pk, str(policy['id'])[:120], str(check['id'])[:20]))
+            if seen and seen[0] >= stamp and seen[1] == result:
+                continue  # sin cambios desde la última lectura
+            record(agent, {'type': 'check', 'policy_id': policy['id'], 'policy': policy.get('name'),
+                           'check': {'id': check['id'], 'title': check.get('name'), 'result': check.get('result'),
+                                     'description': check.get('description'), 'rationale': check.get('rationale'),
+                                     'remediation': check.get('remediation'), 'compliance': check.get('compliance')}},
+                   stamp, now, cache)
+        for (agent_id, policy_id), summary in summaries.items():
+            decided = summary['passed'] + summary['failed']
+            record(agents[agent_id], {'type': 'summary', 'policy_id': policy_id, 'policy': summary['name'],
+                                      'score': round(summary['passed'] * 100 / decided) if decided else None,
+                                      'passed': summary['passed'], 'failed': summary['failed'], 'invalid': summary['invalid'],
+                                      'total_checks': decided + summary['invalid'], 'scan_id': ''},
+                   summary['stamp'], now, cache)
+        WorkerState.objects.filter(name='endpoint-sca-states').update(last_success_at=now, last_run_at=now, error='')
+    return counted

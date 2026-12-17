@@ -1,0 +1,160 @@
+{
+ "_index": "wazuh-states-sca-a",
+ "_origen": "Estado SCA real de Wazuh 5.0.0 (índice wazuh-states-sca, agente 5.0 de Amazon Linux 2023), laboratorio 17/12/2026.",
+ "_source": {
+  "check": {
+   "compliance": {
+    "cmmc": [
+     "SI.L2-3.14.1"
+    ],
+    "fedramp": [
+     "SI-2"
+    ],
+    "gdpr": [
+     "IV_32.1.a",
+     "IV_32.1.b",
+     "IV_32.1.c",
+     "IV_32.1.d",
+     "IV_32.2",
+     "IV_32.3",
+     "IV_32.4",
+     "IV_35.1",
+     "IV_35.2",
+     "IV_35.3.a",
+     "IV_35.3.b",
+     "IV_35.3.c",
+     "IV_35.4",
+     "IV_35.5",
+     "IV_35.6",
+     "IV_35.7.a",
+     "IV_35.7.b",
+     "IV_35.7.c",
+     "IV_35.7.d",
+     "IV_35.8",
+     "IV_35.9",
+     "IV_35.10",
+     "IV_35.11"
+    ],
+    "hipaa": [
+     "164.308.a.1",
+     "164.308.a.8"
+    ],
+    "iso_27001": [
+     "A.8.8",
+     "A.8.19"
+    ],
+    "nis2": [
+     "21.2.f",
+     "21.2.a"
+    ],
+    "nist_800_171": [
+     "3.14.1"
+    ],
+    "nist_800_53": [
+     "SI-2"
+    ],
+    "pci_dss": [
+     "6.3.3"
+    ],
+    "tsc": [
+     "CC7.1",
+     "CC3.1",
+     "CC3.2",
+     "CC3.3",
+     "CC3.4",
+     "CC7.2",
+     "CC7.3",
+     "CC7.4",
+     "CC7.5",
+     "CC4.1",
+     "CC4.2"
+    ]
+   },
+   "condition": "all",
+   "description": "The gpgcheck option, found in the main section of the /etc/dnf/dnf.conf and individual /etc/yum.repos.d/* files, determines if an RPM package's signature is checked prior to its installation.",
+   "id": "31029",
+   "mitre": {
+    "subtechnique": {
+     "id": [
+      "T1195.002"
+     ],
+     "name": [
+      "Compromise Software Supply Chain"
+     ]
+    },
+    "tactic": {
+     "id": [
+      "TA0001",
+      "TA0112"
+     ],
+     "name": [
+      "Initial Access",
+      "Defense Impairment"
+     ]
+    },
+    "technique": {
+     "id": [
+      "T1195",
+      "T1553"
+     ],
+     "name": [
+      "Supply Chain Compromise",
+      "Subvert Trust Controls"
+     ]
+    }
+   },
+   "name": "Ensure gpgcheck is globally activated.",
+   "rationale": "It is important to ensure that an RPM's package signature is always checked prior to installation to ensure that the software is obtained from a trusted source.",
+   "remediation": "Edit `/etc/dnf/dnf.conf` and set `gpgcheck=1` in the `[main]` section.\n\nExample:\n\n```\n# sed -i 's/^gpgcheck\\s*=\\s*.*/gpgcheck=1/' /etc/dnf/dnf.conf\n```\n\nEdit any failing files in `/etc/yum.repos.d/*` and set all instances starting with `gpgcheck` to `1`.\n\nExample:\n\n```\n# find /etc/yum.repos.d/ -name \"*.repo\" -exec echo \"Checking:\" {} \\; -exec sed -i 's/^gpgcheck\\s*=\\s*.*/gpgcheck=1/' {} \\;\n```\n",
+   "result": "Passed",
+   "rules": [
+    "f:/etc/dnf/dnf.conf -> r:gpgcheck=1|gpgcheck=True",
+    "not c:grep -Rh ^gpgcheck /etc/yum.repos.d/ -> r:gpgcheck=0|gpgcheck=False"
+   ]
+  },
+  "checksum": {
+   "hash": {
+    "sha1": "8590707bf8b22a67e33b22d84712932fd07aa61f"
+   }
+  },
+  "policy": {
+   "description": "This document provides prescriptive guidance for establishing a secure configuration posture for Amazon Linux 2023 systems running on x86 and x64 platforms. This document was tested against Amazon Linux 2023.",
+   "file": "cis_amazon_linux_2023.yml",
+   "id": "cis_amazon_linux_2023",
+   "name": "CIS Amazon Linux 2023 Benchmark v1.0.0",
+   "references": [
+    "https://www.cisecurity.org/cis-benchmarks/"
+   ]
+  },
+  "state": {
+   "document_version": 2,
+   "modified_at": "2026-12-17T10:55:38.817Z"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh"
+   }
+  }
+ },
+ "sort": [
+  "31029"
+ ]
+}

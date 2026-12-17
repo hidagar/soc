@@ -31,6 +31,7 @@ LEVELS = {'informational': 3, 'low': 5, 'medium': 8, 'high': 12, 'critical': 15}
 # Sin finding, una alerta de un IDS conserva el nivel que le daba Wazuh 4 a la alerta de Suricata (regla 86601).
 ALERT_LEVEL = 3
 
+RELAY_DIRECTORY = '/var/log/remote/'
 REMOTE_FILE = re.compile(r'^/var/log/remote/(?P<ip>[0-9A-Fa-f:.]+)\.log$')
 
 
@@ -167,10 +168,16 @@ def to_legacy(source, finding=None):
     finding = finding or (_get(source, 'wazuh.rule') if isinstance(_get(source, 'wazuh.rule'), dict) else None)
     integration = str(_get(source, 'wazuh.integration.name', ''))
     agent = _get(source, 'wazuh.agent', {}) or {}
+    relay = str(_get(source, 'wazuh.protocol.location', '')).startswith(RELAY_DIRECTORY)
+    if relay:
+        # Línea de un firewall que el agente del servidor lee del archivo de rsyslog: el agente es el colector, no
+        # un equipo del cliente. Como en Wazuh 4 (el gestor, «000»), no identifica ningún equipo (invariante 2).
+        agent = {'id': '000', 'name': 'syslog'}
     legacy = {
         'id': _get(source, 'wazuh.event.id', ''),
         'timestamp': _get(source, '@timestamp', ''),
-        'location': sender(source),
+        # Firewall: la IP del emisor (archivo de rsyslog). Equipo con agente: la ruta del registro, como en Wazuh 4.
+        'location': sender(source) if relay else str(_get(source, 'wazuh.protocol.location', '')),
         'full_log': _get(source, 'event.original', ''),
         'agent': {k: agent[k] for k in ('id', 'name') if k in agent},
         'decoder': {'name': str(_get(source, 'process.name', '') or integration)},
@@ -348,3 +355,17 @@ def outages_query(sources, start, end, size, names, after=None):
     if after:
         body['search_after'] = after
     return body
+
+
+# --- Equipos con agente (M22, 22.5) ------------------------------------------------------------------------------
+
+# Accesos de los equipos que Wazuh 5 ya interpreta con el mismo significado (SSH, sudo y PAM de Linux, integración
+# estándar `system-auth`; comprobado en el laboratorio). Los de Windows (4625, 4740, 4624) están pendientes de
+# muestras: hasta entonces su falta se ve en el equipo («sin registros de acceso»), no como cero intentos.
+ENDPOINT_ACCESS_INTEGRATIONS = ('system-auth',)
+
+
+def endpoint_access_filters():
+    """Filtro de la recuperación de accesos de los equipos (`endpoints.reconcile`, flujo «access»)."""
+    return [{'terms': {'wazuh.integration.name': list(ENDPOINT_ACCESS_INTEGRATIONS)}},
+            {'term': {'event.category': 'authentication'}}]

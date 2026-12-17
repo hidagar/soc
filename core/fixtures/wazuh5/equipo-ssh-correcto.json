@@ -1,0 +1,96 @@
+{
+ "_index": ".ds-wazuh-events-v5-system-activity-000001",
+ "_origen": "Documento real guardado por Wazuh 5.0.0 en el laboratorio (agente 5.0 de Amazon Linux 2023), 17/12/2026; IP de documentación.",
+ "_source": {
+  "@timestamp": "2026-12-17T17:53:19.463788944Z",
+  "event": {
+   "action": "logged-in",
+   "category": [
+    "authentication",
+    "session"
+   ],
+   "dataset": "system-auth",
+   "kind": "event",
+   "original": "Dec 17 17:53:12 colector-lab sshd[4242]: Accepted password for prueba from 203.0.113.77 port 61006 ssh2",
+   "outcome": "success",
+   "reason": "Accepted password",
+   "start": "2026-12-17T17:53:12.000Z",
+   "type": [
+    "start"
+   ]
+  },
+  "host": {
+   "hostname": "colector-lab"
+  },
+  "message": "Accepted password for prueba from 203.0.113.77 port 61006 ssh2",
+  "process": {
+   "name": "sshd",
+   "pid": 4242
+  },
+  "related": {
+   "hosts": [
+    "colector-lab"
+   ],
+   "ip": [
+    "203.0.113.77"
+   ],
+   "user": [
+    "prueba"
+   ]
+  },
+  "source": {
+   "address": "203.0.113.77",
+   "ip": "203.0.113.77",
+   "port": 61006
+  },
+  "user": {
+   "name": "prueba"
+  },
+  "wazuh": {
+   "agent": {
+    "groups": [
+     "default"
+    ],
+    "host": {
+     "architecture": "x86_64",
+     "hostname": "colector-lab",
+     "os": {
+      "name": "Amazon Linux",
+      "platform": "amzn",
+      "type": "linux",
+      "version": "2023"
+     }
+    },
+    "id": "001",
+    "name": "colector-lab",
+    "version": "v5.0.0"
+   },
+   "cluster": {
+    "name": "wazuh",
+    "node": "manager"
+   },
+   "event": {
+    "id": "59d9a9b0-eaef-43f0-94df-d8100c6b5949"
+   },
+   "integration": {
+    "category": "system-activity",
+    "decoders": [
+     "decoder/core-wazuh-message/0",
+     "decoder/syslog/0",
+     "decoder/system-auth/0"
+    ],
+    "name": "system-auth"
+   },
+   "protocol": {
+    "location": "/var/log/secure",
+    "queue": 49
+   },
+   "space": {
+    "name": "standard"
+   }
+  }
+ },
+ "sort": [
+  1797529999463788944
+ ]
+}

@@ -614,6 +614,27 @@ def _stream(name):
             'No terminó la recuperación de los eventos del antivirus. Revisar el acceso al indexador; el cursor se conserva.')
 
 
+# Flujos aún sin equivalente comprobado en Wazuh 5 (necesitan muestras de Windows y del FIM; M22, 22.5).
+WAZUH5_PENDING = {
+    'defender': 'Antivirus de equipos con Wazuh 5: falta comprobar los eventos de Windows (M22, 22.5). No se recuperan.',
+    'fim': 'Integridad de archivos con Wazuh 5: falta comprobar sus eventos de cambio (M22, 22.5). No se recuperan.',
+}
+
+
+def _wazuh5_states(issue, issue_title, error_text, now):
+    """Wazuh 5: la configuración segura se lee del estado (`endpoint_hardening.sync_states`)."""
+    from .endpoint_hardening import sync_states
+    from .models import OperationalIssue
+    from .operations import set_issue
+    try:
+        read = sync_states(now=now)
+    except Exception:
+        set_issue(issue, issue_title, details=error_text, now=now)
+        return 0
+    OperationalIssue.objects.filter(key=issue, active=True).update(active=False, resolved_at=now)
+    return read
+
+
 def reconcile(now=None, pages=3, page_size=200, initial_days=1, stream='defender'):
     """Trabajo `endpoint_reconciliation`: recupera del indexador los eventos de Defender (`stream='defender'`) y
     los intentos de acceso (`stream='access'`) que no llegaron por `alerts.json` (rotación, parada del lector).
@@ -636,6 +657,19 @@ def reconcile(now=None, pages=3, page_size=200, initial_days=1, stream='defender
     from .reporting import _search, indexer_authorization
     now = now or timezone.now()
     state_name, issue, filters, max_days, issue_title, error_text = _stream(stream)
+    from django.conf import settings
+    v5 = getattr(settings, 'SOC_WAZUH_VERSION', 4) == 5
+    if v5 and stream == 'sca':
+        return _wazuh5_states(issue, issue_title, error_text, now)
+    if v5 and stream in WAZUH5_PENDING:
+        # Sin equivalente comprobado en Wazuh 5 todavía: un error visible, nunca «sin datos» (invariantes 4 y 5).
+        if not EndpointAgent._base_manager.filter(status='assigned', retired_at__isnull=True).exists():
+            return 0
+        set_issue(issue, issue_title, details=WAZUH5_PENDING[stream], now=now)
+        return 0
+    if v5:
+        from . import wazuh5
+        filters = wazuh5.endpoint_access_filters()
     if stream == 'sca':
         from .endpoint_hardening import RECOVERY_INITIAL_DAYS
         initial_days = max(initial_days, RECOVERY_INITIAL_DAYS)
@@ -654,16 +688,25 @@ def reconcile(now=None, pages=3, page_size=200, initial_days=1, stream='defender
     try:
         authorization = indexer_authorization()
         for _ in range(pages):
-            body = {'size': page_size, 'track_total_hits': False,
-                    'query': {'bool': {'filter': [
-                        *filters, {'range': {'timestamp': {'gte': details['start'], 'lt': details['end']}}}],
-                        'must_not': [{'term': {'agent.id': '000'}}]}},
-                    'sort': [{'timestamp': 'asc'}, {'id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}],
-                    '_source': ['id', 'timestamp', 'agent', 'rule', 'data']}
+            if v5:
+                body = {'size': page_size, 'track_total_hits': False,
+                        'query': {'bool': {'filter': [*filters, {'range': {'@timestamp': {'gte': details['start'], 'lt': details['end']}}}],
+                                           'must_not': [{'term': {'wazuh.agent.id': '000'}}, {'prefix': {'wazuh.protocol.location': wazuh5.RELAY_DIRECTORY}}]}},
+                        'sort': [{'@timestamp': 'asc'}, {'wazuh.event.id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}]}
+            else:
+                body = {'size': page_size, 'track_total_hits': False,
+                        'query': {'bool': {'filter': [
+                            *filters, {'range': {'timestamp': {'gte': details['start'], 'lt': details['end']}}}],
+                            'must_not': [{'term': {'agent.id': '000'}}]}},
+                        'sort': [{'timestamp': 'asc'}, {'id': {'order': 'asc', 'unmapped_type': 'keyword'}}, {'_index': 'asc'}],
+                        '_source': ['id', 'timestamp', 'agent', 'rule', 'data']}
             if details.get('after'):
                 body['search_after'] = details['after']
-            result = complete(_search(body, authorization))
+            result = complete(_search(body, authorization, wazuh5.INDICES[5]) if v5 else _search(body, authorization))
             hits = result.get('hits', {}).get('hits')
+            if v5 and isinstance(hits, list):
+                hits = [{**h, '_source': wazuh5.to_legacy(h['_source'])} if isinstance(h, dict) and isinstance(h.get('_source'), dict) else h
+                        for h in hits]
             if not isinstance(hits, list) or any(not isinstance(h, dict) or not isinstance(h.get('_source'), dict) for h in hits):
                 raise ValueError('Respuesta del indexador incompleta.')
             if hits and (not all(h['_source'].get('id') for h in hits) or len(hits[-1].get('sort') or []) != 3):

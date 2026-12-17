@@ -65,6 +65,8 @@ def _text(value, size):
 def parse(source):
     """Fila del índice → campos del modelo, o None si no tiene la forma esperada."""
     agent = source.get('agent') if isinstance(source.get('agent'), dict) else {}
+    if not agent and isinstance(source.get('wazuh'), dict) and isinstance(source['wazuh'].get('agent'), dict):
+        agent = source['wazuh']['agent']  # Wazuh 5: el agente va en `wazuh.agent` (M22, 22.5)
     package = source.get('package') if isinstance(source.get('package'), dict) else {}
     vuln = source.get('vulnerability') if isinstance(source.get('vulnerability'), dict) else {}
     cve = _text(vuln.get('id'), 40)
@@ -87,17 +89,25 @@ def parse(source):
             'detected_at': stamp(vuln.get('detected_at'))}
 
 
+def agent_id_field():
+    """Campo del agente en el índice de vulnerabilidades: `agent.id` en Wazuh 4.14 y `wazuh.agent.id` en Wazuh 5
+    (el resto de campos se llaman igual; comprobado en el laboratorio de Wazuh 5.0.0)."""
+    from django.conf import settings
+    return 'wazuh.agent.id' if getattr(settings, 'SOC_WAZUH_VERSION', 4) == 5 else 'agent.id'
+
+
 def read(agent_ids, authorization, pages=None):
     """Todas las filas de esos equipos. Incomplete si la lectura no termina dentro del límite."""
     from .indexer_results import complete, hits as checked_hits
     pages = pages or MAX_PAGES
     rows, after = {}, None
+    agent_field = agent_id_field()
     sort = [{field: {'order': 'asc', 'unmapped_type': 'keyword'}}
-            for field in ('agent.id', 'package.name', 'vulnerability.id', 'package.version')]
+            for field in (agent_field, 'package.name', 'vulnerability.id', 'package.version')]
     for _ in range(pages):
         body = {'size': PAGE, 'track_total_hits': False, 'sort': sort,
-                'query': {'bool': {'filter': [{'terms': {'agent.id': sorted(agent_ids)}}]}},
-                '_source': ['agent.id', 'package.name', 'package.version', 'vulnerability.id', 'vulnerability.severity',
+                'query': {'bool': {'filter': [{'terms': {agent_field: sorted(agent_ids)}}]}},
+                '_source': [agent_field, 'package.name', 'package.version', 'vulnerability.id', 'vulnerability.severity',
                             'vulnerability.score.base', 'vulnerability.description', 'vulnerability.published_at',
                             'vulnerability.detected_at']}
         if after:
