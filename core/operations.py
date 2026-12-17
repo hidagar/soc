@@ -472,14 +472,75 @@ def probe_device(device):
 RECEIPT_CHUNK=200    # eventos por transacción: el escritor de SQLite queda libre entre bloques
 RECEIPT_BUDGET=100   # segundos por ejecución (systemd la corta a los 180)
 
+# Wazuh 5 (M22, 22.6): no hay alerts.json. Los eventos se leen del indexador con un cursor propio. Margen de 5
+# minutos: los detectores de Wazuh crean los findings uno o dos minutos después del evento, y un evento indexado con
+# retraso tiene que estar ya visible cuando la ventana se cierra (después no se vuelve atrás).
+RECEIPTS_SETTLE=timedelta(minutes=5)
+RECEIPTS_FIRST=timedelta(minutes=10)  # primera lectura: no se repasa el histórico (eso es la recuperación)
+RECEIPTS_PAGE=500
+
+def read_indexed_receipts(now=None,search=None,pages=10,budget=RECEIPT_BUDGET):
+    """Wazuh 5: la misma ingesta que `read_receipts`, desde `wazuh-events-v5-*` y por ventanas de tiempo.
+
+    Orden estable (@timestamp, wazuh.event.id, índice) y cursor en `WorkerState('receipts')`, guardado en la misma
+    transacción que la ingesta de cada página (invariantes 5 y 7): un corte repite como mucho una página, que
+    `ingest_events` no duplica. Cada evento va con su finding, si lo hay, para que la evidencia lleve el nivel de su
+    regla y sea una sola (evento y finding son el mismo hecho).
+    """
+    from . import wazuh5
+    from .indexer_results import complete,hits as checked_hits
+    now=now or timezone.now()
+    if search is None:
+        from .reporting import _search,indexer_authorization
+        authorization=indexer_authorization()
+        search=lambda body,index:_search(body,authorization,index)  # noqa: E731
+    state,_=WorkerState.objects.get_or_create(name='receipts')
+    end=(now-RECEIPTS_SETTLE).isoformat()
+    cursor=dict(state.details.get('wazuh5') or {})
+    since=cursor.get('since') or (now-RECEIPTS_FIRST).isoformat()
+    if since>=end:return 0
+    count=0;started=time.monotonic()
+    for _ in range(pages):
+        body={'size':RECEIPTS_PAGE,'track_total_hits':False,
+              'query':{'bool':{'filter':[{'range':{'@timestamp':{'gte':since,'lt':end}}}]}},
+              'sort':[{'@timestamp':'asc'},{'wazuh.event.id':{'order':'asc','unmapped_type':'keyword'}},{'_index':'asc'}]}
+        if cursor.get('after'):body['search_after']=cursor['after']
+        page=checked_hits(complete(search(body,wazuh5.INDICES[5])))
+        if page and (not isinstance(page[-1].get('sort'),list) or len(page[-1]['sort'])!=3):
+            raise ValueError('Falta una identidad estable para reanudar la lectura de Wazuh 5.')
+        ids=sorted({str(((h['_source'].get('wazuh') or {}).get('event') or {}).get('id') or '') for h in page}-{''})
+        rules={}
+        if ids:
+            found=checked_hits(complete(search({'size':min(10000,len(ids)*4),'track_total_hits':False,
+                'query':{'terms':{'wazuh.event.id':ids}},'_source':['wazuh.event.id','wazuh.rule']},wazuh5.FINDINGS)))
+            for hit in found:
+                block=hit['_source'].get('wazuh') or {}
+                rule,ident=block.get('rule'),str((block.get('event') or {}).get('id') or '')
+                if isinstance(rule,dict) and wazuh5.LEVELS.get(str(rule.get('level','')).lower(),0)>=wazuh5.LEVELS.get(str((rules.get(ident) or {}).get('level','')).lower(),0):
+                    rules[ident]=rule  # varias reglas para un evento: cuenta la de nivel más alto
+        events=[wazuh5.to_legacy(h['_source'],rules.get(str(((h['_source'].get('wazuh') or {}).get('event') or {}).get('id') or ''))) for h in page]
+        done=len(page)<RECEIPTS_PAGE
+        cursor={'since':end} if done else {'since':since,'after':page[-1]['sort']}
+        with transaction.atomic():
+            WorkerState.objects.filter(pk=state.pk).update(offset=F('offset'))  # escritor reservado antes de leer
+            count+=ingest_events(events,now)
+            state.details={**state.details,'wazuh5':cursor,'read_events':len(page)}
+            state.last_run_at=state.last_success_at=timezone.now();state.error=''
+            state.save()
+        if done or time.monotonic()-started>budget:break
+    return count
+
 def read_receipts(path=Path('/var/ossec/logs/alerts/alerts.json'),limit=3000,chunk=RECEIPT_CHUNK,budget=RECEIPT_BUDGET):
-    """Lee alerts.json desde la posición guardada e ingiere por bloques.
+    """Lee alerts.json desde la posición guardada e ingiere por bloques (con Wazuh 5, `read_indexed_receipts`).
 
     Cada bloque confirma sus evidencias y la posición del final de su última línea en la misma
     transacción: un corte deja la posición exacta. Antes, 3000 eventos en una sola transacción
     retenían el escritor decenas de segundos (las vistas fallaban con «database is locked») y,
     si systemd paraba el trabajo, se repetía el mismo lote indefinidamente.
     """
+    from django.conf import settings
+    if getattr(settings,'SOC_WAZUH_VERSION',4)==5:
+        return read_indexed_receipts(budget=budget)
     state,_ = WorkerState.objects.get_or_create(name='receipts')
     stat = path.stat()
     identity = f'{stat.st_dev}:{stat.st_ino}'
@@ -609,7 +670,10 @@ def platform_health():
     import shutil
     now = timezone.now()
     from .secure_logs import unavailable
-    services=('soc-portal','wazuh-manager','wazuh-indexer')+(() if unavailable() else ('soc-wazuh-https','soc-wazuh-https-db'))
+    from django.conf import settings
+    # Wazuh 5 (M22): la entrada Syslog es rsyslog y el agente del servidor; el motor HTTPS privado no existe.
+    extra=('rsyslog','wazuh-agent') if getattr(settings,'SOC_WAZUH_VERSION',4)==5 else ()
+    services=('soc-portal','wazuh-manager','wazuh-indexer')+extra+(() if unavailable() else ('soc-wazuh-https','soc-wazuh-https-db'))
     for name in services:
         healthy = subprocess.run(['systemctl','is-active','--quiet',name],timeout=5).returncode == 0
         key = 'platform:'+name

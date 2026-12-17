@@ -130,7 +130,7 @@ CapabilityBoundingSet=
 WantedBy=multi-user.target
 EOF
 
-if [[ -f /var/ossec/etc/ossec.conf ]]; then
+if [[ -f /var/ossec/etc/ossec.conf || -f /etc/wazuh-manager/wazuh-manager.conf ]]; then  # Wazuh 4 o 5 (M22)
   install -m 0644 /srv/soc-portal/deploy/systemd/soc-job@.service /etc/systemd/system/soc-job@.service
   install -m 0644 /srv/soc-portal/deploy/systemd/soc-monitor.service /etc/systemd/system/soc-monitor.service
   install -m 0644 /srv/soc-portal/deploy/systemd/soc-monitor.timer /etc/systemd/system/soc-monitor.timer
@@ -202,7 +202,7 @@ nginx -t
 systemctl daemon-reload
 systemctl enable --now soc-portal nginx
 systemctl restart soc-portal nginx
-if [[ -f /var/ossec/etc/ossec.conf ]]; then
+if [[ -f /var/ossec/etc/ossec.conf || -f /etc/wazuh-manager/wazuh-manager.conf ]]; then  # Wazuh 4 o 5 (M22)
   systemctl enable --now soc-wazuh-sources.timer
   systemctl enable --now soc-wazuh-dashboards.timer
   systemctl enable --now soc-weekly-reports.timer

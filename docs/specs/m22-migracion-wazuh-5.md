@@ -170,7 +170,15 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
   - una regla nueva se aplica, se promueve y se revierte sin diferencias.
 - **Salud del SOC** lo comprueba cada 30 minutos con Wazuh 5 y abre un aviso crítico con lo que falta y cómo aplicarlo. Si no puede leerlo, también avisa.
 - **Lector del indexador:** su rol lee además `wazuh-events-v5-*`, `wazuh-findings-v5-*` y `wazuh-states-sca-*` (comprobado en el laboratorio). No lee el catálogo de contenido ni el inventario.
-- **Sigue en 22.6:** rutas, servicios, copias y recuperación; proyección por cliente; paneles y SSO; scripts de actualización.
+
+**22.6, segunda parte (17/12/2026): lectura continua, servicios y copia.**
+- **Hueco encontrado:** con Wazuh 4, el trabajo que lee `alerts.json` cada minuto ingiere **todos** los eventos, no solo los de seguridad: los «logs recibidos» de cada equipo, los agentes de los equipos, el asistente y la VPN. En 22.1 solo se adaptó la recuperación de seguridad.
+- **Solución:** con Wazuh 5, `read_indexed_receipts` lee `wazuh-events-v5-*` con un cursor propio en la misma transacción que la ingesta (invariantes 5 y 7) y añade a cada evento su finding, para que la evidencia lleve el nivel de su regla y no se cuente dos veces. Deja un margen de 5 minutos: los detectores de Wazuh crean los findings uno o dos minutos después del evento.
+- **Probado contra el laboratorio:** 974 eventos en dos páginas, con los findings, la ventana cerrada y una segunda lectura vacía. Las líneas de firewall no crearon equipos.
+- **Salud del SOC** comprueba también rsyslog y el agente del servidor.
+- **La copia incluye** la configuración del gestor 5.x (`/etc/wazuh-manager`), su API (`/var/wazuh-manager/api/configuration`, con `rbac.db` aparte), la entrada Syslog (rsyslog y la rotación). `/var/ossec/etc` pasa a ser el agente del servidor.
+- **El instalador** reconoce también un gestor de Wazuh 5 para instalar los temporizadores.
+- **Sigue en 22.6:** el snapshot del indexador y su prueba de restauración, que hoy exigen índices `wazuh-alerts-*` y harían fallar la copia con Wazuh 5 (necesita un repositorio de snapshots en el laboratorio); proyección por cliente; paneles y SSO; scripts de actualización.
 
 ## Datos
 

@@ -89,7 +89,7 @@ La ejecución interna de Wazuh es al menos una vez: un reenvío ambiguo puede af
 
 ## Lector local y avisos urgentes
 
-`read_receipts` ingiere `alerts.json` en bloques de 200 eventos: cada bloque confirma sus evidencias y la posición del final de su última línea en la misma transacción, con un máximo de 100 s por ejecución. Antes, 3000 eventos en una sola transacción retenían el escritor de SQLite decenas de segundos y un corte repetía el lote indefinidamente. Índices compuestos para la agrupación de episodios, los agregados de cada caso, la proyección pendiente y la búsqueda por `wazuh_id` (migración 0057).
+`read_receipts` ingiere `alerts.json` en bloques de 200 eventos: cada bloque confirma sus evidencias y la posición del final de su última línea en la misma transacción, con un máximo de 100 s por ejecución. Antes, 3000 eventos en una sola transacción retenían el escritor de SQLite decenas de segundos y un corte repetía el lote indefinidamente. **Con Wazuh 5** no hay `alerts.json`: `read_indexed_receipts` lee `wazuh-events-v5-*` por ventanas de tiempo, con orden estable y cursor guardado en la misma transacción que la ingesta. Cada evento va con su finding, así que la evidencia lleva el nivel de la regla y es una sola. Deja un margen de 5 minutos, porque los detectores crean los findings uno o dos minutos después y un evento indexado tarde tiene que estar ya visible. Índices compuestos para la agrupación de episodios, los agregados de cada caso, la proyección pendiente y la búsqueda por `wazuh_id` (migración 0057).
 
 La exploración urgente prepara el inventario de cada fuente (puede consultar la nube de UniFi) antes de reservar el escritor y solo carga las evidencias de los eventos de la página.
 

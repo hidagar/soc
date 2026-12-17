@@ -296,6 +296,23 @@ def queue_daily_backup(now=None):
         return None
     return BackupRun.objects.create()
 
+# Configuración que entra en la copia: (carpeta, prefijo en el archivo). Las que no existen se omiten.
+BACKUP_ROOTS=(
+    (Path('/etc/soc-portal'),'config/soc-portal'),(Path('/etc/wireguard'),'config/wireguard'),
+    (Path('/etc/wazuh-indexer'),'config/indexer'),(Path('/etc/nginx'),'config/nginx'),
+    (Path('/var/ossec/etc'),'config/wazuh'),(Path('/srv/soc-portal'),'code/portal'),
+    (Path('/var/lib/wazuh-indexer/soc-snapshots'),'indexer/snapshots'),
+    (Path('/var/lib/soc-recovery/firewalls'),'firewalls/encrypted'),
+    (Path('/etc/wazuh-dashboard'),'config/dashboard'),
+    (Path('/var/ossec/api/configuration'),'config/wazuh-api'),
+    (Path('/var/lib/soc-wazuh-https/var/ossec/etc'),'config/wazuh-https'),
+    # Wazuh 5 (M22): el gestor y su API cambian de ruta; /var/ossec/etc es entonces el agente del servidor.
+    (Path('/etc/wazuh-manager'),'config/wazuh-manager'),
+    (Path('/var/wazuh-manager/api/configuration'),'config/wazuh-manager-api'),
+    (Path('/etc/netplan'),'config/netplan'),
+    (Path('/var/lib/soc-portal/flow-observations'),'data/flow-observations'),
+)
+
 def make_backup(run):
     if connection.vendor not in DATABASE_MEMBERS:
         run.status='failed'; run.error='Motor de base sin copia soportada.'; run.save()
@@ -310,16 +327,7 @@ def make_backup(run):
         snapshot_name=native_snapshot()
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='build-') as directory:
             files=dump_database(directory)
-            roots=[(Path('/etc/soc-portal'),'config/soc-portal'),(Path('/etc/wireguard'),'config/wireguard'),
-                (Path('/etc/wazuh-indexer'),'config/indexer'),(Path('/etc/nginx'),'config/nginx'),
-                (Path('/var/ossec/etc'),'config/wazuh'),(Path('/srv/soc-portal'),'code/portal'),
-                (Path('/var/lib/wazuh-indexer/soc-snapshots'),'indexer/snapshots'),
-                (Path('/var/lib/soc-recovery/firewalls'),'firewalls/encrypted'),
-                (Path('/etc/wazuh-dashboard'),'config/dashboard'),
-                (Path('/var/ossec/api/configuration'),'config/wazuh-api'),
-                (Path('/var/lib/soc-wazuh-https/var/ossec/etc'),'config/wazuh-https'),
-                (Path('/etc/netplan'),'config/netplan'),
-                (Path('/var/lib/soc-portal/flow-observations'),'data/flow-observations')]
+            roots=BACKUP_ROOTS
             for root,prefix in roots:
                 for path in root.rglob('*'):
                     relative=path.relative_to(root)
@@ -336,16 +344,19 @@ def make_backup(run):
             for pattern in ('soc-*.service.d/*','soc-*.timer.d/*','wazuh-dashboard*.service.d/*'):
                 for path in Path('/etc/systemd/system').glob(pattern):
                     if path.is_file() and not path.is_symlink():files['config/systemd/'+path.relative_to('/etc/systemd/system').as_posix()]=path
+            for path in (Path('/etc/rsyslog.d/60-soc-remoto.conf'),Path('/etc/logrotate.d/soc-remoto')):
+                if path.is_file() and not path.is_symlink():files['config/wazuh5-ingesta/'+path.name]=path
             installer=Path('/home/deploy/soc-setup/wazuh-install-files.tar')
             if installer.is_file():files['config/bootstrap/wazuh-install-files.tar']=installer
             from .recovery_components import export_live_security, PROFILE
             from .indexer_admin import admin_request
             files.update(export_live_security(directory,admin_request))
-            rbac=Path('/var/ossec/api/configuration/security/rbac.db')
-            if rbac.is_file():
-                rbac_copy=Path(directory)/'rbac.db'
-                with closing(sqlite3.connect(f'file:{rbac}?mode=ro',uri=True)) as source,closing(sqlite3.connect(rbac_copy)) as target: source.backup(target)
-                files['config/wazuh-api/security/rbac.db']=rbac_copy
+            for rbac,prefix in ((Path('/var/ossec/api/configuration/security/rbac.db'),'config/wazuh-api'),
+                                (Path('/var/wazuh-manager/api/configuration/security/rbac.db'),'config/wazuh-manager-api')):
+                if rbac.is_file():
+                    rbac_copy=Path(directory)/(prefix.rsplit('/',1)[1]+'-rbac.db')
+                    with closing(sqlite3.connect(f'file:{rbac}?mode=ro',uri=True)) as source,closing(sqlite3.connect(rbac_copy)) as target: source.backup(target)
+                    files[prefix+'/security/rbac.db']=rbac_copy
             snapshot=admin_request('/_snapshot/soc_recovery/'+snapshot_name)['snapshots'][0]
             manifest={'profile':PROFILE,'created_at':timezone.now().isoformat(),'indexer_snapshot':snapshot_name,'indexer_indices':sorted(snapshot['indices']),'files':{}}
             tar_path=Path(directory)/'archive.tar.gz'
