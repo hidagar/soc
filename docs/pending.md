@@ -12,8 +12,9 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 2. **Generar la clave del fabricante** (licencias y versiones): en tu ordenador, `python manage.py licencia_claves --salida ~/licencias/clave-privada.pem`, guardar una copia cifrada y pasarme la clave **pública** para `core/license_keys.py` ([licencias](licensing.md)). Con #119 desplegado, activar el panel central en tu SOC con `SOC_PORTAL_VENDOR=1` y decidir si la clave privada va en el servidor (`SOC_PORTAL_VENDOR_KEY_FILE`) o se firma fuera. Para vender: una web de descargas HTTPS para los paquetes y `ultima.manifest`.
 3. **Preparar Wazuh para los equipos** (usuario), en este orden:
    - `sudo deploy/wazuh/configurar_defender.sh --reglas`;
-   - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real;
-   - `sudo deploy/wazuh/permitir_vulnerabilidades.sh --aplicar`.
+   - `--grupo CODIGO` por cliente, también en los ya creados, para la vigilancia en tiempo real.
+
+   El permiso de lectura de vulnerabilidades ya está aplicado (17/12).
 
    Después, instalar el agente en un PC Windows y un servidor Linux propios y hacer las comprobaciones de la sección «Equipos de los clientes».
 4. **Un cliente piloto de punta a punta** (Pollença o Conservas Roselló): lista de bloqueo en observación, Q-Feeds, equipos con agente, una excepción de configuración y una evidencia de cumplimiento publicada.
@@ -25,7 +26,6 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 
 | Pendiente | Origen | Notas |
 |---|---|---|
-| Reiniciar la VM | Acceso del 17/12 | Ubuntu espera el núcleo 7.0.0-48 (funciona con el 7.0.0-44) y tiene unas 30 actualizaciones. Wazuh ya está retenido, así que `apt-get upgrade` no lo toca. En una ventana de mantenimiento: `apt-get upgrade`, `reboot` y comprobar «Salud del SOC». |
 | Arreglar el `git push origin main` del servidor | 28/11 | Ver «Lo primero». |
 | Ejecutar `sudo deploy/configurar_registros.sh` | Auditoría 29/10 | Registros de Nginx y gunicorn sin URL secretas. [Despliegue](deployment.md#registros-sin-secretos-de-url). |
 | `X-Forwarded-For` en el Nginx público y `deploy/configurar_ip_real.sh` | Continuidad 29/10 | Sin esto, el límite de login por IP ve la IP del proxy. |
@@ -46,7 +46,6 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 |---|---|---|
 | Preparar Wazuh y los primeros agentes | Antivirus de equipos, 23/11 | `sudo deploy/wazuh/configurar_defender.sh --reglas` y `--grupo CODIGO` por cliente. Decidir cómo llegan los agentes al gestor (VPN de la sede o publicación limitada). Instalar el agente en un equipo propio primero y asignarlo en el portal. [Despliegue](deployment.md#antivirus-de-equipos-agentes-wazuh-con-microsoft-defender). |
 | Añadir la vigilancia en tiempo real a los grupos ya creados | Integridad de archivos, 28/11 | Repetir `--grupo CODIGO`: añade solo el bloque nuevo y guarda copia. `--ver` debe indicar «vigila en tiempo real». |
-| Permitir la lectura de las vulnerabilidades: `sudo deploy/wazuh/permitir_vulnerabilidades.sh --aplicar` | Vulnerabilidades de equipos, 28/11 | Después, `--ver` debe indicar el permiso concedido, filas en el índice y la detección activa en el gestor. En una hora aparecen en «Vulnerabilidades de equipos». |
 | Comprobar los accesos fallidos con un equipo propio | Accesos a equipos, 28/11 | Equivocar la contraseña 5 veces (en Windows, también por escritorio remoto) y entrar después: en segundos debe aparecer «Acceso correcto tras los fallos» y, desde la red interna, sin aviso al cliente. Si no aparece nada, comprobar la auditoría de inicio de sesión (`auditpol /get /subcategory:"Logon"`). |
 | Comprobar la configuración segura con un equipo propio | Configuración de equipos, 28/11 | En unas 12 horas como máximo debe aparecer en «Configuración de equipos» con su guía CIS y su porcentaje. Si no, comprobar el bloque `<sca>` del `ossec.conf` del agente. |
 | Comprobar la integridad de archivos con un equipo propio | Integridad de archivos, 28/11 | Crear un acceso directo en la carpeta Inicio (Windows) o un archivo en `/etc/cron.d` (Linux): debe aparecer en «Integridad de archivos» en un minuto. |
@@ -70,7 +69,6 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 | Descargar la «RESTful API User Guide» de un Hillstone | Hillstone, 28/11 | La ofrece el propio equipo (información del sistema › API). Permite pasar a automático. Compartirla como archivo, sin credenciales. |
 | Instalar el DNS del SOC: `sudo deploy/configurar_dns_soc.sh --instalar` | DNS del SOC, 29/11 | Necesita la VPN de sedes activa en la VM y salida DNS a Internet. [Despliegue](deployment.md#dns-del-soc-por-la-vpn-de-sedes). |
 | Piloto del DNS del SOC con un GCC | DNS del SOC, 29/11 | Conectar el GCC por WireGuard, activar «DNS del SOC» y los dominios de Q-Feeds, poner 10.255.251.1 como DNS del GCC y seguir los pasos «Correcto/Falta/Pendiente» de la lista del cliente. Decidir si se deja un DNS alternativo público. |
-| Dejar el motor CrowdSec sin compartir señales: `sudo deploy/configurar_crowdsec_privado.sh --aplicar` | CrowdSec, 28/11 | Decidido por el usuario. La lista comunitaria pasa a la versión reducida; comprobar que sigue llegando (`sudo cscli decisions list --origin CAPI \| head`). [Despliegue](deployment.md#crowdsec-sin-compartir-señales). |
 | Probar la fase 2 de las políticas en un firewall propio | 13/11 | Preparar un plan en un OPNsense de ib-red, revisar el alias y la regla desactivada en su consola, activarlo y comprobar el acceso desde un origen autorizado y desde otro. |
 | Activar la política BCM | Conversación 05/11 | Pendiente de decisión. |
 
