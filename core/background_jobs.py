@@ -84,6 +84,8 @@ def execute(name):
     if name=='receipts':return op.read_receipts()
     if name=='reconciliation':return reconcile_sources()
     if name=='transport':
+        from .secure_logs import unavailable
+        if unavailable():return 0  # Wazuh 5: sin motor privado; la bandeja se conserva (M22, 22.4)
         from .log_delivery import deliver_due
         from .wazuh_delivery import run_cycle
         legacy=deliver_due(max_seconds=20)
@@ -294,4 +296,10 @@ def check_health(now=None):
         if summary['review'] or (summary['oldest'] and now-summary['oldest']>timedelta(minutes=10)):
             set_issue(key,'Cola HTTPS pendiente de entrega o revisión',device=channel.device,
                 details=f"Pendientes: {summary['pending']}; revisión: {summary['review']}. No se acredita recepción en Wazuh.",now=now)
+        else:OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
+        from .secure_logs import unavailable
+        key=f'device:{channel.device_id}:https-wazuh5'
+        if unavailable() and channel.enabled:
+            set_issue(key,'Canal HTTPS sin entrega con Wazuh 5',device=channel.device,
+                details='El receptor rechaza los lotes y el reenviador los conserva. Pasar el equipo a Syslog o desactivar el canal.',now=now)
         else:OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)

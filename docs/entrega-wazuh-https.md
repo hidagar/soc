@@ -2,6 +2,8 @@
 
 Fecha: 20 de octubre de 2026.
 
+> **Con Wazuh 5 este canal no está disponible** (decisión del 17/12/2026, [migración](specs/m22-migracion-wazuh-5.md), 22.4): el receptor responde 503 y el reenviador conserva sus lotes, no se preparan canales y el motor privado no se instala. Lo que sigue describe el funcionamiento con Wazuh 4.
+
 ## Alcance
 
 Cada lote nuevo recibido por HTTPS se guarda cifrado antes de responder 202. Cada mensaje tiene un identificador estable derivado del canal, lote, huella y posición. El 202 acredita almacenamiento, no una detección.

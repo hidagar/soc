@@ -608,7 +608,9 @@ def reconcile_security(now=None,pages=3,page_size=200,state_name='security-recon
 def platform_health():
     import shutil
     now = timezone.now()
-    for name in ('soc-portal','wazuh-manager','wazuh-indexer','soc-wazuh-https','soc-wazuh-https-db'):
+    from .secure_logs import unavailable
+    services=('soc-portal','wazuh-manager','wazuh-indexer')+(() if unavailable() else ('soc-wazuh-https','soc-wazuh-https-db'))
+    for name in services:
         healthy = subprocess.run(['systemctl','is-active','--quiet',name],timeout=5).returncode == 0
         key = 'platform:'+name
         if not healthy:

@@ -2,6 +2,9 @@
 # Run as root with the protected portal environment already loaded.
 set -euo pipefail
 [[ $(id -u) == 0 ]]
+if [[ -d /etc/wazuh-manager ]]; then
+  echo "Wazuh 5: el motor HTTPS privado depende de Wazuh 4 y no se instala (M22, entrega 22.4)." >&2; exit 1
+fi
 cd /srv/soc-portal
 for unit in soc-wazuh-https.service soc-wazuh-https-db.service; do
   if systemctl is-active --quiet "$unit"; then

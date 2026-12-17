@@ -135,6 +135,22 @@ Quedan para 22.6, como dice la tabla de entregas: la proyección por cliente, lo
 - **Agente:** la lectura se añade como un bloque `<ossec_config>` más al final de su configuración, y el agente 5.0 lo acepta.
 - **El canal HTTPS v1** sigue entrando por el mismo puerto con su identidad `127.80.x`, que pasa a ser el nombre de su archivo. El motor privado (v2) es de 22.4.
 
+**22.4, motor HTTPS (17/12/2026):** el laboratorio confirma que la opción (a) es posible, pero más grande de lo previsto:
+- **El identificador llega intacto.** El identificador del mensaje en el nombre de equipo de la cabecera llega a `host.hostname` y a `event.original`. Suricata acepta el JSON de EVE con una clave más (`soc_uid`).
+- **Lo que no se clasifica se descarta** (`index_unclassified_events: false` en la política de cada espacio): un mensaje que nadie interpreta no deja rastro. El adaptador JSON de 4.x (`soc-json:`) es uno de ellos.
+- **Un recibo propio lo resuelve.** Una raíz propia que acepte también las tramas HTTPS deja un documento de recibo en el espacio propio (`soc-base`, o la familia) para cada mensaje, sin tocar el resto de líneas (comprobado con logtest en el espacio de prueba).
+- **Sin identificadores fijos:** Wazuh 5 indexa con identificadores propios, no con `create` e identificador estable. Un reenvío duplicaría documentos y cifras (invariante 6), así que cada mensaje se escribiría una sola vez y, si no se confirma, quedaría retenido para revisión.
+- **`event.original` no se puede buscar** (`index: false`): la confirmación tendría que leer los documentos del archivo del canal y compararlos en el SOC.
+
+**Decisión del responsable del producto (17/12/2026): opción (c), retirar el canal HTTPS con Wazuh 5.** Había 0 canales en producción y el piloto está aparcado. Con Wazuh 5:
+- el receptor responde 503 y el reenviador conserva sus lotes;
+- no se preparan, reabren ni verifican canales, aunque se pueden desactivar;
+- el trabajo de entrega no hace nada y la bandeja se conserva;
+- Salud del SOC no exige los servicios del motor privado y avisa de cada canal habilitado;
+- el instalador del motor privado se niega a ejecutarse.
+
+Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo propio, escritura única en `/var/log/remote/127.80.x.log`, confirmación leyendo los documentos del canal y retención sin reenvío automático) es el punto de partida.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.

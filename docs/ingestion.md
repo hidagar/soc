@@ -7,7 +7,7 @@
 
 **Con Wazuh 5** (`SOC_WAZUH_VERSION=5`, [migración](specs/m22-migracion-wazuh-5.md), 22.3), el primer recorrido cambia de receptor y no de puerto: firewall → Syslog UDP 5514 → **rsyslog** → `/var/log/remote/<IP>.log` → agente 5.x del servidor → gestor → indexador. Las sedes, el DNAT y la regla de la VPN no cambian. Ver [entrada Syslog con Wazuh 5](#entrada-syslog-con-wazuh-5).
 
-El segundo permite cambiar IP pública sin usarla como identidad. Requiere un reenviador/emisor compatible; no convierte automáticamente un firewall Syslog en cliente HTTPS. El piloto en sede está pendiente.
+El segundo permite cambiar IP pública sin usarla como identidad. **No está disponible con Wazuh 5** ([entrega HTTPS](entrega-wazuh-https.md)). Requiere un reenviador/emisor compatible; no convierte automáticamente un firewall Syslog en cliente HTTPS. El piloto en sede está pendiente.
 
 ## Entrada Syslog con Wazuh 5
 

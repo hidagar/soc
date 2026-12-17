@@ -61,6 +61,15 @@ def prepare(device):
         ExportConfiguration.objects.get_or_create(device=device,defaults={'source_ip':identity,'status':'configured','configured_at':timezone.now()})
         return channel
 
+# Wazuh 5 (M22, 22.4): el motor privado depende de binarios de Wazuh 4 y Wazuh 5 descarta lo que no clasifica y no admite
+# identificadores fijos, así que no hay confirmación sin duplicar. Decidido el 17/12/2026: el canal HTTPS no se ofrece
+# con Wazuh 5 (había 0 canales en producción). El receptor responde 503 y el reenviador conserva sus lotes.
+UNAVAILABLE='La recepción HTTPS no está disponible con Wazuh 5: su entrega confirmada depende del motor de Wazuh 4. Envía los logs por Syslog.'
+
+def unavailable():
+    from django.conf import settings
+    return getattr(settings,'SOC_WAZUH_VERSION',4)==5
+
 @csrf_exempt
 @never_cache
 @require_http_methods(['POST'])
@@ -69,6 +78,7 @@ def ingest(request,channel_id):
     channel=active_channels().filter(pk=channel_id).first()
     auth=request.headers.get('Authorization','')
     if not channel or not auth.startswith('Bearer ') or len(auth)>128 or not hmac.compare_digest(hashlib.sha256(auth[7:].encode()).hexdigest(),channel.token_hash):return JsonResponse({'error':'Unauthorized'},status=401)
+    if unavailable():return JsonResponse({'error':'Receiver unavailable; retain the local batch'},status=503)
     if not channel.receiver_ready:return JsonResponse({'error':'Receiver pending'},status=503)
     try:
         if request.content_type!='application/json' or int(request.META.get('CONTENT_LENGTH') or 0)>MAX_BODY:return JsonResponse({'error':'Invalid payload'},status=413)
@@ -129,6 +139,8 @@ def setup(request,pk):
     if request.method=='POST':
         if not mfa_fresh(request):return mfa_redirect(request)
         action=request.POST.get('action')
+        if unavailable() and action!='disable':
+            messages.error(request,UNAVAILABLE);return redirect('secure_log_setup',pk=pk)
         if action=='prepare':
             try:channel=prepare(device)
             except ValueError as exc:messages.error(request,str(exc));return redirect('secure_log_setup',pk=pk)
@@ -155,7 +167,7 @@ def setup(request,pk):
                 return redirect('device_onboarding',pk=pk)
         return redirect('secure_log_setup',pk=pk)
     from .log_delivery import queue_summary
-    return render(request,'secure_log_setup.html',{'device':device,'channel':channel,
+    return render(request,'secure_log_setup.html',{'device':device,'channel':channel,'https_unavailable':UNAVAILABLE if unavailable() else '',
         'queue':queue_summary(channel) if channel else None,
         'receipts':SecureLogReceipt.objects.filter(channel=channel).order_by('-received_at')[:20] if channel else []})
 
