@@ -81,6 +81,14 @@ def portal_env_value(name, default, env_file=Path("/etc/soc-portal/portal.env"))
         return default
 
 
+def wazuh_version(env_file=Path("/etc/soc-portal/portal.env")):
+    """Versión mayor de Wazuh del portal (SOC_WAZUH_VERSION): 4 o 5 (M22)."""
+    value = str(portal_env_value("SOC_WAZUH_VERSION", "4", env_file)).strip()
+    if value not in ("4", "5"):
+        raise RuntimeError("SOC_WAZUH_VERSION debe ser 4 o 5.")
+    return int(value)
+
+
 def portal_database_engine(env_file=Path("/etc/soc-portal/portal.env")):
     return portal_env_value("SOC_PORTAL_DB_ENGINE", "sqlite", env_file)
 

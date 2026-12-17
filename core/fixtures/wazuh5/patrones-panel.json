@@ -1,0 +1,95 @@
+{
+ "_origen": "Campos de los patrones de índice que trae el panel de Wazuh 5.0.0 (laboratorio, 17/12/2026): solo los que usan los paneles internos del SOC.",
+ "patrones": {
+  "wazuh-events-v5*": {
+   "timeFieldName": "@timestamp",
+   "campos": {
+    "@timestamp": {
+     "type": "date",
+     "aggregatable": true
+    },
+    "wazuh.protocol.location": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "destination.ip": {
+     "type": "ip",
+     "aggregatable": true
+    },
+    "source.ip": {
+     "type": "ip",
+     "aggregatable": true
+    },
+    "wazuh.integration.name": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "source.geo.location": {
+     "type": "geo_point",
+     "aggregatable": true
+    },
+    "source.geo.country_name": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "event.action": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "event.type": {
+     "type": "string",
+     "aggregatable": true
+    }
+   }
+  },
+  "wazuh-findings-v5*": {
+   "timeFieldName": "@timestamp",
+   "campos": {
+    "@timestamp": {
+     "type": "date",
+     "aggregatable": true
+    },
+    "wazuh.protocol.location": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "wazuh.rule.level": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "wazuh.rule.title": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "destination.ip": {
+     "type": "ip",
+     "aggregatable": true
+    },
+    "source.ip": {
+     "type": "ip",
+     "aggregatable": true
+    },
+    "wazuh.integration.name": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "source.geo.location": {
+     "type": "geo_point",
+     "aggregatable": true
+    },
+    "source.geo.country_name": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "event.action": {
+     "type": "string",
+     "aggregatable": true
+    },
+    "event.type": {
+     "type": "string",
+     "aggregatable": true
+    }
+   }
+  }
+ }
+}

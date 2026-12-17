@@ -212,6 +212,22 @@ Con Wazuh 4 todo sigue igual. Si vuelve el piloto, el diseño de arriba (recibo 
 - **Sin probar:** la unidad de systemd (el laboratorio es de contenedores) y el inicio de sesión desde un navegador a través de Nginx y del portal.
 - **Sigue en 22.6:** los paneles internos del SOC rediseñados para eventos y findings, los componentes que exige el perfil de la copia (`wazuh-install-files.tar`) y los scripts de actualización.
 
+**22.6, sexta parte (17/12/2026): paneles internos del SOC y cierre de 22.6.**
+- **Paneles internos** (`deploy/soc_dashboard_design.py`, `deploy/sync_wazuh_dashboards.py`): con `SOC_WAZUH_VERSION=5` cada visualización apunta a su patrón, porque los eventos y las detecciones con su nivel están en índices distintos.
+  - **Eventos** (`wazuh-events-v5*`): recibidos, bloqueos (`event.type: denied`), fuentes y orígenes.
+  - **Findings** (`wazuh-findings-v5*`): detecciones de nivel medio o superior (el umbral 8 de Wazuh 4), críticas (alto o crítico), tendencia, reparto por nivel, tablas, mapa y búsqueda.
+  - **Ámbito:** el archivo de rsyslog de cada emisor.
+  - **Patrones:** los trae el panel de Wazuh 5, y la sincronización comprueba los dos.
+  - **Con Wazuh 4,** la salida es byte a byte la de antes (huella en la prueba).
+- **Probado en el laboratorio:** los 30 objetos se cargaron en el panel, todos los campos que agregan existen y son agregables, y cada consulta de datos dio lo mismo que un recuento independiente en el indexador.
+- **Pasan a 22.7**, sobre la instalación de paquetes de la VM nueva: el script de actualización dentro de Wazuh 5 y la comprobación de `wazuh-install-files.tar`, que exige el perfil de la copia y de la que la sincronización de paneles saca la credencial de administración. El laboratorio es de contenedores y aún no hay una 5.0.x posterior a la 5.0.0 para ensayar una actualización.
+- **Hallazgo de seguridad (decisión pendiente):** con la autenticación por proxy, el indexador acepta usuario y roles en cabeceras de cualquier conexión que llegue de un proxy interno (en producción, `127.0.0.1`). Comprobado en el laboratorio: pedir el rol de origen `admin` da `all_access`, porque la asignación por defecto lo permite (también por nombre de usuario `admin`). Así, cualquier proceso de la máquina que llegue al indexador, incluido el portal si lo comprometieran, podría actuar como administrador. Por lo que se ve en el código, el diseño de Wazuh 4 es el mismo, aunque su configuración manual de producción no está en el repositorio.
+  - **Opciones:**
+    - (a) limitar con nftables qué usuarios del sistema pueden conectar a `127.0.0.1:9200` y `:5602`, como ya se hace con las identidades `127.80.x`;
+    - (b) cambiar el SSO a JWT firmado por el portal, que el indexador valida, para que una cabecera no baste;
+    - (c) quitar `admin` de la asignación de `all_access` por rol de origen y por nombre de usuario, y dejar el acceso de administración solo al certificado.
+  - Recomendado: (b), o como mínimo (a) más (c), antes del cambio de producción.
+
 ## Datos
 
 - **Modelos del portal:** sin cambios previstos. Las evidencias guardan la versión de origen si hace falta distinguirla en informes, y eso se decide en 22.1.
