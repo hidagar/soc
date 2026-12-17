@@ -96,6 +96,12 @@ Lista única de lo que falta, actualizada el **10/12/2026** tras la revisión de
 | Licencia de exportación de Zenarmor (SOHO/Business) | Bloque 7 | Requisito para recibir sus eventos. |
 | Confirmar la ruta de menú de Syslog en un GCC real | Traspaso 20/10 | Las pruebas siguen la plantilla actual. |
 
+### Equipo de desarrollo
+
+| Pendiente | Origen | Notas |
+|---|---|---|
+| Revisar `CLAUDE.md`, las specs y las convenciones con el equipo | Reglas del equipo, 16/12 | Los cambios se proponen por pull request. Escribir la spec de la siguiente mejora (M12) con `/nueva-spec M12`. Probar `/entrega`, `/capturas` y `/desplegado` en la próxima entrega y ajustarlas. Al sumar desarrolladores: dar acceso al repositorio y proteger `main` en GitHub (revisión obligatoria y CI en verde antes de integrar). |
+
 ## Desarrollo pendiente por área
 
 ### Equipos de los clientes

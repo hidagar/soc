@@ -81,6 +81,20 @@ Son patrones para buscar, no labels de Django. Usar los nombres reales del [inve
 
 Cliente A no ve B por HTML/JSON/PDF/enlace/relaciones; notas no publicadas no aparecen. Fuente ambigua/reasignada no transfiere histórico. Consulta parcial conserva informe/checkpoint. Reintento no suma evidencia/contador. Clave revocada y CA/huella cambiada fallan. Motor/índice parado, archivo parcial/rotado y cola llena conservan pendientes. Aceptación de correo no acredita entrega.
 
+## Funcionalidad nueva
+
+Las pruebas de una funcionalidad nueva (`core/test_<tema>.py`) cubren:
+- el caso normal y el **dato ausente**: «sin dato», nunca 0;
+- **aislamiento**: usuario sin permiso, cliente ajeno y otra empresa, en HTML, JSON, PDF y enlaces;
+- **errores externos**: HTTP, conexión, respuesta incompleta, demasiado grande o malformada, y redirecciones;
+- **repetición**: reintentar no duplica nada; una lectura parcial no avanza;
+- la **proyección del cliente**: el portal no muestra nada interno.
+
+Reglas:
+- Ninguna prueba sale a Internet: servidores locales en `127.0.0.1` (con `NO_PROXY`) o `mock`.
+- Datos ficticios y anonimizados: empresas tipo «Talleres Ejemplo» y dominios `example.test`.
+- La prueba debe **fallar sin el cambio**; una prueba que pasa con el código antiguo no prueba nada.
+
 ## SQLite de archivo
 
 `FileDatabaseConcurrencyTests` y `test_database_concurrency` se omiten en memoria. Requieren archivo TEST exclusivo escribible; varios escritores con conexiones propias prueban el bloqueo real. No sustituir por dos llamadas dentro de una sola transacción TestCase.
