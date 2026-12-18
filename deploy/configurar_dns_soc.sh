@@ -53,6 +53,9 @@ install_all() {
 server:
     interface: $ADDRESS
     ip-freebind: yes
+    # Las zonas RPZ de los clientes necesitan el módulo respip. Sin él, unbound-checkconf no protesta, pero Unbound
+    # se detiene al cargar la primera zona («RPZ requires the respip module»; ensayo del 18/12/2026).
+    module-config: "respip validator iterator"
     access-control: 0.0.0.0/0 refuse
     access-control: ::/0 refuse
     hide-identity: yes

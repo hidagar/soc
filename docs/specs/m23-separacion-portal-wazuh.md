@@ -97,9 +97,19 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Desviaciones de lo previsto:** además del certificado de cliente, un token del servicio (la credencial propia de «Seguridad»). El certificado de cliente es autofirmado y el portal lo fija como única CA admitida; así su clave no sale de la VM de Wazuh y no hace falta firmar una petición.
 - **Probado:** pruebas sin red ni root, y un ensayo local con los dos scripts, Nginx real y rsyslog validado con `rsyslogd -N1`. Ver [despliegue](../deployment.md#servicio-del-soc-en-la-vm-de-wazuh).
 
-**Siguientes partes de S.1:**
-- la VPN de las sedes con su resolvedor DNS, de vuelta con los handshakes, el tráfico y los recuentos del DNS;
-- el contenido propio y los detectores, la seguridad del SSO, los roles y espacios de cada cliente, los paneles internos y el snapshot, con su comprobación en el informe en lugar del certificado de administración en el portal.
+**S.1, segunda parte (18/12/2026, en rama, [#153](https://github.com/hidagar/soc/pull/153)): VPN de sedes y DNS del SOC.**
+- **Sin Django:** lo que toca el sistema pasa a `core/vpn_sistema.py` (WireGuard, rutas y tabla nft `soc_wg`) y `core/dns_sistema.py` (Unbound, zonas RPZ y diario). Los usan el trabajo de una sola máquina y el servicio de la VM de Wazuh; con una máquina, los mismos comandos.
+- **VPN:** el estado lleva los pares activos con su clave precompartida, las direcciones retiradas y las sedes con DNS. El servicio valida claves y direcciones antes de tocar nada, aplica y mide con `wg show`. En el portal, `soc-vpn` registra la medida del informe; una medida ya registrada no se repite, para no dar tráfico 0. Si la clave pública del servidor de la VM no es la del portal, hay un aviso, porque las sedes no conectarían.
+- **DNS:**
+  - Las sedes de cada zona van al momento, así que un freno vacía la zona en el siguiente minuto. Las listas (hasta 250 000 dominios) las publica `soc-dns` cada 15 minutos y van en el estado solo con su SHA-256 y su tamaño. La VM las descarga de `/nodo/dns/<zona>/` cuando cambian y las comprueba.
+  - Los bloqueos se cuentan en la VM con un cursor que solo avanza si la lectura termina, y se informan como totales por día. El portal guarda el mayor de lo guardado y lo informado.
+  - Sin informe, «sin dato».
+- **Despliegue:** `preparar_portal.sh` instala en la VM del portal los trabajos que leen el informe (también `soc-wazuh-sources`, que faltaba en la primera parte) y solo activa sus temporizadores con `SOC_WAZUH_REMOTO=1`. En el cambio se copia la clave del servidor de la VPN, así que las sedes no cambian.
+- **Hallazgos del ensayo con Unbound real:**
+  - La base de `configurar_dns_soc.sh` no cargaba el módulo `respip`. `unbound-checkconf` la aceptaba, pero Unbound se detenía con la primera zona RPZ. Corregido; el DNS del SOC aún no estaba instalado en producción.
+  - Una zona RPZ con `dominio CNAME .` no bloquea sus subdominios. Queda pendiente decidir si se añade `*.dominio`.
+
+**Siguiente parte de S.1:** el contenido propio y los detectores, la seguridad del SSO, los roles y espacios de cada cliente, los paneles internos y el snapshot, con su comprobación en el informe en lugar del certificado de administración en el portal.
 
 ## Decisiones abiertas
 

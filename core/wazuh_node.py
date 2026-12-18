@@ -3,7 +3,9 @@
 Con `SOC_WAZUH_REMOTO=1`, Wazuh vive en su propia VM y el portal no entra en ella: publica por la red privada el
 estado deseado firmado y el servicio del SOC de esa VM (`core.servicio_soc`) lo pide, lo aplica y devuelve un informe.
 
-- **Estado deseado:** se recalcula en cada petición de lo que ya tiene el portal. Hoy, la lista de emisores Syslog.
+- **Estado deseado:** se recalcula en cada petición de lo que ya tiene el portal: emisores Syslog, pares de la VPN de
+  sedes (con sus claves precompartidas, que solo viajan por este canal) y zonas del DNS del SOC. Las listas de dominios
+  no van dentro: van su SHA-256 y su tamaño, y la VM de Wazuh las descarga de `/nodo/dns/<zona>/` y las comprueba.
   Se firma con Ed25519 (`SOC_NODO_FIRMA_KEY`); la VM de Wazuh solo tiene la clave pública.
 - **Canal:** solo en el servidor privado de Nginx con certificado de cliente (`deploy/wazuh5/nodo`); el público
   responde 404 en `/nodo/`. Además, token del servicio comparado con su SHA-256 (`SOC_NODO_TOKEN_SHA256`). Son vistas
@@ -21,7 +23,7 @@ import json
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -53,11 +55,36 @@ def syslog_sources():
     return sorted(result, key=ipaddress.ip_address)
 
 
+def vpn_spec():
+    """Pares activos de la VPN de sedes, direcciones retiradas y sedes con DNS del SOC (lo que aplicaba `vpn.synchronize`)."""
+    from .models import VpnPeer
+    from .provisioning import PORT
+    from .security import decrypt
+    from .vpn import active_peers, dns_peer_addresses
+    peers = list(active_peers())
+    removed = sorted(VpnPeer._base_manager.exclude(pk__in=[p.pk for p in peers]).values_list('address', flat=True))
+    return {'pares': [{'clave': p.public_key, 'psk': decrypt(p.encrypted_preshared_key), 'direccion': p.address} for p in peers],
+            'retiradas': removed, 'dns': dns_peer_addresses(), 'puerto': PORT}
+
+
+def dns_spec():
+    """Zonas del DNS del SOC: sedes al momento (un freno vacía la zona en el minuto) y listas del último cálculo."""
+    from .dns_resolver import published_zones, served, zone_name
+    published = published_zones()
+    zones = []
+    for feed, peers, live in served():
+        name = zone_name(feed)
+        cached = published.get(name) if live else None
+        zones.append({'zona': name, 'sedes': peers, 'sha256': cached['sha256'] if cached else servicio_soc.EMPTY_SHA256,
+                      'dominios': cached['dominios'] if cached else 0})
+    return {'zonas': zones, 'zona_horaria': settings.TIME_ZONE}
+
+
 def desired_state(now=None):
     from .provisioning import PORT
     now = now or timezone.now()
     return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000),
-            'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}}}
+            'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec()}}
 
 
 def _signing_key():
@@ -124,21 +151,30 @@ def parse_report(data):
     actions = data['acciones']
     if not isinstance(rejected, str) or not isinstance(actions, dict) or set(actions) - set(servicio_soc.ACTIONS):
         raise ValueError
-    clean = {}
-    for name, item in actions.items():
-        if not isinstance(item, dict) or not isinstance(item.get('ok'), bool) or not isinstance(item.get('mensaje'), str) \
-                or set(item) - {'ok', 'mensaje', 'ips'}:
-            raise ValueError
-        clean[name] = {'ok': item['ok'], 'mensaje': servicio_soc._text(item['mensaje'])}
-        if 'ips' in item:
-            if name != 'emisores':
-                raise ValueError
-            clean[name]['ips'] = servicio_soc._sources(item['ips'])
+    clean = {name: servicio_soc.check_result(name, item) for name, item in actions.items()}
     if rejected and (clean or issued is not None):
         raise ValueError
     issued_at = datetime.fromtimestamp(issued / 1000, tz=dt_timezone.utc) if issued is not None else None
     return {'issued_at': issued_at, 'ok': not rejected and bool(clean) and all(i['ok'] for i in clean.values()),
             'rejected': servicio_soc._text(rejected), 'actions': clean}
+
+
+@never_cache
+@require_GET
+def zone(request, name):
+    """Lista de dominios de una zona del DNS del SOC, un dominio por línea. La VM de Wazuh la comprueba con el SHA-256
+    del estado firmado, así que esta respuesta no necesita firma propia."""
+    from . import dns_sistema
+    from .dns_resolver import zone_text_published
+    if not enabled() or not dns_sistema.ZONE_NAME.fullmatch(name):
+        raise Http404
+    refused = _authorized(request)
+    if refused:
+        return refused
+    text = zone_text_published(name)
+    if text is None:
+        raise Http404
+    return HttpResponse(text.encode('utf-8'), content_type='text/plain; charset=utf-8')
 
 
 @csrf_exempt
@@ -170,6 +206,24 @@ def latest(now=None):
     return WazuhNodeReport.objects.filter(received_at__gte=now - REPORT_FRESH, received_at__lte=now + timedelta(minutes=1)).first()
 
 
+def result(name, now=None):
+    """Resultado de una acción en el último informe reciente (no rechazado), o None: sin dato."""
+    row = latest(now)
+    if row is None or row.rejected:
+        return None
+    return row.actions.get(name)
+
+
+def vpn_measurement(now=None):
+    """({clave: handshake epoch}, {clave: (recibidos, enviados)}, momento de la medida) del último informe, o None."""
+    item = result('vpn', now)
+    if not item or not item.get('ok') or 'medido_ms' not in item:
+        return None
+    pairs = item.get('pares') or {}
+    measured = datetime.fromtimestamp(item['medido_ms'] / 1000, tz=dt_timezone.utc)
+    return {k: v[0] for k, v in pairs.items()}, {k: (v[1], v[2]) for k, v in pairs.items()}, measured
+
+
 def confirmed_sources(now=None):
     """IP que rsyslog admite según el último informe reciente, o None si no hay confirmación (nada se marca listo)."""
     row = latest(now)
@@ -185,13 +239,13 @@ def health(now=None):
     from .operations import set_issue
     now = now or timezone.now()
     if not enabled():
-        OperationalIssue.objects.filter(key=HEALTH_KEY, active=True).update(active=False, resolved_at=now)
+        OperationalIssue.objects.filter(key__in=[HEALTH_KEY, VPN_KEY_HEALTH], active=True).update(active=False, resolved_at=now)
         return
     row = WazuhNodeReport.objects.first()
     if row is None or now - row.received_at > REPORT_LATE:
         set_issue(HEALTH_KEY, 'Sin informe del servicio del SOC de la VM de Wazuh', severity='critical', now=now,
-                  details='Los cambios de emisores no se aplican ni se confirman. Comprobar soc-nodo.timer en la VM de '
-                          'Wazuh y la red privada entre las dos máquinas.')
+                  details='Los cambios de emisores, de la VPN de sedes y del DNS del SOC no se aplican ni se confirman. '
+                          'Comprobar soc-nodo.timer en la VM de Wazuh y la red privada entre las dos máquinas.')
     elif row.rejected:
         set_issue(HEALTH_KEY, 'La VM de Wazuh rechazó el estado deseado', severity='critical', now=now,
                   details=(row.rejected + ' Lo último aplicado sigue en vigor.')[:900])
@@ -201,3 +255,25 @@ def health(now=None):
                   details=' '.join(failed)[:900] or 'El informe no trae acciones aplicadas.')
     else:
         OperationalIssue.objects.filter(key=HEALTH_KEY, active=True).update(active=False, resolved_at=now)
+    vpn_key_health(row, now)
+
+
+VPN_KEY_HEALTH = 'platform:wazuh-node-vpn-key'
+
+
+def vpn_key_health(row, now):
+    """Las sedes llevan la clave pública del servidor que da el portal: si la VM de Wazuh usa otra, no conectarán."""
+    from .models import OperationalIssue
+    from .operations import set_issue
+    from .vpn import PUBLIC_KEY
+    reported = ((row.actions.get('vpn') or {}).get('clave_servidor') if row and not row.rejected else None)
+    try:
+        local = PUBLIC_KEY.read_text().strip()
+    except OSError:
+        local = ''
+    if reported and local and reported != local:
+        set_issue(VPN_KEY_HEALTH, 'La VPN de la VM de Wazuh usa otra clave de servidor', now=now,
+                  details='Las configuraciones de las sedes llevan la clave pública del portal y no conectarán. Copiar a la '
+                          'VM de Wazuh la clave del servidor de la VPN actual (/etc/wireguard/wg-soc.key) en el cambio.')
+    else:
+        OperationalIssue.objects.filter(key=VPN_KEY_HEALTH, active=True).update(active=False, resolved_at=now)

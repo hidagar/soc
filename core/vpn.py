@@ -2,7 +2,6 @@
 import base64
 import ipaddress
 import os
-import subprocess
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PrivateFormat,PublicFormat,NoEncryption
@@ -54,64 +53,51 @@ def active_peers():
     return VpnPeer.objects.filter(enabled=True,site__active=True,site__client__active=True).order_by('pk')
 
 def synchronize():
+    """Trabajo protegido `operate_soc vpn`. Con Wazuh en otra VM (M23), los pares los aplica el servicio del SOC de
+    esa VM y aquí solo se registra lo que mide su último informe (`wazuh_node.vpn_measurement`)."""
+    from . import vpn_sistema, wazuh_node
     peers=list(active_peers())
-    server_key=Path('/etc/wireguard/wg-soc.key').read_text().strip()
-    if len(base64.b64decode(server_key,validate=True))!=32: raise ValueError('Clave de servidor no válida.')
-    lines=['[Interface]','PrivateKey = '+server_key,'ListenPort = 51820']
-    for p in peers:
-        if ipaddress.ip_address(p.address) not in NETWORK or p.address==SERVER: raise ValueError('Dirección no válida.')
-        lines+=['','[Peer]','PublicKey = '+p.public_key,'PresharedKey = '+decrypt(p.encrypted_preshared_key),'AllowedIPs = '+p.address+'/32']
-    secret_path=Path('/etc/wireguard/.soc-runtime.conf')
-    fd=os.open(secret_path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
-    with os.fdopen(fd,'w') as stream: stream.write('\n'.join(lines)+'\n')
-    try:
-        subprocess.run(['wg','syncconf','wg-soc',str(secret_path)],check=True,capture_output=True,timeout=15)
-    finally: secret_path.unlink(missing_ok=True)
-    for p in peers:
-        subprocess.run(['ip','route','replace',p.address+'/32','dev','wg-soc'],check=True,capture_output=True,timeout=5)
-    for p in VpnPeer.objects.exclude(pk__in=[p.pk for p in peers]):
-        subprocess.run(['ip','route','del',p.address+'/32','dev','wg-soc'],capture_output=True,timeout=5)
-    # Validate rules before replacing only our own nft table. Never change existing perimeter rules.
-    rules='''table inet soc_wg {
-      chain input { type filter hook input priority -10; policy accept;
-        iifname "wg-soc" ip daddr 10.255.251.1 udp dport {PORT} accept
-        iifname "wg-soc" ip daddr 10.255.251.1 icmp type echo-request accept{DNS}
-        iifname "wg-soc" drop
-      }
-      chain forward { type filter hook forward priority -10; policy accept;
-        iifname "wg-soc" drop
-        oifname "wg-soc" drop
-      }
-    }'''.replace('{PORT}',str(PORT)).replace('{DNS}',dns_rules())
-    exists=subprocess.run(['nft','list','table','inet','soc_wg'],capture_output=True,timeout=5).returncode==0
-    script=('delete table inet soc_wg\n' if exists else '')+rules
-    subprocess.run(['nft','--check','-f','-'],input=script,text=True,check=True,capture_output=True,timeout=5)
-    subprocess.run(['nft','-f','-'],input=script,text=True,check=True,capture_output=True,timeout=5)
-    result=subprocess.run(['wg','show','wg-soc','latest-handshakes'],check=True,capture_output=True,text=True,timeout=5)
-    times={line.split()[0]:int(line.split()[1]) for line in result.stdout.splitlines()}
-    transfers=subprocess.run(['wg','show','wg-soc','transfer'],check=True,capture_output=True,text=True,timeout=5)
-    totals={line.split()[0]:(int(line.split()[1]),int(line.split()[2])) for line in transfers.stdout.splitlines()}
+    if wazuh_node.enabled():
+        measured=wazuh_node.vpn_measurement()
+        if measured is None:
+            raise ValueError('La VM de Wazuh no ha informado de la VPN de sedes; el estado de los pares no cambia.')
+        times,totals,sampled_at=measured
+    else:
+        removed=list(VpnPeer.objects.exclude(pk__in=[p.pk for p in peers]).values_list('address',flat=True))
+        vpn_sistema.apply([(p.public_key,decrypt(p.encrypted_preshared_key),p.address) for p in peers],PORT,dns_peer_addresses(),removed)
+        times,totals=vpn_sistema.read_status()
+        sampled_at=timezone.now()
+    record_status(peers,times,totals,sampled_at)
+
+def record_status(peers,times,totals,sampled_at):
+    """Estado de cada par a partir de una medida de `wg show` tomada en `sampled_at`. Una medida ya registrada no
+    se vuelve a aplicar: repetirla daría deltas de tráfico 0 que parecerían una sede sin logs."""
     from datetime import datetime,timezone as utc
+    from django.utils.dateparse import parse_datetime
     for p in peers:
+        p.refresh_from_db(fields=['transport'])
+        try:previous=parse_datetime(p.transport.get('sampled_at',''))
+        except (ValueError,TypeError):previous=None
+        if previous and previous>=sampled_at:continue
         stamp=times.get(p.public_key,0)
         p.handshake_at=datetime.fromtimestamp(stamp,utc.utc) if stamp else None
-        p.status='connected' if stamp and 0<=(timezone.now()-p.handshake_at).total_seconds()<180 else 'waiting'
-        p.refresh_from_db(fields=['transport'])
+        p.status='connected' if stamp and 0<=(sampled_at-p.handshake_at).total_seconds()<180 else 'waiting'
         rx,tx=totals.get(p.public_key,(0,0))
-        p.transport=transfer_sample(p.transport,rx,tx,timezone.now())
+        p.transport=transfer_sample(p.transport,rx,tx,sampled_at)
         p.save(update_fields=['handshake_at','status','transport'])
     VpnPeer.objects.filter(enabled=False).update(status='prepared',handshake_at=None)
     VpnPeer.objects.filter(Q(site__active=False)|Q(site__client__active=False)).update(status='paused',handshake_at=None)
     state,_=WorkerState.objects.get_or_create(name='vpn')
     state.last_success_at=timezone.now(); state.error=''; state.save()
 
+def dns_peer_addresses():
+    from .dns_resolver import dns_peers
+    return [p for p in dns_peers() if ipaddress.ip_address(p) in NETWORK and p!=SERVER]
+
 def dns_rules():
     """DNS del SOC: solo las sedes de clientes que lo tienen activado (core.dns_resolver). Sin ninguna, nada cambia."""
-    from .dns_resolver import dns_peers
-    peers=[p for p in dns_peers() if ipaddress.ip_address(p) in NETWORK and p!=SERVER]
-    if not peers: return ''
-    addresses=', '.join(peers)
-    return ''.join('\n        iifname "wg-soc" ip saddr { '+addresses+' } ip daddr 10.255.251.1 '+proto+' dport 53 accept' for proto in ('udp','tcp'))
+    from .vpn_sistema import dns_rules as rules
+    return rules(dns_peer_addresses())
 
 def record_log_transport(device,source,stamp,now):
     if not device.active or device.integration=='paused':return

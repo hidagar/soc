@@ -2,7 +2,8 @@
 # Lo instala deploy/wazuh5/nodo/preparar_portal.sh en /etc/nginx/sites-available/soc-nodo, con las IP sustituidas.
 # - Solo escucha en la IP privada del portal y solo admite la IP privada de la VM de Wazuh.
 # - TLS con la CA privada del canal (nodo-ca) y certificado de cliente obligatorio: el de la VM de Wazuh.
-# - Solo dos rutas: GET /nodo/estado/ y POST /nodo/informe/. El portal además exige el token del servicio.
+# - Solo tres rutas: GET /nodo/estado/, GET /nodo/dns/<zona>/ (listas del DNS del SOC, comprobadas con el resumen
+#   firmado) y POST /nodo/informe/. El portal además exige el token del servicio.
 # El servidor público del portal responde 404 en /nodo/ (install.sh).
 server {
     listen __IP_PORTAL__:8443 ssl;
@@ -38,6 +39,17 @@ server {
         proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Cookie "";
         proxy_read_timeout 30s;
+    }
+
+    location ~ ^/nodo/dns/soc-c[0-9]+/$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Cookie "";
+        proxy_read_timeout 60s;
     }
 
     location / {

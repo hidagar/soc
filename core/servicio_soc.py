@@ -20,7 +20,9 @@ credenciales del canal. Se ejecuta con `python -m core.servicio_soc` (unidad `de
 """
 import base64
 import binascii
+import hashlib
 import ipaddress
+import re
 import json
 import os
 import ssl
@@ -31,8 +33,15 @@ import urllib.request
 from pathlib import Path
 
 FORMAT = 1
-ACTIONS = ('emisores',)  # lista cerrada, en orden de aplicación
+ACTIONS = ('emisores', 'vpn', 'dns')  # lista cerrada, en orden de aplicación
 MAX_STATE = 4 * 1024 * 1024
+MAX_PEERS = 1000
+MAX_ZONES = 500
+MAX_DOMAINS = 250_000  # el máximo de una lista DNS de Q-Feeds (qfeeds_distribution.DNS_MAX)
+MAX_ZONE_BYTES = 32 * 1024 * 1024
+EMPTY_SHA256 = hashlib.sha256(b'').hexdigest()
+DNS_HISTORY_DAYS = 35
+TIME_ZONE = re.compile(r'[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}|UTC')
 MAX_AGE_MS = 10 * 60 * 1000  # un estado más viejo no se aplica (copia repetida o reloj desfasado)
 MAX_SKEW_MS = 2 * 60 * 1000
 MAX_SOURCES = 4096
@@ -42,6 +51,10 @@ GENERIC_ERROR = 'La acción no terminó; revisar el diario del servicio del SOC 
 
 class Rejected(ValueError):
     """El estado deseado no se aplica. El mensaje es apto para el informe."""
+
+
+class ServiceError(RuntimeError):
+    """Una acción no terminó por un motivo conocido. El mensaje es nuestro, nunca la salida de un comando."""
 
 
 def _text(value, limit=MESSAGE):
@@ -75,7 +88,153 @@ def _check_emisores(spec):
     return {'ips': _sources(spec['ips']), 'puerto': _int(spec['puerto'], 1, 65535)}
 
 
-SCHEMAS = {'emisores': _check_emisores}
+def _addresses(values, limit=MAX_PEERS):
+    from . import vpn_sistema
+    if not isinstance(values, list) or len(values) > limit or not all(vpn_sistema.valid_address(v) for v in values):
+        raise Rejected('Lista de direcciones de la VPN no válida.')
+    return [str(ipaddress.ip_address(v)) for v in values]
+
+
+def _check_vpn(spec):
+    from . import vpn_sistema
+    if not isinstance(spec, dict) or set(spec) != {'pares', 'retiradas', 'dns', 'puerto'}:
+        raise Rejected('Acción vpn mal formada.')
+    peers = spec['pares']
+    if not isinstance(peers, list) or len(peers) > MAX_PEERS:
+        raise Rejected('Acción vpn mal formada.')
+    clean = []
+    for peer in peers:
+        if not isinstance(peer, dict) or set(peer) != {'clave', 'psk', 'direccion'}:
+            raise Rejected('Par de la VPN mal formado.')
+        if not vpn_sistema.valid_key(peer['clave']) or not vpn_sistema.valid_key(peer['psk']) \
+                or not vpn_sistema.valid_address(peer['direccion']):
+            raise Rejected('Par de la VPN con clave o dirección no válida.')
+        clean.append({'clave': peer['clave'], 'psk': peer['psk'], 'direccion': str(ipaddress.ip_address(peer['direccion']))})
+    if len({p['clave'] for p in clean}) != len(clean) or len({p['direccion'] for p in clean}) != len(clean):
+        raise Rejected('Pares de la VPN repetidos.')
+    dns = _addresses(spec['dns'])
+    if not set(dns) <= {p['direccion'] for p in clean}:
+        raise Rejected('El DNS se abre a una dirección sin par de la VPN.')
+    return {'pares': clean, 'retiradas': _addresses(spec['retiradas'], 4 * MAX_PEERS), 'dns': dns,
+            'puerto': _int(spec['puerto'], 1, 65535)}
+
+
+def _sha256(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value):
+        raise Rejected('Resumen no válido.')
+    return value
+
+
+def _check_dns(spec):
+    from . import dns_sistema
+    if not isinstance(spec, dict) or set(spec) != {'zonas', 'zona_horaria'}:
+        raise Rejected('Acción dns mal formada.')
+    if not isinstance(spec['zona_horaria'], str) or not TIME_ZONE.fullmatch(spec['zona_horaria']):
+        raise Rejected('Zona horaria no válida.')
+    zones = spec['zonas']
+    if not isinstance(zones, list) or len(zones) > MAX_ZONES:
+        raise Rejected('Acción dns mal formada.')
+    clean = []
+    for zone in zones:
+        if not isinstance(zone, dict) or set(zone) != {'zona', 'sedes', 'sha256', 'dominios'} \
+                or not isinstance(zone['zona'], str) or not dns_sistema.ZONE_NAME.fullmatch(zone['zona']):
+            raise Rejected('Zona del DNS mal formada.')
+        sites = _addresses(zone['sedes'])
+        if not sites:
+            raise Rejected('Zona del DNS sin sedes.')
+        clean.append({'zona': zone['zona'], 'sedes': sites, 'sha256': _sha256(zone['sha256']),
+                      'dominios': _int(zone['dominios'], 0, MAX_DOMAINS)})
+    if len({z['zona'] for z in clean}) != len(clean):
+        raise Rejected('Zonas del DNS repetidas.')
+    return {'zonas': clean, 'zona_horaria': spec['zona_horaria']}
+
+
+SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns}
+
+
+def _bool_or_none(value):
+    if value is not None and not isinstance(value, bool):
+        raise Rejected('Valor no válido.')
+    return value
+
+
+def _zone_map(value, check, limit=MAX_ZONES):
+    from . import dns_sistema
+    if not isinstance(value, dict) or len(value) > limit:
+        raise Rejected('Valor no válido.')
+    for key in value:
+        if not isinstance(key, str) or not dns_sistema.ZONE_NAME.fullmatch(key):
+            raise Rejected('Zona no válida.')
+    return {key: check(item) for key, item in value.items()}
+
+
+def _days(value):
+    if not isinstance(value, dict) or len(value) > DNS_HISTORY_DAYS + 2:
+        raise Rejected('Recuento no válido.')
+    for day in value:
+        if not isinstance(day, str) or not re.fullmatch(r'20[0-9]{2}-[01][0-9]-[0-3][0-9]', day):
+            raise Rejected('Día no válido.')
+    return {day: _int(n, 0, 10 ** 9) for day, n in value.items()}
+
+
+def _peer_counters(value):
+    if not isinstance(value, list) or len(value) != 3:
+        raise Rejected('Medida de la VPN no válida.')
+    return [_int(n, 0, 2 ** 62) for n in value]
+
+
+RESULT_FIELDS = {
+    'emisores': {'ips': _sources},
+    'vpn': {'clave_servidor': lambda v: _server_public_key(v),
+            'medido_ms': lambda v: _int(v, 0, 2 ** 53),
+            'pares': lambda v: _peer_map(v)},
+    'dns': {'configurado': lambda v: v if isinstance(v, bool) else _fail(),
+            'unbound': _bool_or_none,
+            'zonas_cargadas': lambda v: None if v is None else _zone_list(v),
+            'dominios': lambda v: _zone_map(v, lambda n: _int(n, 0, MAX_DOMAINS)),
+            'recuentos': lambda v: _zone_map(v, _days),
+            'ultimo_bloqueo_ms': lambda v: _zone_map(v, lambda n: _int(n, 0, 2 ** 53)),
+            'formato_desconocido': lambda v: _int(v, 0, 10 ** 9),
+            'error_diario': lambda v: v if isinstance(v, bool) else _fail(),
+            'aplicado_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53)},
+}
+
+
+def _fail():
+    raise Rejected('Valor no válido.')
+
+
+def _server_public_key(value):
+    from . import vpn_sistema
+    return value if vpn_sistema.valid_key(value) else _fail()
+
+
+def _peer_map(value):
+    from . import vpn_sistema
+    if not isinstance(value, dict) or len(value) > MAX_PEERS or not all(vpn_sistema.valid_key(k) for k in value):
+        raise Rejected('Medida de la VPN no válida.')
+    return {key: _peer_counters(item) for key, item in value.items()}
+
+
+def _zone_list(value):
+    from . import dns_sistema
+    if not isinstance(value, list) or len(value) > MAX_ZONES or \
+            not all(isinstance(v, str) and dns_sistema.ZONE_NAME.fullmatch(v) for v in value):
+        raise Rejected('Zonas no válidas.')
+    return list(value)
+
+
+def check_result(name, item):
+    """Resultado de una acción, validado campo a campo (lo usa el portal al recibir el informe). Si no, `Rejected`."""
+    fields = RESULT_FIELDS.get(name)
+    if fields is None or not isinstance(item, dict) or not isinstance(item.get('ok'), bool) \
+            or not isinstance(item.get('mensaje'), str) or set(item) - {'ok', 'mensaje', *fields}:
+        raise Rejected('Resultado mal formado.')
+    clean = {'ok': item['ok'], 'mensaje': _text(item['mensaje'])}
+    for key, check in fields.items():
+        if key in item:
+            clean[key] = check(item[key])
+    return clean
 
 
 def verify(raw, public_key):
@@ -120,27 +279,147 @@ def validate(document, last_issued_ms=None, now_ms=None):
     return {'emitido_ms': issued, 'acciones': {name: SCHEMAS[name](actions[name]) for name in ACTIONS if name in actions}}
 
 
-def _emisores(spec):
+class Context:
+    """Lo que necesita una acción además de su parte del estado: el canal (zonas del DNS) y el directorio de estado."""
+
+    def __init__(self, channel=None, state_dir=None, now_ms=None):
+        self.channel, self.state_dir = channel, Path(state_dir) if state_dir else None
+        self.now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+
+
+def _emisores(spec, context):
     from . import wazuh5_syslog
     ips = wazuh5_syslog.apply(spec['ips'], spec['puerto'])
     return {'ok': True, 'mensaje': f'rsyslog admite {len(ips)} emisores.', 'ips': ips}
 
 
-HANDLERS = {'emisores': _emisores}
+def _vpn(spec, context):
+    """Pares y reglas de la VPN de sedes; devuelve la clave pública del servidor y lo que mide `wg show`."""
+    import subprocess
+    from . import vpn_sistema
+    try:
+        key = vpn_sistema.server_key()
+    except (OSError, ValueError):
+        raise ServiceError('Falta o no es válida la clave del servidor WireGuard (/etc/wireguard/wg-soc.key).') from None
+    try:
+        vpn_sistema.apply([(p['clave'], p['psk'], p['direccion']) for p in spec['pares']], spec['puerto'], spec['dns'],
+                          spec['retiradas'])
+    except (OSError, subprocess.SubprocessError):
+        raise ServiceError('WireGuard o nft no aceptaron la configuración de la VPN de sedes; revisar la interfaz wg-soc.') from None
+    try:
+        times, totals = vpn_sistema.read_status()
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        raise ServiceError('VPN aplicada, pero no se pudo leer su estado con wg show.') from None
+    measured = int(time.time() * 1000)
+    wanted = [p['clave'] for p in spec['pares']]
+    return {'ok': True, 'mensaje': f'{len(wanted)} pares de la VPN aplicados.', 'clave_servidor': vpn_sistema.public_key(key),
+            'medido_ms': measured, 'pares': {k: [times.get(k, 0), *totals.get(k, (0, 0))] for k in wanted}}
 
 
-def apply(state, handlers=None):
+def _zone_domains(zone, context):
+    """Dominios de una zona, comprobados contra el resumen firmado. Se guardan para no descargarlos cada minuto."""
+    from . import dns_sistema
+    if zone['sha256'] == EMPTY_SHA256:
+        return []
+    cache = context.state_dir / 'zonas' / f"{zone['zona']}.txt"
+    raw = cache.read_bytes() if cache.exists() else b''
+    if hashlib.sha256(raw).hexdigest() != zone['sha256']:
+        raw = context.channel.zone(zone['zona'])
+        if hashlib.sha256(raw).hexdigest() != zone['sha256']:
+            raise ServiceError('La lista de dominios recibida no coincide con el estado firmado; no se aplica el DNS.')
+        cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        temp = cache.with_name('.' + cache.name + '.tmp')
+        temp.write_bytes(raw)
+        os.replace(temp, cache)
+    domains = raw.decode('utf-8').split('\n') if raw else []
+    if len(domains) != zone['dominios'] or not all(dns_sistema.DOMAIN.fullmatch(d) for d in domains):
+        raise ServiceError('La lista de dominios de una zona no es válida; no se aplica el DNS.')
+    return domains
+
+
+def _dns_day(now_ms, zone_name):
+    from datetime import datetime, timezone
+    try:
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo(zone_name)
+    except (ImportError, KeyError, ValueError, OSError):
+        zone = timezone.utc
+    return datetime.fromtimestamp(now_ms / 1000, zone).date()
+
+
+def _dns(spec, context):
+    """Zonas RPZ y acceso de las sedes en Unbound, y recuento de lo bloqueado con un cursor propio (invariante 5).
+
+    Los recuentos se informan como totales por día, no como incrementos: repetir un informe no infla nada.
+    """
+    import subprocess
+    from datetime import timedelta
+    from . import dns_sistema
+    if not dns_sistema.configured():
+        return {'ok': True, 'configurado': False,
+                'mensaje': 'DNS del SOC sin instalar en esta VM (deploy/configurar_dns_soc.sh).'}
+    entries, zones, digest = [], {}, hashlib.sha256()
+    for zone in spec['zonas']:
+        path = dns_sistema.ZONE_DIR / f"{zone['zona']}.rpz"  # se lee al llamar: las pruebas lo cambian
+        zones[path] = dns_sistema.zone_text(zone['zona'], _zone_domains(zone, context))
+        entries.append((zone['zona'], zone['sedes'], path))
+        digest.update(f"{zone['zona']} {' '.join(zone['sedes'])} {zone['sha256']}\n".encode())
+    conf = dns_sistema.conf_text(entries)
+    applied = _read_json(context.state_dir / 'dns.json')
+    result = {'ok': True, 'configurado': True, 'aplicado_ms': applied.get('aplicado_ms')}
+    if digest.hexdigest() != applied.get('digest') or not (dns_sistema.CONF_DIR / dns_sistema.OWN).exists():
+        try:
+            dns_sistema.apply(conf, zones)
+        except (OSError, subprocess.SubprocessError):
+            result.update(ok=False, mensaje='Unbound no aceptó la configuración del SOC; se mantiene la anterior.')
+        else:
+            applied.update(digest=digest.hexdigest(), aplicado_ms=context.now_ms)
+            result['aplicado_ms'] = context.now_ms
+    result['unbound'], result['zonas_cargadas'] = dns_sistema.unbound_health(zones)
+    result['dominios'] = {zone['zona']: zone['dominios'] for zone in spec['zonas']}
+    names = [zone['zona'] for zone in spec['zonas']]
+    counts = applied.get('recuentos') or {}
+    last_block = applied.get('ultimo_bloqueo_ms') or {}
+    try:
+        lines, cursor = dns_sistema.read_journal(applied.get('cursor'))
+    except (OSError, subprocess.SubprocessError):
+        result['error_diario'] = True  # el cursor no se mueve: se reanuda desde el mismo punto
+    else:
+        found = dns_sistema.count_blocked(lines, names)
+        result['formato_desconocido'] = found.pop('_rpz_other')
+        day = _dns_day(context.now_ms, spec['zona_horaria'])
+        for name, blocked in found.items():
+            if blocked:
+                days = counts.setdefault(name, {})
+                days[day.isoformat()] = days.get(day.isoformat(), 0) + blocked
+                last_block[name] = context.now_ms
+        cutoff = (day - timedelta(days=DNS_HISTORY_DAYS)).isoformat()
+        counts = {name: {d: n for d, n in days.items() if d >= cutoff} for name, days in counts.items() if name in names}
+        applied.update(cursor=cursor, recuentos=counts, ultimo_bloqueo_ms={k: v for k, v in last_block.items() if k in names})
+        result['error_diario'] = False
+    _write_json(context.state_dir / 'dns.json', applied)
+    result['recuentos'] = {name: days for name, days in counts.items() if name in names and days}
+    result['ultimo_bloqueo_ms'] = {k: v for k, v in last_block.items() if k in names}
+    result['mensaje'] = result.get('mensaje') or f'{len(names)} zonas del DNS del SOC.'
+    return result
+
+
+HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns}
+
+
+def apply(state, handlers=None, context=None):
     """Aplica cada acción por separado: un fallo no impide las demás. Devuelve {acción: resultado}."""
     handlers = handlers or HANDLERS
+    context = context or Context()
     results = {}
     for name in ACTIONS:
         if name not in state['acciones']:
             continue
         try:
-            results[name] = handlers[name](state['acciones'][name])
+            results[name] = handlers[name](state['acciones'][name], context)
         except Exception as exc:  # cualquier fallo es un «no aplicado», nunca un éxito
             from . import wazuh5_syslog
-            known = isinstance(exc, (wazuh5_syslog.ApplyError, Rejected))
+            known = isinstance(exc, (wazuh5_syslog.ApplyError, Rejected, ServiceError))
             results[name] = {'ok': False, 'mensaje': _text(exc) if known else GENERIC_ERROR}
             print(f'{name}: {results[name]["mensaje"]} ({type(exc).__name__})', file=sys.stderr)
     return results
@@ -172,19 +451,26 @@ class Channel:
         self.base = config.portal
         self.token = Path(config.token_file).read_text(encoding='utf-8').strip()
 
-    def _call(self, path, body=None):
+    def _call(self, path, body=None, limit=MAX_STATE):
         headers = {'Authorization': 'Bearer ' + self.token, 'Accept': 'application/json'}
         if body is not None:
             headers['Content-Type'] = 'application/json'
         request = urllib.request.Request(self.base + path, data=body, headers=headers, method='POST' if body is not None else 'GET')
         with self.opener.open(request, timeout=30) as response:
-            return response.read(MAX_STATE + 1)
+            data = response.read(limit + 1)
+        if len(data) > limit:
+            raise ServiceError('Respuesta del portal demasiado grande.')
+        return data
 
     def state(self):
         return self._call('/nodo/estado/')
 
     def report(self, payload):
         self._call('/nodo/informe/', json.dumps(payload, separators=(',', ':')).encode('utf-8'))
+
+    def zone(self, name):
+        """Lista de dominios de una zona del DNS (texto, un dominio por línea). Se comprueba contra el estado firmado."""
+        return self._call(f'/nodo/dns/{name}/', limit=MAX_ZONE_BYTES)
 
 
 def _load_public_key(path):
@@ -216,7 +502,7 @@ def run_once(config, channel, public_key, now_ms=None, handlers=None):
     last = _read_json(config.state_dir / 'aplicado.json')
     try:
         raw = channel.state()
-    except (OSError, urllib.error.URLError, ssl.SSLError) as exc:
+    except (OSError, urllib.error.URLError, ssl.SSLError, ServiceError) as exc:
         # Un 401 o un 429 no es «sin respuesta»: es el token o el certificado de esta VM.
         message = (f'El portal rechazó la petición (HTTP {exc.code}); se conserva lo último aplicado.'
                    if isinstance(exc, urllib.error.HTTPError) and exc.code in (401, 403, 429)
@@ -232,11 +518,11 @@ def run_once(config, channel, public_key, now_ms=None, handlers=None):
         print('Estado deseado rechazado: ' + report['rechazo'], file=sys.stderr)
     else:
         report['emitido_ms'] = state['emitido_ms']
-        report['acciones'] = apply(state, handlers)
+        report['acciones'] = apply(state, handlers, Context(channel, config.state_dir, now_ms))
         _write_json(config.state_dir / 'aplicado.json', {'emitido_ms': state['emitido_ms'], 'acciones': report['acciones']})
     try:
         channel.report(report)
-    except (OSError, urllib.error.URLError, ssl.SSLError) as exc:
+    except (OSError, urllib.error.URLError, ssl.SSLError, ServiceError) as exc:
         _write_json(config.state_dir / 'ultimo-error.json', {'error': 'No se pudo enviar el informe al portal.',
                                                              'tipo': type(exc).__name__, 'momento_ms': int(time.time() * 1000)})
         raise SystemExit('No se pudo enviar el informe al portal.') from None

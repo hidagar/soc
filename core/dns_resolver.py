@@ -18,24 +18,21 @@ Pensado para Grandstream GCC (sin listas por URL ni escritura por API), sirve pa
 Sin `deploy/configurar_dns_soc.sh` (Unbound instalado y la configuración base del SOC) el trabajo no hace nada.
 """
 import hashlib
-import os
 import subprocess
 from datetime import timedelta
-from pathlib import Path
 
 from django.db import transaction
 from django.utils import timezone
 
+from . import dns_sistema
+from .dns_sistema import ADDRESS, BASE, OWN, conf_text, count_blocked, read_journal, unbound_health, zone_text  # noqa: F401
 from .models import BlocklistFeed, VpnPeer, WorkerState
 
-ADDRESS = '10.255.251.1'
-CONF_DIR = Path(os.environ.get('SOC_DNS_CONF_DIR', '/etc/unbound/unbound.conf.d'))
-ZONE_DIR = Path(os.environ.get('SOC_DNS_ZONE_DIR', '/var/lib/unbound/soc'))
-BASE = 'soc-base.conf'  # la escribe deploy/configurar_dns_soc.sh: interfaz, controles de acceso y registro
-OWN = 'soc-qfeeds.conf'
+# Las pruebas los cambian aquí; `apply` los pasa a dns_sistema.
+CONF_DIR = dns_sistema.CONF_DIR
+ZONE_DIR = dns_sistema.ZONE_DIR
 STATE = 'dns-resolver'
 HISTORY_DAYS = 35
-TTL = 300
 
 
 def zone_name(feed):
@@ -63,28 +60,6 @@ def dns_peers():
     return sorted({address for _, peers, _ in served() for address in peers})
 
 
-def zone_text(name, domains):
-    """Zona RPZ: cada dominio de la lista responde NXDOMAIN (`CNAME .`). Nombres relativos al origen de la zona."""
-    lines = [f'$ORIGIN {name}.', f'$TTL {TTL}', f'@ IN SOA localhost. soc.localhost. 1 3600 600 86400 {TTL}', '@ IN NS localhost.']
-    lines += [f'{domain} CNAME .' for domain in domains]
-    return '\n'.join(lines) + '\n'
-
-
-def conf_text(entries):
-    """Configuración propia del SOC para Unbound: etiqueta por cliente, acceso de sus sedes y su zona RPZ."""
-    if not entries:
-        return '# DNS del SOC: ningún cliente activado. Lo genera operate_soc dns; no editar a mano.\n'
-    tags = ' '.join(name for name, _, _ in entries)
-    lines = ['# DNS del SOC. Lo genera operate_soc dns; no editar a mano.', 'server:', f'    define-tag: "{tags}"']
-    for name, peers, _ in entries:
-        for address in peers:
-            lines += [f'    access-control: {address}/32 allow', f'    access-control-tag: {address}/32 "{name}"']
-    for name, _, path in entries:
-        lines += ['', 'rpz:', f'    name: {name}', f'    zonefile: {path}', f'    tags: "{name}"', '    rpz-log: yes',
-                  f'    rpz-log-name: "{name}"']
-    return '\n'.join(lines) + '\n'
-
-
 def desired():
     """(configuración, {archivo de zona: contenido}) a partir de las listas actuales."""
     from .qfeeds_distribution import servable_dns
@@ -103,82 +78,8 @@ def _digest(conf, zones):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
-def _run(args, timeout=60, **kwargs):
-    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout, **kwargs)
-
-
-def _write(path, text):
-    tmp = path.with_name(path.name + '.tmp')
-    tmp.write_text(text)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
-
-
 def apply(conf, zones):
-    """Escribe zonas y configuración, las comprueba y recarga Unbound. Si la comprobación falla, restaura."""
-    ZONE_DIR.mkdir(parents=True, exist_ok=True)
-    own = CONF_DIR / OWN
-    previous = {path: path.read_text() for path in [own, *ZONE_DIR.glob('soc-c*.rpz')] if path.exists()}
-    try:
-        for path, text in zones.items():
-            _write(path, text)
-        _write(own, conf)
-        _run(['unbound-checkconf'])
-    except (OSError, subprocess.SubprocessError):
-        for path in [own, *zones]:
-            if path in previous:
-                _write(path, previous[path])
-            else:
-                path.unlink(missing_ok=True)
-        raise
-    for path in ZONE_DIR.glob('soc-c*.rpz'):
-        if path not in zones:
-            path.unlink(missing_ok=True)  # cliente desactivado: su zona ya no está en la configuración
-    _run(['unbound-control', 'reload'])
-
-
-def count_blocked(lines, names):
-    """Consultas bloqueadas por zona en líneas del diario de Unbound (`rpz: applied [soc-cN] …`).
-
-    `_rpz_other` cuenta líneas de RPZ que no encajan con ese formato: si hay bloqueos que no se reconocen,
-    el formato del diario no es el esperado y la página del cliente lo avisa (no se inventa un cero).
-    """
-    counts = {name: 0 for name in names}
-    other = 0
-    for line in lines:
-        if 'rpz:' not in line:
-            continue
-        if 'rpz: applied' in line and any(f'[{name}]' in line for name in names):
-            counts[next(name for name in names if f'[{name}]' in line)] += 1
-        elif 'soc-c' in line:
-            other += 1
-    counts['_rpz_other'] = other
-    return counts
-
-
-def unbound_health(zones):
-    """(Unbound responde, zonas RPZ cargadas o None si no se pueden listar) con comandos fijos de unbound-control."""
-    try:
-        _run(['unbound-control', 'status'], timeout=15)
-    except (OSError, subprocess.SubprocessError):
-        return False, None
-    try:
-        output = _run(['unbound-control', 'list_auth_zones'], timeout=15).stdout
-    except (OSError, subprocess.SubprocessError):
-        return True, None
-    loaded = sorted({line.split()[0].rstrip('.') for line in output.splitlines() if line.strip().startswith('soc-c')})
-    return True, loaded
-
-
-def read_journal(cursor):
-    """(líneas, cursor nuevo) del diario de Unbound desde el cursor. Excepción si la lectura no termina."""
-    args = ['journalctl', '-u', 'unbound', '-o', 'cat', '--no-pager', '-q', '--show-cursor']
-    args += ['--after-cursor', cursor] if cursor else ['--since', '-15min']
-    output = _run(args, timeout=120).stdout.splitlines()
-    new = cursor
-    if output and output[-1].startswith('-- cursor: '):
-        new = output.pop()[len('-- cursor: '):].strip()
-    return output, new
+    return dns_sistema.apply(conf, zones, CONF_DIR, ZONE_DIR)
 
 
 def record(counts, now):
@@ -199,9 +100,103 @@ def record(counts, now):
             WorkerState.objects.filter(name=name).update(details=details)
 
 
+ZONES_STATE = 'dns-resolver:zonas'  # con Wazuh en otra VM (M23): resumen de las listas publicadas
+ZONE_ROW = 'dns-resolver:zona:'  # + nombre de la zona: su lista de dominios, para /nodo/dns/<zona>/
+
+
+def _save(name, details):
+    with transaction.atomic():
+        WorkerState.reserve(name)
+        WorkerState.objects.filter(name=name).update(details=details)
+
+
+def publish_zones(now):
+    """Con Wazuh en otra VM: calcula la lista de dominios de cada cliente con DNS del SOC en marcha y la deja para que
+    la descargue el servicio del SOC. Es lo pesado (hasta 250 000 dominios); el resto del estado es al momento."""
+    from .qfeeds_distribution import servable_dns
+    summary = {}
+    for feed, _, live in served():
+        if not live:
+            continue
+        name = zone_name(feed)
+        domains = [d for d in servable_dns(feed) if dns_sistema.DOMAIN.fullmatch(d)]  # lo que la VM admitirá
+        text = '\n'.join(domains)
+        summary[name] = {'sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(), 'dominios': len(domains)}
+        _save(ZONE_ROW + name, {'sha256': summary[name]['sha256'], 'texto': text})
+    WorkerState.objects.filter(name__startswith=ZONE_ROW).exclude(name__in=[ZONE_ROW + n for n in summary]).delete()
+    _save(ZONES_STATE, {'zonas': summary, 'calculado': now.isoformat()})
+    return summary
+
+
+def published_zones():
+    row = WorkerState.objects.filter(name=ZONES_STATE).first()
+    return (row.details.get('zonas') or {}) if row else {}
+
+
+def zone_text_published(name):
+    row = WorkerState.objects.filter(name=ZONE_ROW + name).first()
+    return row.details.get('texto', '') if row else None
+
+
+def record_totals(client_id, days, last_block_ms, now):
+    """Totales por día que informa la VM de Wazuh. Se guarda el mayor de lo guardado y lo informado: repetir un
+    informe no suma (invariante 6) y una VM que pierda su recuento no borra lo ya medido."""
+    from datetime import datetime, timezone as utc
+    name = f'{STATE}:{client_id}'
+    state = WorkerState.objects.filter(name=name).first()
+    details = dict(state.details) if state else {}
+    cutoff = (timezone.localtime(now).date() - timedelta(days=HISTORY_DAYS)).isoformat()
+    history = {d: v for d, v in (details.get('history') or {}).items() if d >= cutoff}
+    added = 0
+    for day, count in days.items():
+        if day >= cutoff and count > history.get(day, 0):
+            added += count - history.get(day, 0)
+            history[day] = count
+    details.update(history=history, checked_at=now.isoformat(), since=details.get('since') or now.isoformat(),
+                   total_queries=details.get('total_queries', 0) + added)
+    if last_block_ms:
+        stamp = datetime.fromtimestamp(last_block_ms / 1000, utc.utc).isoformat()
+        details['last_block_at'] = max(stamp, details.get('last_block_at') or '')
+    _save(name, details)
+
+
+def synchronize_remote(now):
+    """Con Wazuh en otra VM (M23): Unbound lo aplica el servicio del SOC de esa VM. Aquí se publican las listas y se
+    registra lo que dice su último informe; sin informe reciente, «sin dato» (nunca «Unbound responde»)."""
+    from . import wazuh_node
+    publish_zones(now)
+    details = status()
+    item = wazuh_node.result('dns', now)
+    details['checked_at'] = now.isoformat()
+    if item is None:
+        details.update(unbound_ok=None, loaded_zones=None,
+                       error='La VM de Wazuh no ha informado del DNS del SOC: sin dato hasta el siguiente informe.')
+    else:
+        from datetime import datetime, timezone as utc
+        details.update(configured=item.get('configurado', False), error='' if item['ok'] else item['mensaje'],
+                       unbound_ok=item.get('unbound'), loaded_zones=item.get('zonas_cargadas'),
+                       zone_domains=item.get('dominios') or {},
+                       journal_error='No se pudo leer el diario de Unbound en la VM de Wazuh; el recuento se reanudará '
+                                     'desde el mismo punto.' if item.get('error_diario') else '')
+        if item.get('aplicado_ms'):
+            details['applied_at'] = datetime.fromtimestamp(item['aplicado_ms'] / 1000, utc.utc).isoformat()
+        if item.get('formato_desconocido'):
+            details['format_warning'] = (f"{item['formato_desconocido']} línea(s) de bloqueo del SOC en el diario de Unbound con "
+                                         'un formato que no se reconoce: el recuento puede quedarse corto.')
+            details['format_warning_at'] = now.isoformat()
+        last_block = item.get('ultimo_bloqueo_ms') or {}
+        for name, days in (item.get('recuentos') or {}).items():
+            record_totals(int(name[len('soc-c'):]), days, last_block.get(name), now)
+    _save(STATE, details)
+    return details
+
+
 def synchronize(now=None):
     """Trabajo protegido: genera y aplica la configuración y cuenta lo bloqueado. Sin Unbound del SOC, nada."""
     now = now or timezone.now()
+    from . import wazuh_node
+    if wazuh_node.enabled():
+        return synchronize_remote(now)
     state = WorkerState.objects.filter(name=STATE).first()
     details = dict(state.details) if state else {}
     if not (CONF_DIR / BASE).exists():

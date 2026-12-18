@@ -213,7 +213,7 @@ class PortalChannelTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('no-store', response['Cache-Control'])
         state = servicio_soc.validate(servicio_soc.verify(response.content, self.key.public_key()))
-        self.assertEqual(state['acciones'], {'emisores': {'ips': ['198.51.100.10', '198.51.100.11'], 'puerto': 5514}})
+        self.assertEqual(state['acciones']['emisores'], {'ips': ['198.51.100.10', '198.51.100.11'], 'puerto': 5514})
 
     def test_reports_are_validated_and_kept_seven_days(self):
         for payload in ({'formato': 1, 'emitido_ms': 1, 'rechazo': '', 'acciones': {'ejecutar': {'ok': True, 'mensaje': ''}}},
@@ -244,7 +244,9 @@ class PortalChannelTests(TestCase):
             def report(self, payload):
                 test.assertEqual(test.post_report(payload).status_code, 200)
         config = servicio_soc.Config({'SOC_NODO_PORTAL_URL': 'https://10.20.0.10:8443', 'SOC_NODO_ESTADO_DIR': tempfile.mkdtemp()})
-        return servicio_soc.run_once(config, Channel(), self.key.public_key(), handlers={'emisores': handler})
+        quiet = {'vpn': lambda spec, context: {'ok': True, 'mensaje': 'vpn'},
+                 'dns': lambda spec, context: {'ok': True, 'mensaje': 'dns'}}
+        return servicio_soc.run_once(config, Channel(), self.key.public_key(), handlers={'emisores': handler, **quiet})
 
     def run_sync(self):
         with mock.patch('core.management.commands.sync_wazuh_sources.os.geteuid', return_value=0), \
@@ -261,7 +263,7 @@ class PortalChannelTests(TestCase):
             self.run_sync()
         self.assertFalse(ExportConfiguration.objects.filter(receiver_ready=True).exists())
         # El servicio solo confirma lo que rsyslog admite de verdad tras aplicar: aquí, una de las dos IP.
-        self.end_to_end(lambda spec: {'ok': True, 'mensaje': 'aplicado', 'ips': ['198.51.100.10']})
+        self.end_to_end(lambda spec, context: {'ok': True, 'mensaje': 'aplicado', 'ips': ['198.51.100.10']})
         self.run_sync()
         self.config.refresh_from_db()
         self.other.refresh_from_db()
@@ -269,7 +271,7 @@ class PortalChannelTests(TestCase):
         self.assertFalse(self.other.receiver_ready)
 
     def test_a_failed_rejected_or_old_report_confirms_nothing(self):
-        self.end_to_end(lambda spec: {'ok': False, 'mensaje': 'rsyslog no está activo'})
+        self.end_to_end(lambda spec, context: {'ok': False, 'mensaje': 'rsyslog no está activo'})
         with self.assertRaises(CommandError):
             self.run_sync()
         WazuhNodeReport.objects.create(ok=True, actions={'emisores': {'ok': True, 'mensaje': '', 'ips': ['198.51.100.10']}},
@@ -290,9 +292,9 @@ class PortalChannelTests(TestCase):
         WazuhNodeReport.objects.create(rejected='Estado deseado con firma no válida.')
         wazuh_node.health()
         self.assertIn('rechazó', OperationalIssue.objects.get(key=wazuh_node.HEALTH_KEY, active=True).title)
-        self.end_to_end(lambda spec: {'ok': False, 'mensaje': 'rsyslog no está activo'})
+        self.end_to_end(lambda spec, context: {'ok': False, 'mensaje': 'rsyslog no está activo'})
         wazuh_node.health()
         self.assertIn('rsyslog no está activo', OperationalIssue.objects.get(key=wazuh_node.HEALTH_KEY, active=True).details)
-        self.end_to_end(lambda spec: {'ok': True, 'mensaje': 'aplicado', 'ips': ['198.51.100.10']})
+        self.end_to_end(lambda spec, context: {'ok': True, 'mensaje': 'aplicado', 'ips': ['198.51.100.10']})
         wazuh_node.health()
         self.assertFalse(OperationalIssue.objects.filter(key=wazuh_node.HEALTH_KEY, active=True).exists())

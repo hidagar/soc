@@ -12,6 +12,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/srv/soc-portal/data /run /etc/wireguard
+# «-»: en la VM del portal con Wazuh en otra VM (M23) no hay WireGuard; solo se registra el informe del servicio del SOC.
+ReadWritePaths=/srv/soc-portal/data /run -/etc/wireguard
 UMask=0077
 TimeoutStartSec=300

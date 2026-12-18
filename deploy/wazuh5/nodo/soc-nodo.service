@@ -3,7 +3,7 @@
 # Sin Django ni base del portal: solo el código de /srv/soc-nodo, la clave pública de firma y las credenciales del canal.
 [Unit]
 Description=Centro SOC: aplica el estado deseado del portal en la VM de Wazuh
-After=network-online.target rsyslog.service wazuh-agent.service
+After=network-online.target rsyslog.service wazuh-agent.service wg-quick@wg-soc.service unbound.service
 Wants=network-online.target
 ConditionPathExists=/etc/soc-nodo/nodo.env
 
@@ -18,9 +18,11 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-# Solo lo que aplican las acciones de la lista cerrada (hoy, los emisores de rsyslog) y el estado del servicio.
-ReadWritePaths=/etc/rsyslog.d /var/lib/soc-nodo /run
+# Solo lo que aplican las acciones de la lista cerrada (emisores de rsyslog, VPN de sedes y DNS del SOC) y el estado
+# del servicio. «-»: la VPN y el DNS pueden no estar instalados todavía.
+ReadWritePaths=/etc/rsyslog.d /var/lib/soc-nodo /run -/etc/wireguard -/etc/unbound/unbound.conf.d -/var/lib/unbound/soc
 StateDirectory=soc-nodo
 StateDirectoryMode=0700
-UMask=0077
+# Unbound lee las zonas como su usuario: 0022 (como soc-dns). Los archivos con secretos se crean 0600 explícitamente.
+UMask=0022
 TimeoutStartSec=300

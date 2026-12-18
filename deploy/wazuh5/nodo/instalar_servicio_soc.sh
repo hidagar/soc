@@ -17,7 +17,7 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "$DIR/../../.." && pwd)
 CODIGO=/srv/soc-nodo
 CONF=/etc/soc-nodo
-MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py"
+MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py"
 MODO=${1:-}
 URL=${2:-}
 
@@ -40,6 +40,10 @@ for archivo in nodo.key nodo.crt token nodo.env; do [ -f "$CONF/$archivo" ] || a
 for archivo in portal-ca.pem portal-firma.pub; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo (copiarlo del portal)"; done
 for unidad in soc-nodo.service soc-nodo.timer; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
 systemctl is-enabled --quiet soc-nodo.timer 2>/dev/null || aviso "soc-nodo.timer no está activado"
+# La VPN de sedes y su DNS se traen de la máquina actual en el cambio (S.5): solo información.
+command -v wg >/dev/null || echo "  (información) falta wireguard-tools: la acción vpn fallará hasta instalarlo."
+[ -f /etc/wireguard/wg-soc.key ] || echo "  (información) falta /etc/wireguard/wg-soc.key: se copia de la máquina actual en el cambio (las sedes no cambian)."
+[ -f /etc/unbound/unbound.conf.d/soc-base.conf ] || echo "  (información) DNS del SOC sin instalar (deploy/configurar_dns_soc.sh --instalar en esta VM)."
 
 if [ "$MODO" = --comprobar ]; then
   [ "$pendiente" -eq 0 ] && echo "Todo preparado." || echo "Hay pasos pendientes (ver arriba)."

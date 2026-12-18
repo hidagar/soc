@@ -190,17 +190,34 @@ Probado en el laboratorio de Wazuh 5.0.0: con la instancia SSO y la seguridad ap
 
 ## Servicio del SOC en la VM de Wazuh
 
-Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones (hoy, los emisores de rsyslog) y devuelve un informe. El portal marca el receptor como listo solo con lo que confirma ese informe. En la VM de Wazuh no hay Django ni base del portal: solo tres módulos, la clave pública de firma y las credenciales del canal.
+Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones y devuelve un informe:
+- **Emisores de rsyslog.** El portal marca el receptor como listo solo con lo que confirma el informe.
+- **VPN de sedes.** Pares de WireGuard, rutas y la tabla nft `soc_wg`. El informe trae los handshakes y el tráfico, y el trabajo `soc-vpn` del portal los registra; una medida repetida no se vuelve a aplicar.
+- **DNS del SOC.** Acceso de las sedes y zonas RPZ en Unbound. Las listas de dominios no van en el estado: van su SHA-256 y su tamaño, el trabajo `soc-dns` del portal las publica cada 15 minutos y la VM las descarga de `/nodo/dns/<zona>/` solo cuando cambian, comprobándolas contra el estado firmado. Un freno o una lista detenida vacía la zona en el siguiente minuto. Los bloqueos se cuentan en la VM con su cursor y se informan como totales por día; el portal guarda el mayor, así que repetir no suma.
+
+En la VM de Wazuh no hay Django ni base del portal: solo cinco módulos, la clave pública de firma y las credenciales del canal.
 
 Preparación, como root y por este orden:
 1. **VM de Wazuh:** `apt install python3-cryptography` y `deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://IP_PRIVADA_PORTAL:8443`. Copia el código a `/srv/soc-nodo` y crea en `/etc/soc-nodo` (0700) el certificado de cliente de la VM, el token y `nodo.env`. Instala `soc-nodo.service` y su temporizador. Al final muestra lo que hay que llevar al portal: el certificado de cliente (público) y el SHA-256 del token. El token no sale de la VM.
-2. **Portal:** copiar ese certificado como `/etc/soc-portal/nodo-cliente.crt` y ejecutar `deploy/wazuh5/nodo/preparar_portal.sh --aplicar IP_PRIVADA_PORTAL IP_PRIVADA_WAZUH SHA256_DEL_TOKEN`. Crea la clave Ed25519 de firma y la CA privada del canal con el certificado del servidor privado. Instala el servidor privado de Nginx (`deploy/nginx/soc-nodo.conf.example`): puerto 8443 en la IP privada, solo la IP de la VM de Wazuh, certificado de cliente obligatorio y solo `GET /nodo/estado/` y `POST /nodo/informe/`. Añade la IP privada a `SOC_PORTAL_ALLOWED_HOSTS` y guarda `SOC_NODO_TOKEN_SHA256`. Si Nginx rechaza la configuración, retira el servidor privado.
+2. **Portal:** copiar ese certificado como `/etc/soc-portal/nodo-cliente.crt` y ejecutar `deploy/wazuh5/nodo/preparar_portal.sh --aplicar IP_PRIVADA_PORTAL IP_PRIVADA_WAZUH SHA256_DEL_TOKEN`. Crea la clave Ed25519 de firma y la CA privada del canal con el certificado del servidor privado. Instala el servidor privado de Nginx (`deploy/nginx/soc-nodo.conf.example`): puerto 8443 en la IP privada, solo la IP de la VM de Wazuh, certificado de cliente obligatorio y solo `GET /nodo/estado/`, `GET /nodo/dns/<zona>/` y `POST /nodo/informe/`. Añade la IP privada a `SOC_PORTAL_ALLOWED_HOSTS` y guarda `SOC_NODO_TOKEN_SHA256`. Si Nginx rechaza la configuración, retira el servidor privado. Instala también los trabajos del portal que leen el informe (`soc-wazuh-sources`, `soc-vpn` y `soc-dns`); sus temporizadores solo se activan con `SOC_WAZUH_REMOTO=1`, porque antes intentarían aplicar en esta máquina.
 3. **VM de Wazuh:** copiar del portal `nodo-ca.crt` como `/etc/soc-nodo/portal-ca.pem` y `nodo-firma.pub` como `/etc/soc-nodo/portal-firma.pub`, y repetir `instalar_servicio_soc.sh --aplicar`: activa el temporizador.
-4. **En el cambio (S.5):** `SOC_WAZUH_REMOTO=1` en `portal.env` y reiniciar el portal. Antes, el canal responde 404.
+4. **En el cambio (S.5):**
+   - **VPN:** copiar de la máquina actual a la VM de Wazuh la clave del servidor de la VPN (`/etc/wireguard/wg-soc.key`), con `wg-quick@wg-soc` y la IP 172.20.10.20. Así las sedes no cambian nada. Si la VM de Wazuh informa de otra clave pública que la del portal (`/usr/local/share/soc-portal/wg-soc.pub`), Salud avisa (`platform:wazuh-node-vpn-key`).
+   - **DNS:** `deploy/configurar_dns_soc.sh --instalar` en la VM de Wazuh.
+   - **Portal:** `SOC_WAZUH_REMOTO=1` en `portal.env`, reiniciar el portal y repetir `preparar_portal.sh --aplicar` para activar los temporizadores. Antes, el canal responde 404.
 
 Los dos scripts tienen `--comprobar` y nunca sustituyen claves, certificados ni el token existentes. Solo se copian entre máquinas archivos públicos y un resumen: la clave de firma, la de la CA y el token no salen de su VM. Diagnóstico en la VM de Wazuh: `journalctl -u soc-nodo.service` y `/var/lib/soc-nodo/` (último estado aplicado y último error, sin datos de clientes). En el portal: el aviso `platform:wazuh-node` de Salud del SOC.
 
-Probado en un ensayo local con los dos scripts, Nginx con certificado de cliente, el portal y el servicio aplicando rsyslog con `rsyslogd -N1` real. Sin certificado o con uno ajeno, Nginx responde 400. Con un token incorrecto, el portal responde 401. Con una clave de firma que no es la del portal, no se aplica nada y salta el aviso. Con el portal caído, se conserva lo último aplicado. Sin probar: las dos VM reales en Proxmox con su red privada, y las unidades con systemd (el ensayo no tenía systemd).
+Probado en un ensayo local:
+- **Canal y emisores:** los dos scripts, Nginx con certificado de cliente, el portal y el servicio aplicando rsyslog con `rsyslogd -N1` real. Sin certificado o con uno ajeno, Nginx responde 400. Con un token incorrecto, el portal responde 401. Con una clave de firma que no es la del portal, no se aplica nada y salta el aviso. Con el portal caído, se conserva lo último aplicado.
+- **DNS:** el servicio aplicó una zona en un Unbound real. Desde la dirección de la sede, un dominio de la lista da NXDOMAIN; desde otra dirección, REFUSED. La segunda vuelta no recarga.
+- **VPN:** solo las reglas nft generadas, con `nft --check`.
+
+Sin probar:
+- las dos VM reales en Proxmox con su red privada;
+- las unidades con systemd (el ensayo no tenía systemd);
+- WireGuard real (el núcleo del ensayo no lo tiene);
+- el recuento desde el diario de systemd (cubierto con pruebas).
 
 ## Wazuh del SOC por nombre y por IP
 
@@ -253,7 +270,7 @@ Después, en el portal, «Antivirus de equipos › Agentes sin asignar»: marcar
 
 Para bloquear dominios en sedes cuyo firewall no admite listas DNS (Grandstream GCC). `sudo deploy/configurar_dns_soc.sh --instalar`:
 1. Comprueba que la VPN de sedes (`wg-soc`, 10.255.251.1) está activa y que nada más escucha en su puerto 53.
-2. Instala Unbound y su configuración base (`/etc/unbound/unbound.conf.d/soc-base.conf`): escucha **solo** en 10.255.251.1, rechaza cualquier origen salvo las sedes que autorice el SOC y no registra las consultas resueltas. Si `unbound-checkconf` no la acepta, la retira.
+2. Instala Unbound y su configuración base (`/etc/unbound/unbound.conf.d/soc-base.conf`): escucha **solo** en 10.255.251.1, rechaza cualquier origen salvo las sedes que autorice el SOC y no registra las consultas resueltas. Si `unbound-checkconf` no la acepta, la retira. Carga el módulo `respip`, que necesitan las zonas RPZ: sin él, `unbound-checkconf` no protesta, pero Unbound se detiene al cargar la primera zona (visto en el ensayo del 18/12/2026; corregido antes de su primera instalación). Una base instalada antes de esa fecha se actualiza repitiendo `--instalar`.
 3. Instala y arranca el trabajo `soc-dns` (cada 15 minutos, root), que escribe la configuración de los clientes (`soc-qfeeds.conf`) y sus zonas (`/var/lib/unbound/soc`), la comprueba y recarga Unbound solo si cambió.
 
 Necesita salida DNS (53/UDP y TCP) desde la VM hacia Internet: Unbound resuelve por sí mismo. Las reglas nft de la VPN (`soc-vpn`) solo abren el puerto 53 a las sedes de clientes con «DNS del SOC» activado; sin ninguno, no cambian. `--ver` muestra el estado. Después, en el portal, se activa «DNS del SOC» en la lista de bloqueo del cliente y se configura su firewall con la guía.

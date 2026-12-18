@@ -8,8 +8,9 @@
 # (/etc/soc-portal/nodo-firma.key, legible por socportal) y la CA privada del canal con el certificado TLS del
 # servidor privado para la IP privada del portal; instala el servidor privado de Nginx (8443, certificado de cliente
 # obligatorio) cuando ya está /etc/soc-portal/nodo-cliente.crt, el certificado que muestra instalar_servicio_soc.sh;
-# añade la IP privada a SOC_PORTAL_ALLOWED_HOSTS y guarda SOC_NODO_TOKEN_SHA256 si se indica. Nunca sustituye claves
-# ni certificados existentes.
+# añade la IP privada a SOC_PORTAL_ALLOWED_HOSTS y guarda SOC_NODO_TOKEN_SHA256 si se indica; instala los trabajos que
+# leen el informe del servicio (emisores, VPN y DNS) y solo activa sus temporizadores con SOC_WAZUH_REMOTO=1 (antes
+# intentarían aplicar en esta máquina). Nunca sustituye claves ni certificados existentes.
 # NO activa el modo de dos máquinas (SOC_WAZUH_REMOTO=1): eso es parte del cambio (S.5), con su ventana.
 set -euo pipefail
 
@@ -18,6 +19,8 @@ RAIZ=$(cd "$DIR/../../.." && pwd)
 CONF=/etc/soc-portal
 ENTORNO=$CONF/portal.env
 SITIO=/etc/nginx/sites-available/soc-nodo
+# Trabajos del portal que leen el informe del servicio del SOC: receptor listo, estado de la VPN y DNS del SOC.
+UNIDADES="deploy/soc-wazuh-sources.service deploy/soc-wazuh-sources.timer deploy/systemd/soc-vpn.service deploy/systemd/soc-vpn.timer deploy/systemd/soc-dns.service deploy/systemd/soc-dns.timer"
 MODO=${1:-}
 IP_PORTAL=${2:-}
 IP_WAZUH=${3:-}
@@ -53,7 +56,18 @@ sitio | cmp -s - "$SITIO" 2>/dev/null || aviso "falta o difiere el servidor priv
 [ -L /etc/nginx/sites-enabled/soc-nodo ] || aviso "el servidor privado de Nginx no está activado"
 hosts | tr ',' '\n' | grep -qx "$IP_PORTAL" || aviso "SOC_PORTAL_ALLOWED_HOSTS no incluye $IP_PORTAL"
 grep -q '^SOC_NODO_TOKEN_SHA256=[0-9a-f]\{64\}$' "$ENTORNO" || aviso "falta SOC_NODO_TOKEN_SHA256 en $ENTORNO"
-grep -q '^SOC_WAZUH_REMOTO=1$' "$ENTORNO" || echo "  (información) SOC_WAZUH_REMOTO=1 aún no está activado: se activa en el cambio (S.5)."
+for unidad in $UNIDADES; do
+  cmp -s "$RAIZ/$unidad" "/etc/systemd/system/$(basename "$unidad")" 2>/dev/null || aviso "falta o difiere $(basename "$unidad")"
+done
+remoto=0
+grep -q '^SOC_WAZUH_REMOTO=1$' "$ENTORNO" && remoto=1
+if [ "$remoto" -eq 1 ]; then
+  for temporizador in soc-wazuh-sources.timer soc-vpn.timer soc-dns.timer; do
+    systemctl is-enabled --quiet "$temporizador" 2>/dev/null || aviso "$temporizador no está activado"
+  done
+else
+  echo "  (información) SOC_WAZUH_REMOTO=1 aún no está activado: se activa en el cambio (S.5), y con él los temporizadores."
+fi
 
 if [ "$MODO" = --comprobar ]; then
   [ "$pendiente" -eq 0 ] && echo "Todo preparado." || echo "Hay pasos pendientes (ver arriba)."
@@ -97,6 +111,14 @@ if [ -n "$HUELLA" ]; then
   cambio_entorno=1
 fi
 [ "$cambio_entorno" -eq 0 ] || systemctl restart soc-portal
+umask 022
+for unidad in $UNIDADES; do install -o root -g root -m 0644 "$RAIZ/$unidad" "/etc/systemd/system/$(basename "$unidad")"; done
+systemctl daemon-reload
+if [ "$remoto" -eq 1 ]; then
+  systemctl enable --now soc-wazuh-sources.timer soc-vpn.timer soc-dns.timer
+else
+  echo "Trabajos instalados; sus temporizadores se activan al repetir --aplicar con SOC_WAZUH_REMOTO=1."
+fi
 if [ -f "$CONF/nodo-cliente.crt" ]; then
   chmod 0644 "$CONF/nodo-cliente.crt"
   umask 022

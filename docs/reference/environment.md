@@ -10,8 +10,8 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_ASN_DATABASE` | [core/asn.py](../../core/asn.py) |
 | `SOC_BROWSER_CHROMIUM` | [core/test_browser.py](../../core/test_browser.py) |
 | `SOC_BROWSER_TESTS` | [core/test_browser.py](../../core/test_browser.py) |
-| `SOC_DNS_CONF_DIR` | [core/dns_resolver.py](../../core/dns_resolver.py) |
-| `SOC_DNS_ZONE_DIR` | [core/dns_resolver.py](../../core/dns_resolver.py) |
+| `SOC_DNS_CONF_DIR` | [core/dns_sistema.py](../../core/dns_sistema.py) |
+| `SOC_DNS_ZONE_DIR` | [core/dns_sistema.py](../../core/dns_sistema.py) |
 | `SOC_GEOIP_DATABASE` | [core/m365.py](../../core/m365.py), [core/threat_map.py](../../core/threat_map.py), [core/vpn_security.py](../../core/vpn_security.py) |
 | `SOC_INDEXER_ADMIN_URL` | [core/indexer_admin.py](../../core/indexer_admin.py), [core/test_wazuh5_loader.py](../../core/test_wazuh5_loader.py) |
 | `SOC_INDEXER_CA` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py), [core/reporting.py](../../core/reporting.py) |
