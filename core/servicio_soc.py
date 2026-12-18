@@ -33,7 +33,8 @@ import urllib.request
 from pathlib import Path
 
 FORMAT = 1
-ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'sso', 'clientes', 'paneles', 'snapshot')  # lista cerrada, en orden
+# Lista cerrada, en orden: `usuarios` antes de `sso`, que exige el rol del lector; `clientes` tras el SSO.
+ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'sso', 'clientes', 'paneles', 'snapshot')
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
 MAX_ZONES = 500
@@ -234,8 +235,20 @@ def _check_snapshot(spec):
     return {'retencion_dias': _int(spec['retencion_dias'], 1, 3650)}
 
 
+def _check_usuarios(spec):
+    """Hashes bcrypt de los usuarios del portal en el indexador (lector y proyección). Nombres y roles, fijos."""
+    from . import usuarios_indexador
+    if not isinstance(spec, dict) or not spec or set(spec) - set(usuarios_indexador.KEYS):
+        raise Rejected('Acción usuarios mal formada.')
+    for value in spec.values():
+        if not isinstance(value, str) or not usuarios_indexador.HASH.fullmatch(value):
+            raise Rejected('Hash de usuario no válido.')
+    return dict(spec)
+
+
 SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
-           'sso': _check_empty('sso'), 'clientes': _check_clientes, 'paneles': _check_paneles, 'snapshot': _check_snapshot}
+           'sso': _check_empty('sso'), 'usuarios': _check_usuarios, 'clientes': _check_clientes, 'paneles': _check_paneles,
+           'snapshot': _check_snapshot}
 
 
 def _bool_or_none(value):
@@ -287,6 +300,7 @@ RESULT_FIELDS = {
                   'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'sso': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
             'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'usuarios': {'cambios': lambda v: _texts(v, 20), 'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'clientes': {'listos': lambda v: _id_map(v), 'fallos': lambda v: _ids(v), 'indices_nuevos': lambda v: _id_map(v)},
     'paneles': {'paneles': lambda v: _int(v, 0, MAX_CLIENTS + 1), 'objetos': lambda v: _int(v, 0, 10 ** 6),
                 'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
@@ -582,6 +596,21 @@ def _sso(spec, context):
     return _periodic(context, 'sso', '', run)
 
 
+def _usuarios(spec, context):
+    """Lector y usuario de la proyección del portal (`usuarios_indexador`), con el hash que manda el portal. Cada 30
+    minutos o en cuanto cambia un hash. El informe no lleva los hashes."""
+    from . import indexer_admin, usuarios_indexador
+    key = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+
+    def run():
+        try:
+            changed = usuarios_indexador.apply(spec, indexer_admin.admin_request)
+        except INDEXER_ERRORS:
+            raise ServiceError('No se pudieron crear o comprobar los usuarios del portal en el indexador.') from None
+        return {'ok': True, 'mensaje': f'{len(spec)} usuarios del portal en el indexador, con su rol.', 'cambios': changed}
+    return _periodic(context, 'usuarios', key, run)
+
+
 def _clientes(spec, context):
     """Índice, tenant, rol, objetos y verificación de aislamiento de cada cliente (`wazuh_clientes`). Como mucho
     `CLIENTS_PER_RUN` por vuelta, el que lleve más tiempo sin comprobar, y cada uno cada `CLIENT_EVERY_MS`."""
@@ -700,8 +729,8 @@ def run_snapshot(state_dir, now_ms=None):
     return info
 
 
-HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'clientes': _clientes,
-            'paneles': _paneles, 'snapshot': _snapshot}
+HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'usuarios': _usuarios,
+            'clientes': _clientes, 'paneles': _paneles, 'snapshot': _snapshot}
 
 
 def apply(state, handlers=None, context=None):

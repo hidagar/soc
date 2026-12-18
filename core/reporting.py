@@ -22,22 +22,31 @@ from .mail_delivery import MailConfigurationError, send_report_email
 from .models import Client, Device, ExportConfiguration, WeeklyReport
 
 
-INDEXER_URL = "https://127.0.0.1:9200/wazuh-alerts-*/_search"
+# Con Wazuh en otra VM (M23, S.2), la dirección privada del indexador; el certificado debe valer para ella (TLS verificado).
+INDEXER_BASE = os.environ.get("SOC_INDEXER_URL", "https://127.0.0.1:9200").rstrip("/")
+INDEXER_URL = INDEXER_BASE + "/wazuh-alerts-*/_search"
 def indexer_authorization():
     credentials=json.loads(Path(os.environ.get('SOC_INDEXER_READER_FILE','/etc/soc-portal/indexer-reader.json')).read_text())
     return 'Basic '+base64.b64encode((credentials['username']+':'+credentials['password']).encode()).decode()
 
 
 def _search(body, authorization, index=None):
-    """Búsqueda en el indexador local. `index`, si se da, sustituye al patrón de Wazuh 4 (p. ej. los de Wazuh 5)."""
-    url = INDEXER_URL if index is None else f"https://127.0.0.1:9200/{index}/_search"
+    """Búsqueda en el indexador (`SOC_INDEXER_URL`) con el lector. `index`, si se da, sustituye al patrón de Wazuh 4 (p. ej. los de Wazuh 5)."""
+    url = INDEXER_URL if index is None else f"{INDEXER_BASE}/{index}/_search"
     req = urllib.request.Request(url, json.dumps(body).encode(), {
         "Authorization": authorization, "Content-Type": "application/json",
     })
-    from .indexer_tls import context as tls_context
-    context=tls_context(cafile=os.environ.get('SOC_INDEXER_CA','/etc/wazuh-indexer/certs/root-ca.pem'))
-    with urllib.request.urlopen(req, context=context, timeout=20) as response:
+    with indexer_opener().open(req, timeout=20) as response:
         return json.load(response)
+
+
+def indexer_opener():
+    """Conexión al indexador con el lector o la proyección: CA propia y nombre verificados, sin proxy (red local o
+    privada) y sin redirecciones, que reenviarían las credenciales a otra dirección."""
+    from .indexer_tls import context as tls_context
+    from .mail_delivery import _NoRedirect
+    context = tls_context(cafile=os.environ.get('SOC_INDEXER_CA', '/etc/wazuh-indexer/certs/root-ca.pem'))
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context), _NoRedirect())
 
 
 def report_sources(client):

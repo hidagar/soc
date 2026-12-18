@@ -38,6 +38,7 @@ REPORT_LATE = timedelta(minutes=5)  # sin informe en este tiempo: aviso en Salud
 HISTORY = timedelta(days=7)
 MAX_REPORT = 256 * 1024
 HEALTH_KEY = 'platform:wazuh-node'
+CREDENTIALS_HEALTH = 'platform:wazuh-node-credentials'
 
 
 def enabled():
@@ -135,10 +136,14 @@ def snapshot_spec():
 def desired_state(now=None):
     from .provisioning import PORT
     now = now or timezone.now()
-    return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000),
-            'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
-                         'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec(), 'paneles': dashboards_spec(),
-                         'snapshot': snapshot_spec()}}
+    from .credenciales_indexador import hashes
+    actions = {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
+               'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec(), 'paneles': dashboards_spec(),
+               'snapshot': snapshot_spec()}
+    users = hashes()  # solo el hash bcrypt: la contraseña no sale del portal (S.2)
+    if users:
+        actions['usuarios'] = users
+    return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000), 'acciones': actions}
 
 
 def _signing_key():
@@ -293,8 +298,15 @@ def health(now=None):
     from .operations import set_issue
     now = now or timezone.now()
     if not enabled():
-        OperationalIssue.objects.filter(key__in=[HEALTH_KEY, VPN_KEY_HEALTH], active=True).update(active=False, resolved_at=now)
+        OperationalIssue.objects.filter(key__in=[HEALTH_KEY, VPN_KEY_HEALTH, CREDENTIALS_HEALTH], active=True).update(active=False, resolved_at=now)
         return
+    from .credenciales_indexador import problems as credential_problems
+    missing = credential_problems()
+    if missing:
+        set_issue(CREDENTIALS_HEALTH, 'Faltan las credenciales del portal en el indexador', severity='critical', now=now,
+                  details=' '.join(missing)[:900])
+    else:
+        OperationalIssue.objects.filter(key=CREDENTIALS_HEALTH, active=True).update(active=False, resolved_at=now)
     row = WazuhNodeReport.objects.first()
     if row is None or now - row.received_at > REPORT_LATE:
         set_issue(HEALTH_KEY, 'Sin informe del servicio del SOC de la VM de Wazuh', severity='critical', now=now,

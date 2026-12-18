@@ -49,12 +49,11 @@ class Incomplete(Exception):
 
 
 def _search(body, authorization):
-    from .indexer_tls import context as tls_context
-    url = f'https://127.0.0.1:9200/{INDEX}/_search'
+    from .reporting import INDEXER_BASE, indexer_opener
+    url = f'{INDEXER_BASE}/{INDEX}/_search'
     req = urllib.request.Request(url, json.dumps(body).encode(), {'Authorization': authorization,
                                                                   'Content-Type': 'application/json'})
-    context = tls_context(cafile=os.environ.get('SOC_INDEXER_CA', '/etc/wazuh-indexer/certs/root-ca.pem'))
-    with urllib.request.urlopen(req, context=context, timeout=30) as response:
+    with indexer_opener().open(req, timeout=30) as response:
         return json.load(response)
 
 

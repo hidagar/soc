@@ -128,6 +128,17 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Con dos máquinas, la copia del portal falla con un mensaje claro hasta S.4,** porque su perfil exige piezas que pasan a la VM de Wazuh.
 - **Probado contra el laboratorio:** snapshot de 20 índices, prueba de restauración sin restos y retención que deja el más reciente. Los paneles no se cargaron allí porque no había credencial del panel.
 
+**S.2, primera parte (18/12/2026, en rama, [#156](https://github.com/hidagar/soc/pull/156)): indexador por la red privada y proyección con un usuario limitado.** S.2 se entrega en dos. La API del servidor de Wazuh (55000) con su usuario limitado a agentes y grupos va en la segunda parte, junto con la tercera de 22.5, que es quien la usa.
+- **Lector:** `SOC_INDEXER_URL` apunta el lector y la proyección al indexador de la VM de Wazuh, con TLS y nombre verificados (`SOC_INDEXER_CA`).
+- **Usuarios del portal:**
+  - `manage.py nodo_credenciales` crea en el portal el usuario de la proyección y añade el hash bcrypt a los archivos, sin cambiar ninguna contraseña.
+  - En el estado firmado solo viajan los hashes; la acción `usuarios` del servicio crea los dos usuarios con nombres y roles fijos.
+  - La proyección (`soc_portal_projection`) escribe, borra y busca solo en `soc-customer-*-events`. Permisos mínimos comprobados en el laboratorio: con menos, la retención da 403.
+  - La asignación del lector conserva el rol de fondo del SSO; sin eso, las dos acciones se la quitaban la una a la otra, como se vio en el laboratorio.
+- **Proyección:** `wazuh_scoped` publica y aplica la retención con ese usuario; el portal ya no usa el certificado de administración.
+- **Aviso:** si faltan las credenciales, `platform:wazuh-node-credentials`.
+- **Probado contra el laboratorio de Wazuh 5.0** de punta a punta.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

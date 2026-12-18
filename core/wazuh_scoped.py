@@ -30,16 +30,33 @@ def document(evidence):
         'location':str(evidence.device_id),'data':{'srcip':evidence.source_ip,'dstip':evidence.destination_ip,
             'unifi':{'action':evidence.action}},'category':evidence.category}
 
+def projection_request(path,data,content_type='application/json',timeout=30):
+    """Escritura en los índices de proyección. Con Wazuh en otra VM (M23, S.2), con el usuario limitado
+    `soc_portal_projection` (solo soc-customer-*-events) y la dirección privada del lector; si no, como siempre, con
+    el certificado de administración local. Devuelve el cuerpo crudo (acotado)."""
+    from . import wazuh_node
+    headers={'Content-Type':content_type}
+    if wazuh_node.enabled():
+        from .credenciales_indexador import authorization,projection_file
+        from .reporting import INDEXER_BASE as base,indexer_opener
+        headers['Authorization']=authorization(projection_file())
+        opener=indexer_opener()
+    else:
+        from .indexer_admin import URL as base
+        from .indexer_tls import context
+        from .mail_delivery import _NoRedirect
+        ctx=context();ctx.load_cert_chain('/etc/wazuh-indexer/certs/admin.pem','/etc/wazuh-indexer/certs/admin-key.pem')
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ctx),_NoRedirect())
+    req=urllib.request.Request(base+path,data=data,headers=headers,method='POST')
+    with opener.open(req,timeout=timeout) as r:raw=r.read(2_000_001)
+    if len(raw)>2_000_000:raise ValueError('Oversized projection response')
+    return raw
+
 def bulk_publish(rows):
-    from .indexer_tls import context
-    ctx=context();ctx.load_cert_chain('/etc/wazuh-indexer/certs/admin.pem','/etc/wazuh-indexer/certs/admin-key.pem')
     lines=[]
     for e in rows:
         lines.extend((json.dumps({'index':{'_index':names(e.client_scope_id)['index'],'_id':e.uid}}),json.dumps(document(e))))
-    from .indexer_admin import URL as INDEXER
-    req=urllib.request.Request(INDEXER+'/_bulk?refresh=wait_for',data=('\n'.join(lines)+'\n').encode(),headers={'Content-Type':'application/x-ndjson'},method='POST')
-    with urllib.request.urlopen(req,context=ctx,timeout=30) as r:raw=r.read(2_000_001)
-    if len(raw)>2_000_000:raise ValueError('Oversized bulk response')
+    raw=projection_request('/_bulk?refresh=wait_for',('\n'.join(lines)+'\n').encode(),'application/x-ndjson')
     response=json.loads(raw)
     if response.get('errors') or len(response.get('items',[]))!=len(rows):raise ValueError('Projection not confirmed')
     if any(item.get('index',{}).get('status') not in (200,201) for item in response['items']):raise ValueError('Projection rejected')
@@ -90,10 +107,11 @@ def record_remote(now):
 def synchronize(limit=3):
     now=timezone.now()
     from . import wazuh_node
-    if wazuh_node.enabled():
-        # La publicación de la proyección con un usuario limitado, sin el certificado de administración, es S.2.
-        return record_remote(now)
     clients=list(Client.objects.filter(active=True).order_by('pk'))
+    if wazuh_node.enabled():
+        # La VM de Wazuh prepara y verifica a cada cliente; el portal publica con el usuario limitado (S.2).
+        record_remote(now)
+        return publish([c.pk for c in clients if binding_ready(c.pk)],len(clients),now)
     states={row.name:row for row in WorkerState.objects.filter(name__startswith='wazuh-customer-')}
     clients.sort(key=lambda c:(states.get('wazuh-customer-'+str(c.pk)).last_run_at if states.get('wazuh-customer-'+str(c.pk)) and states['wazuh-customer-'+str(c.pk)].last_run_at else now-timedelta(days=3650),c.pk))
     ready=[]
@@ -103,6 +121,10 @@ def synchronize(limit=3):
         if checked<limit and (not state or not state.last_run_at or now-state.last_run_at>=timedelta(minutes=5)):
             sync_client(client);checked+=1
         if binding_ready(client.pk):ready.append(client.pk)
+    return publish(ready,len(clients),now)
+
+def publish(ready,total,now):
+    """Proyección de las evidencias de los clientes listos y su retención diaria."""
     from .models import RecoverySettings
     cfg=RecoverySettings.objects.filter(pk=1).first()
     cutoff=now-timedelta(days=cfg.evidence_days if cfg else 90)
@@ -113,7 +135,8 @@ def synchronize(limit=3):
     retention,_=WorkerState.objects.get_or_create(name='wazuh-projection-retention')
     if not retention.last_success_at or now-retention.last_success_at>=timedelta(days=1):
         for cid in ready:
-            response=admin_request('/'+names(cid)['index']+'/_delete_by_query?conflicts=proceed',{'query':{'range':{'timestamp':{'lt':cutoff.isoformat()}}}},timeout=30)
+            body=json.dumps({'query':{'range':{'timestamp':{'lt':cutoff.isoformat()}}}}).encode()
+            response=json.loads(projection_request('/'+names(cid)['index']+'/_delete_by_query?conflicts=proceed',body))
             if response.get('timed_out') or response.get('failures'):raise ValueError('Projection retention not confirmed')
-        if len(ready)==len(clients):retention.last_success_at=now;retention.save(update_fields=['last_success_at'])
+        if len(ready)==total:retention.last_success_at=now;retention.save(update_fields=['last_success_at'])
     return len(rows)

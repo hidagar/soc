@@ -22,6 +22,7 @@ CONF=/etc/soc-nodo
 MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
   core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
   core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py core/snapshot_indexador.py core/recovery_components.py
+  core/usuarios_indexador.py
   deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
 MODO=${1:-}
 URL=${2:-}

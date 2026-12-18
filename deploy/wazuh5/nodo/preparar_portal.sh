@@ -10,7 +10,9 @@
 # obligatorio) cuando ya está /etc/soc-portal/nodo-cliente.crt, el certificado que muestra instalar_servicio_soc.sh;
 # añade la IP privada a SOC_PORTAL_ALLOWED_HOSTS y guarda SOC_NODO_TOKEN_SHA256 si se indica; instala los trabajos que
 # leen el informe del servicio (emisores, VPN y DNS) y solo activa sus temporizadores con SOC_WAZUH_REMOTO=1 (antes
-# intentarían aplicar en esta máquina). Nunca sustituye claves ni certificados existentes.
+# intentarían aplicar en esta máquina); apunta el lector y la proyección al indexador de la VM de Wazuh
+# (SOC_INDEXER_URL y SOC_INDEXER_CA, con la CA del indexador copiada como /etc/soc-portal/indexer-ca.pem) y crea las
+# credenciales del portal con su hash (manage.py nodo_credenciales). Nunca sustituye claves, certificados ni contraseñas.
 # NO activa el modo de dos máquinas (SOC_WAZUH_REMOTO=1): eso es parte del cambio (S.5), con su ventana.
 set -euo pipefail
 
@@ -34,6 +36,11 @@ if ! { ipv4 "$IP_PORTAL" && ipv4 "$IP_WAZUH"; }; then fallo "indicar las IP priv
 [ "$(id -u)" -eq 0 ] || fallo "ejecutar como root"
 [ -f "$ENTORNO" ] || fallo "no hay portal instalado ($ENTORNO)"
 
+portal_manage() {
+  # Como update.sh: portal.env con las reglas de systemd (deploy/envfile.py), nunca con `source`.
+  ( eval "$(/opt/soc-portal-venv/bin/python -I "$RAIZ/deploy/envfile.py" --shell "$ENTORNO")"
+    cd /srv/soc-portal && /opt/soc-portal-venv/bin/python manage.py "$@" )
+}
 sitio() {
   sed "s/__IP_PORTAL__/$IP_PORTAL/g; s/__IP_WAZUH__/$IP_WAZUH/g" "$RAIZ/deploy/nginx/soc-nodo.conf.example"
 }
@@ -56,6 +63,10 @@ sitio | cmp -s - "$SITIO" 2>/dev/null || aviso "falta o difiere el servidor priv
 [ -L /etc/nginx/sites-enabled/soc-nodo ] || aviso "el servidor privado de Nginx no está activado"
 hosts | tr ',' '\n' | grep -qx "$IP_PORTAL" || aviso "SOC_PORTAL_ALLOWED_HOSTS no incluye $IP_PORTAL"
 grep -q '^SOC_NODO_TOKEN_SHA256=[0-9a-f]\{64\}$' "$ENTORNO" || aviso "falta SOC_NODO_TOKEN_SHA256 en $ENTORNO"
+[ -f "$CONF/indexer-ca.pem" ] || aviso "falta $CONF/indexer-ca.pem (la CA del indexador: /etc/wazuh-indexer/certs/root-ca.pem de la VM de Wazuh)"
+grep -qx "SOC_INDEXER_URL=https://$IP_WAZUH:9200" "$ENTORNO" || aviso "SOC_INDEXER_URL no apunta al indexador de la VM de Wazuh (https://$IP_WAZUH:9200)"
+grep -qx "SOC_INDEXER_CA=$CONF/indexer-ca.pem" "$ENTORNO" || aviso "SOC_INDEXER_CA no es $CONF/indexer-ca.pem"
+portal_manage nodo_credenciales --comprobar >/dev/null 2>&1 || aviso "faltan las credenciales del portal en el indexador (manage.py nodo_credenciales)"
 for unidad in $UNIDADES; do
   cmp -s "$RAIZ/$unidad" "/etc/systemd/system/$(basename "$unidad")" 2>/dev/null || aviso "falta o difiere $(basename "$unidad")"
 done
@@ -110,6 +121,14 @@ if [ -n "$HUELLA" ]; then
   fi
   cambio_entorno=1
 fi
+for variable in "SOC_INDEXER_URL=https://$IP_WAZUH:9200" "SOC_INDEXER_CA=$CONF/indexer-ca.pem"; do
+  if ! grep -qx "$variable" "$ENTORNO"; then
+    nombre=${variable%%=*}
+    if grep -q "^$nombre=" "$ENTORNO"; then sed -i "s#^$nombre=.*#$variable#" "$ENTORNO"; else printf '%s\n' "$variable" >> "$ENTORNO"; fi
+    cambio_entorno=1
+  fi
+done
+portal_manage nodo_credenciales --aplicar
 [ "$cambio_entorno" -eq 0 ] || systemctl restart soc-portal
 umask 022
 for unidad in $UNIDADES; do install -o root -g root -m 0644 "$RAIZ/$unidad" "/etc/systemd/system/$(basename "$unidad")"; done
