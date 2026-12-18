@@ -22,7 +22,7 @@ from core.models import OperationalIssue
 ROOT = Path(settings.BASE_DIR)
 
 
-def test_ca():
+def ca_de_prueba():
     """CA autofirmada de prueba: las pruebas no dependen de la CA de un indexador instalado (en la CI no hay)."""
     from datetime import datetime, timedelta, timezone as dt
     from cryptography import x509
@@ -193,7 +193,7 @@ class ReaderUrlTests(SimpleTestCase):
         with mock.patch.dict(os.environ, {'SOC_INDEXER_URL': 'https://10.20.0.20:9200/'}):
             importlib.reload(reporting)
         self.addCleanup(importlib.reload, reporting)
-        patcher = mock.patch.dict(os.environ, {'SOC_INDEXER_CA': test_ca()})
+        patcher = mock.patch.dict(os.environ, {'SOC_INDEXER_CA': ca_de_prueba()})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.assertEqual(reporting.INDEXER_URL, 'https://10.20.0.20:9200/wazuh-alerts-*/_search')
@@ -234,7 +234,7 @@ class PortalTests(CredentialFiles, TestCase):
             response = mock.MagicMock()
             response.__enter__.return_value.read.return_value = b'{"deleted": 0, "failures": []}'
             return response
-        with mock.patch.dict(os.environ, {'SOC_INDEXER_CA': test_ca()}), \
+        with mock.patch.dict(os.environ, {'SOC_INDEXER_CA': ca_de_prueba()}), \
                 mock.patch('core.reporting.INDEXER_BASE', 'https://10.20.0.20:9200'), \
                 mock.patch('urllib.request.OpenerDirector.open', autospec=True,
                            side_effect=lambda director, request, timeout=None: https_open(None, request)), \
