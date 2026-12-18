@@ -115,6 +115,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_receiver_transition.py](../../core/test_receiver_transition.py) | 3 |
 | [core/test_recovery_coverage.py](../../core/test_recovery_coverage.py) | 14 |
 | [core/test_recovery_postgresql.py](../../core/test_recovery_postgresql.py) | 3 |
+| [core/test_red_portal_wazuh.py](../../core/test_red_portal_wazuh.py) | 6 |
 | [core/test_regional.py](../../core/test_regional.py) | 6 |
 | [core/test_release_and_receiver.py](../../core/test_release_and_receiver.py) | 5 |
 | [core/test_report_freshness.py](../../core/test_report_freshness.py) | 4 |

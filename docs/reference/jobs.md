@@ -103,4 +103,5 @@ La unidad instalada puede tener overrides no presentes en Git. Consultar su conf
 - [deploy/wazuh5/nodo/soc-nodo-snapshot.timer](../../deploy/wazuh5/nodo/soc-nodo-snapshot.timer)
 - [deploy/wazuh5/nodo/soc-nodo.service](../../deploy/wazuh5/nodo/soc-nodo.service)
 - [deploy/wazuh5/nodo/soc-nodo.timer](../../deploy/wazuh5/nodo/soc-nodo.timer)
+- [deploy/wazuh5/nodo/soc-puertos.service](../../deploy/wazuh5/nodo/soc-puertos.service)
 - [deploy/wazuh5/sso/wazuh-dashboard-sso.service](../../deploy/wazuh5/sso/wazuh-dashboard-sso.service)

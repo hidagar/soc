@@ -1,0 +1,17 @@
+# Centro SOC (M23, S.3): en la VM de Wazuh, el indexador (9200), la instancia SSO (5602) y la API del servidor (55000)
+# solo desde el portal y esta VM. Carga /etc/soc-nodo/puertos.nft (lo genera proteger_red.sh) antes que esos servicios.
+[Unit]
+Description=Centro SOC: puertos del indexador, SSO y API solo desde el portal
+DefaultDependencies=no
+After=network-pre.target
+Wants=network-pre.target
+Before=network.target wazuh-indexer.service wazuh-dashboard-sso.service wazuh-manager.service
+ConditionPathExists=/etc/soc-nodo/puertos.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/soc-nodo/puertos.nft
+
+[Install]
+WantedBy=multi-user.target

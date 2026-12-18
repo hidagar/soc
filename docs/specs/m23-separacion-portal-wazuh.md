@@ -139,6 +139,12 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Aviso:** si faltan las credenciales, `platform:wazuh-node-credentials`.
 - **Probado contra el laboratorio de Wazuh 5.0** de punta a punta.
 
+**S.3 (18/12/2026, en rama, [#157](https://github.com/hidagar/soc/pull/157)): SSO entre máquinas.**
+- **Portal:** `deploy/wazuh5/nodo/red.py` genera las rutas `/wazuh/` del Nginx del portal desde la plantilla de una sola máquina, cambiando solo el destino (la instancia SSO de la VM de Wazuh), la CA del panel y el nombre TLS. Las comprobaciones con el portal y la sustitución de las cabeceras de identidad no cambian. La clave interna se lee de `portal.env` sin pasar por la línea de órdenes.
+- **VM de Wazuh:** `proteger_red.sh` deja la instancia SSO escuchando solo en la IP privada y carga, también en el arranque, una tabla nft propia: 9200, 5602 y 55000 solo desde el portal y la propia VM. Es imprescindible hasta el JWT de S.6, porque hoy quien llega al 5602 con cabeceras entra como quiera.
+- **Probado contra el laboratorio:** un usuario del cliente 990 solo ve su panel; unas cabeceras falsas de administrador no cambian la identidad; con otra CA no hay conexión.
+- **Sin cambios de código en el portal:** la verificación de aislamiento ya corre en la VM de Wazuh (S.1), ahora por la IP privada.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

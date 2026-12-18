@@ -12,7 +12,9 @@
 # leen el informe del servicio (emisores, VPN y DNS) y solo activa sus temporizadores con SOC_WAZUH_REMOTO=1 (antes
 # intentarían aplicar en esta máquina); apunta el lector y la proyección al indexador de la VM de Wazuh
 # (SOC_INDEXER_URL y SOC_INDEXER_CA, con la CA del indexador copiada como /etc/soc-portal/indexer-ca.pem) y crea las
-# credenciales del portal con su hash (manage.py nodo_credenciales). Nunca sustituye claves, certificados ni contraseñas.
+# credenciales del portal con su hash (manage.py nodo_credenciales); y publica /wazuh/ hacia la instancia SSO de la VM de
+# Wazuh con TLS verificado contra la CA del panel copiada como /etc/soc-portal/dashboard-ca.pem (S.3; el nombre TLS es la
+# IP privada de la VM salvo que se indique NOMBRE_TLS_PANEL). Nunca sustituye claves, certificados ni contraseñas.
 # NO activa el modo de dos máquinas (SOC_WAZUH_REMOTO=1): eso es parte del cambio (S.5), con su ventana.
 set -euo pipefail
 
@@ -21,6 +23,7 @@ RAIZ=$(cd "$DIR/../../.." && pwd)
 CONF=/etc/soc-portal
 ENTORNO=$CONF/portal.env
 SITIO=/etc/nginx/sites-available/soc-nodo
+RUTAS=/etc/nginx/snippets/soc-wazuh-rutas.conf
 # Trabajos del portal que leen el informe del servicio del SOC: receptor listo, estado de la VPN y DNS del SOC.
 UNIDADES="deploy/soc-wazuh-sources.service deploy/soc-wazuh-sources.timer deploy/systemd/soc-vpn.service deploy/systemd/soc-vpn.timer deploy/systemd/soc-dns.service deploy/systemd/soc-dns.timer"
 MODO=${1:-}
@@ -36,6 +39,7 @@ if ! { ipv4 "$IP_PORTAL" && ipv4 "$IP_WAZUH"; }; then fallo "indicar las IP priv
 [ "$(id -u)" -eq 0 ] || fallo "ejecutar como root"
 [ -f "$ENTORNO" ] || fallo "no hay portal instalado ($ENTORNO)"
 
+rutas() { /opt/soc-portal-venv/bin/python -I "$RAIZ/deploy/wazuh5/nodo/red.py" rutas "$IP_WAZUH" "${NOMBRE_TLS_PANEL:-$IP_WAZUH}" "$ENTORNO"; }
 portal_manage() {
   # Como update.sh: portal.env con las reglas de systemd (deploy/envfile.py), nunca con `source`.
   ( eval "$(/opt/soc-portal-venv/bin/python -I "$RAIZ/deploy/envfile.py" --shell "$ENTORNO")"
@@ -67,6 +71,8 @@ grep -q '^SOC_NODO_TOKEN_SHA256=[0-9a-f]\{64\}$' "$ENTORNO" || aviso "falta SOC_
 grep -qx "SOC_INDEXER_URL=https://$IP_WAZUH:9200" "$ENTORNO" || aviso "SOC_INDEXER_URL no apunta al indexador de la VM de Wazuh (https://$IP_WAZUH:9200)"
 grep -qx "SOC_INDEXER_CA=$CONF/indexer-ca.pem" "$ENTORNO" || aviso "SOC_INDEXER_CA no es $CONF/indexer-ca.pem"
 portal_manage nodo_credenciales --comprobar >/dev/null 2>&1 || aviso "faltan las credenciales del portal en el indexador (manage.py nodo_credenciales)"
+[ -f "$CONF/dashboard-ca.pem" ] || aviso "falta $CONF/dashboard-ca.pem (la CA del panel: /etc/wazuh-dashboard/certs/root-ca.pem de la VM de Wazuh)"
+rutas 2>/dev/null | cmp -s - "$RUTAS" 2>/dev/null || aviso "las rutas /wazuh/ de Nginx no apuntan a la instancia SSO de la VM de Wazuh ($RUTAS)"
 for unidad in $UNIDADES; do
   cmp -s "$RAIZ/$unidad" "/etc/systemd/system/$(basename "$unidad")" 2>/dev/null || aviso "falta o difiere $(basename "$unidad")"
 done
@@ -137,6 +143,22 @@ if [ "$remoto" -eq 1 ]; then
   systemctl enable --now soc-wazuh-sources.timer soc-vpn.timer soc-dns.timer
 else
   echo "Trabajos instalados; sus temporizadores se activan al repetir --aplicar con SOC_WAZUH_REMOTO=1."
+fi
+if [ -f "$CONF/dashboard-ca.pem" ]; then
+  # /wazuh/ hacia la instancia SSO de la VM de Wazuh (S.3). Si Nginx no lo acepta, se vuelve a las rutas anteriores.
+  chmod 0644 "$CONF/dashboard-ca.pem"
+  [ -f "$RUTAS" ] && cp -p "$RUTAS" "$RUTAS.soc-backup-$(date +%Y%m%d%H%M%S)"
+  rutas > "$RUTAS.tmp"
+  chmod 0600 "$RUTAS.tmp"
+  mv "$RUTAS.tmp" "$RUTAS"
+  if ! nginx -t; then
+    ultima=$(find "$(dirname "$RUTAS")" -maxdepth 1 -name "$(basename "$RUTAS").soc-backup-*" | sort | tail -1)
+    if [ -n "$ultima" ]; then cp -p "$ultima" "$RUTAS"; else rm -f "$RUTAS"; fi
+    fallo "Nginx rechazó las rutas /wazuh/ hacia la VM de Wazuh (ver arriba); se dejaron las anteriores"
+  fi
+  systemctl reload nginx
+else
+  echo "Falta $CONF/dashboard-ca.pem: las rutas /wazuh/ se cambian al repetir --aplicar con ella."
 fi
 if [ -f "$CONF/nodo-cliente.crt" ]; then
   chmod 0644 "$CONF/nodo-cliente.crt"
