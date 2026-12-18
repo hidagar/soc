@@ -5,7 +5,8 @@ estado deseado firmado y el servicio del SOC de esa VM (`core.servicio_soc`) lo 
 
 - **Estado deseado:** se recalcula en cada petición de lo que ya tiene el portal: emisores Syslog, pares de la VPN de
   sedes (con sus claves precompartidas, que solo viajan por este canal), zonas del DNS del SOC, la huella del contenido
-  propio, la seguridad del SSO y los clientes activos con la marca de su empresa (índice, tenant, rol y panel). Las listas de dominios
+  propio, la seguridad del SSO, los clientes activos con la marca de su empresa (índice, tenant, rol y panel), los
+  clientes y fuentes de los paneles internos y la retención del snapshot diario del indexador. Las listas de dominios
   no van dentro: van su SHA-256 y su tamaño, y la VM de Wazuh las descarga de `/nodo/dns/<zona>/` y las comprueba.
   Se firma con Ed25519 (`SOC_NODO_FIRMA_KEY`); la VM de Wazuh solo tiene la clave pública.
 - **Canal:** solo en el servidor privado de Nginx con certificado de cliente (`deploy/wazuh5/nodo`); el público
@@ -113,12 +114,31 @@ def clients_spec():
     return {'clientes': result}
 
 
+def dashboards_spec():
+    """Clientes activos y fuentes con el receptor listo para los paneles internos: la misma selección que
+    `manage.py dashboard_sources` y la lectura directa de SQLite de `deploy/sync_wazuh_dashboards.py`."""
+    from .models import Client, ExportConfiguration
+    clients = [[code, ' '.join(name.split())[:180]] for code, name in
+               Client._base_manager.filter(active=True).order_by('name').values_list('code', 'name')]
+    sources = [[code, ip] for code, ip in ExportConfiguration._base_manager.filter(
+        device__active=True, device__site__active=True, device__site__client__active=True,
+        source_ip__isnull=False, receiver_ready=True).order_by('pk').values_list('device__site__client__code', 'source_ip')]
+    return {'clientes': clients, 'fuentes': sources}
+
+
+def snapshot_spec():
+    from .models import RecoverySettings
+    settings_row = RecoverySettings.objects.filter(pk=1).first()
+    return {'retencion_dias': settings_row.retention_days if settings_row else 30}
+
+
 def desired_state(now=None):
     from .provisioning import PORT
     now = now or timezone.now()
     return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000),
             'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
-                         'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec()}}
+                         'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec(), 'paneles': dashboards_spec(),
+                         'snapshot': snapshot_spec()}}
 
 
 def _signing_key():

@@ -21,7 +21,7 @@ CONF=/etc/soc-nodo
 # Solo lo que usa el servicio, sin Django (core/test_servicio_soc_operacion.py comprueba que la lista basta).
 MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
   core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
-  core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py
+  core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py core/snapshot_indexador.py core/recovery_components.py
   deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
 MODO=${1:-}
 URL=${2:-}
@@ -43,8 +43,13 @@ command -v rsyslogd >/dev/null || aviso "rsyslog no está instalado"
 for modulo in $MODULOS; do cmp -s "$RAIZ/$modulo" "$CODIGO/$modulo" 2>/dev/null || aviso "falta o difiere $CODIGO/$modulo"; done
 for archivo in nodo.key nodo.crt token nodo.env; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
 for archivo in portal-ca.pem portal-firma.pub; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo (copiarlo del portal)"; done
-for unidad in soc-nodo.service soc-nodo.timer; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
-systemctl is-enabled --quiet soc-nodo.timer 2>/dev/null || aviso "soc-nodo.timer no está activado"
+UNIDADES="soc-nodo.service soc-nodo.timer soc-nodo-snapshot.service soc-nodo-snapshot.timer"
+for unidad in $UNIDADES; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
+for temporizador in soc-nodo.timer soc-nodo-snapshot.timer; do
+  systemctl is-enabled --quiet "$temporizador" 2>/dev/null || aviso "$temporizador no está activado"
+done
+# Con dos máquinas, los paneles internos los actualiza soc-nodo con los datos del portal: no el trabajo antiguo.
+systemctl is-enabled --quiet soc-wazuh-dashboards.timer 2>/dev/null && aviso "soc-wazuh-dashboards.timer está activado: en la VM de Wazuh lo sustituye soc-nodo (desactivarlo)"
 # La VPN de sedes y su DNS se traen de la máquina actual en el cambio (S.5): solo información.
 command -v wg >/dev/null || echo "  (información) falta wireguard-tools: la acción vpn fallará hasta instalarlo."
 [ -f /etc/wireguard/wg-soc.key ] || echo "  (información) falta /etc/wireguard/wg-soc.key: se copia de la máquina actual en el cambio (las sedes no cambian)."
@@ -74,12 +79,13 @@ if [ ! -f "$CONF/nodo.env" ]; then
   sed "s#https://__IP_PORTAL__:8443#$URL#" "$DIR/nodo.env.example" > "$CONF/nodo.env"
 fi
 chmod 0600 "$CONF"/*
-for unidad in soc-nodo.service soc-nodo.timer; do install -o root -g root -m 0644 "$DIR/$unidad" "/etc/systemd/system/$unidad"; done
+for unidad in $UNIDADES; do install -o root -g root -m 0644 "$DIR/$unidad" "/etc/systemd/system/$unidad"; done
 systemctl daemon-reload
 
 if [ -f "$CONF/portal-ca.pem" ] && [ -f "$CONF/portal-firma.pub" ]; then
-  systemctl enable --now soc-nodo.timer
-  echo "Temporizador activado. Primera vuelta: systemctl start soc-nodo.service; journalctl -u soc-nodo.service"
+  systemctl enable --now soc-nodo.timer soc-nodo-snapshot.timer
+  echo "Temporizadores activados. Primera vuelta: systemctl start soc-nodo.service; journalctl -u soc-nodo.service"
+  echo "Primer snapshot, tras esa vuelta: systemctl start soc-nodo-snapshot.service"
 else
   echo "Falta copiar del portal portal-ca.pem y portal-firma.pub en $CONF; después, repetir --aplicar."
 fi

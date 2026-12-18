@@ -24,9 +24,13 @@ El ensayo del indexador se repite a los 30 días o cuando cambian las familias d
 
 La copia diaria (03:15) se crea si ese día local aún no tiene ninguna en cola, en curso o correcta (`queue_daily_backup`). Antes se comparaba con la fecha UTC: si el temporizador se recuperaba entre las 00:00 y las 02:00 tras un apagado, la copia del día anterior contaba como la de hoy.
 
-Tras una copia verificada se retiran las copias y snapshots que superan la retención. Si eso falla (por ejemplo, el repositorio de snapshots no responde), la copia sigue verificada y se avisa aparte (`platform:backup-retention`, advertencia); antes ese fallo la marcaba como fallida con aviso crítico. La limpieza de detecciones antiguas ya no depende de las copias: véase [operación](operations.md#conservación-de-datos).
+Tras una copia verificada se retiran las copias y snapshots que superan la retención; siempre queda al menos un snapshot (antes, con todos fuera de plazo, por ejemplo con las copias detenidas, se borraban todos; corregido el 18/12/2026). Si eso falla (por ejemplo, el repositorio de snapshots no responde), la copia sigue verificada y se avisa aparte (`platform:backup-retention`, advertencia); antes ese fallo la marcaba como fallida con aviso crítico. La limpieza de detecciones antiguas ya no depende de las copias: véase [operación](operations.md#conservación-de-datos).
 
 El usuario realiza copias de VM: no inventar/configurar SFTP por ello. Registrar fecha/destino externo y restaurar en aislamiento. No afirmar RPO/RTO sin medir pérdida máxima y tiempo real.
+
+## Con el portal y Wazuh en dos máquinas
+
+Con `SOC_WAZUH_REMOTO=1` ([M23](specs/m23-separacion-portal-wazuh.md)), el snapshot del indexador y su prueba de restauración los hace la VM de Wazuh (`soc-nodo-snapshot`, a diario, código en `core/snapshot_indexador.py`, el mismo que la copia de una sola máquina). Usa la retención de «Copias» del portal, y su resultado llega en el informe del servicio del SOC; Salud avisa si es de más de 36 horas, si falló o si la prueba falló o se pospuso. La copia propia de cada máquina, con su prueba de restauración, llega con S.4. Hasta entonces, con dos máquinas, la copia del portal falla con un mensaje claro en lugar de dar por verificada una copia incompleta ([despliegue](deployment.md#servicio-del-soc-en-la-vm-de-wazuh)).
 
 ## Claves
 

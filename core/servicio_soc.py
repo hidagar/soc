@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 
 FORMAT = 1
-ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'sso', 'clientes')  # lista cerrada, en orden de aplicación
+ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'sso', 'clientes', 'paneles', 'snapshot')  # lista cerrada, en orden
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
 MAX_ZONES = 500
@@ -47,6 +47,9 @@ CHECK_EVERY_MS = 30 * 60 * 1000  # contenido y SSO: como la comprobación de Sal
 CLIENT_EVERY_MS = 5 * 60 * 1000  # cada cliente, como `wazuh_scoped.synchronize`
 CLIENTS_PER_RUN = 3
 WAZUH_VERSION = 5  # el modo de dos máquinas solo existe con Wazuh 5
+SNAPSHOT_STALE_MS = 36 * 3600 * 1000  # el snapshot es diario: más viejo que esto es un aviso
+RESTORE_EVERY_MS = 30 * 24 * 3600 * 1000  # como la copia de una sola máquina: prueba al cambiar las familias o cada 30 días
+SLUG = re.compile(r'[-a-zA-Z0-9_]{1,50}')
 MAX_AGE_MS = 10 * 60 * 1000  # un estado más viejo no se aplica (copia repetida o reloj desfasado)
 MAX_SKEW_MS = 2 * 60 * 1000
 MAX_SOURCES = 4096
@@ -204,8 +207,35 @@ def _check_clientes(spec):
     return {'clientes': clients}
 
 
+def _check_paneles(spec):
+    """Clientes (código, nombre) y fuentes (código, IP) de los paneles internos: lo que leía de la base del portal."""
+    if not isinstance(spec, dict) or set(spec) != {'clientes', 'fuentes'} or not isinstance(spec['clientes'], list) \
+            or not isinstance(spec['fuentes'], list) or len(spec['clientes']) > MAX_CLIENTS or len(spec['fuentes']) > MAX_SOURCES:
+        raise Rejected('Acción paneles mal formada.')
+    clients = []
+    for row in spec['clientes']:
+        if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not SLUG.fullmatch(row[0]):
+            raise Rejected('Cliente de los paneles mal formado.')
+        clients.append([row[0], _plain(row[1], 180)])
+    codes = {code for code, _ in clients}
+    if len(codes) != len(clients):
+        raise Rejected('Clientes de los paneles repetidos.')
+    sources = []
+    for row in spec['fuentes']:
+        if not isinstance(row, list) or len(row) != 2 or row[0] not in codes:
+            raise Rejected('Fuente de los paneles mal formada.')
+        sources.append([row[0], _sources([row[1]])[0]])
+    return {'clientes': clients, 'fuentes': sources}
+
+
+def _check_snapshot(spec):
+    if not isinstance(spec, dict) or set(spec) != {'retencion_dias'}:
+        raise Rejected('Acción snapshot mal formada.')
+    return {'retencion_dias': _int(spec['retencion_dias'], 1, 3650)}
+
+
 SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
-           'sso': _check_empty('sso'), 'clientes': _check_clientes}
+           'sso': _check_empty('sso'), 'clientes': _check_clientes, 'paneles': _check_paneles, 'snapshot': _check_snapshot}
 
 
 def _bool_or_none(value):
@@ -258,6 +288,14 @@ RESULT_FIELDS = {
     'sso': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
             'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'clientes': {'listos': lambda v: _id_map(v), 'fallos': lambda v: _ids(v), 'indices_nuevos': lambda v: _id_map(v)},
+    'paneles': {'paneles': lambda v: _int(v, 0, MAX_CLIENTS + 1), 'objetos': lambda v: _int(v, 0, 10 ** 6),
+                'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'snapshot': {'ultimo': lambda v: v if v is None or (isinstance(v, str) and re.fullmatch(r'soc-\d{14}', v)) else _fail(),
+                 'creado_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53),
+                 'indices': lambda v: _int(v, 0, 10 ** 5),
+                 'prueba': lambda v: v if v in (None, 'ok', 'pospuesta', 'fallo') else _fail(),
+                 'prueba_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53),
+                 'prueba_motivo': lambda v: _text(v) if isinstance(v, str) else _fail()},
 }
 
 
@@ -582,7 +620,88 @@ def _clientes(spec, context):
             'listos': ready, 'fallos': failed, 'indices_nuevos': created}
 
 
-HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'clientes': _clientes}
+def _paneles(spec, context):
+    """Paneles internos del SOC (`deploy/soc_dashboard_design.py`) con los clientes y fuentes del estado, sin leer la
+    base del portal. Cada 30 minutos o en cuanto cambian los clientes o las fuentes."""
+    from . import wazuh_clientes
+    key = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+
+    def run():
+        try:
+            sync, design = wazuh_clientes.load('sync_wazuh_dashboards'), wazuh_clientes.load('soc_dashboard_design')
+            clients = sync.group_sources(spec['clientes'], spec['fuentes'])
+            dashboards, objects = design.sync(sync, clients=clients, version=WAZUH_VERSION, keep_originals=False)
+        except INDEXER_ERRORS:
+            # Una IP en dos clientes, el panel caído o sin su patrón: el panel devuelve sus propios mensajes.
+            raise ServiceError('No se pudieron actualizar los paneles internos del SOC; revisar el diario del servicio.') from None
+        return {'ok': True, 'mensaje': f'{dashboards} paneles internos actualizados.', 'paneles': dashboards, 'objetos': objects}
+    return _periodic(context, 'paneles', key, run)
+
+
+def _snapshot(spec, context):
+    """El snapshot diario y su prueba los hace `soc-nodo-snapshot` (`run_snapshot`), aparte para no retrasar el resto
+    de acciones. Aquí se deja la retención que pide el portal y se informa del último resultado."""
+    _write_json(context.state_dir / 'snapshot-deseado.json', {'retencion_dias': spec['retencion_dias']})
+    info = _read_json(context.state_dir / 'snapshot.json')
+    created = info.get('creado_ms')
+    if info.get('error'):
+        ok, message = False, info['error']
+    elif not created:
+        ok, message = False, 'Todavía no hay snapshot del indexador en esta VM (soc-nodo-snapshot).'
+    elif context.now_ms - created > SNAPSHOT_STALE_MS:
+        ok, message = False, 'El último snapshot del indexador tiene más de 36 horas.'
+    elif info.get('prueba') == 'fallo':
+        ok, message = False, 'La prueba de restauración del último snapshot falló.'
+    elif info.get('prueba') == 'pospuesta':
+        # Como en una sola máquina (aviso platform:restore-test): sin prueba, el snapshot no está verificado.
+        ok, message = False, 'Snapshot al día, pero la prueba de restauración está pospuesta: ' + info.get('prueba_motivo', '')
+    else:
+        ok, message = True, 'Snapshot del indexador al día y restauración probada.'
+    return {'ok': ok, 'mensaje': message, 'ultimo': info.get('ultimo'), 'creado_ms': created, 'indices': info.get('indices', 0),
+            'prueba': info.get('prueba'), 'prueba_ms': info.get('prueba_ms'), 'prueba_motivo': info.get('prueba_motivo', '')}
+
+
+def run_snapshot(state_dir, now_ms=None):
+    """`soc-nodo-snapshot` (a diario): snapshot, prueba de restauración si cambian las familias o cada 30 días, y
+    retirada de los antiguos con la retención del último estado aplicado. Sin estado del portal, no hace nada."""
+    from datetime import datetime, timezone
+    from . import snapshot_indexador as snap
+    state_dir = Path(state_dir)
+    wanted = _read_json(state_dir / 'snapshot-deseado.json')
+    if not wanted.get('retencion_dias'):
+        raise SystemExit('Sin estado aplicado del portal: el snapshot espera a la primera vuelta de soc-nodo.')
+    now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+    info = _read_json(state_dir / 'snapshot.json')
+    try:
+        snap.remove_restore_leftovers()
+        name = 'soc-' + datetime.fromtimestamp(now_ms / 1000, timezone.utc).strftime('%Y%m%d%H%M%S')
+        indices = snap.create(name)
+    except INDEXER_ERRORS:
+        info['error'] = 'No se pudo hacer el snapshot del indexador; revisar el repositorio soc_recovery y el espacio.'
+        _write_json(state_dir / 'snapshot.json', info)
+        raise SystemExit(info['error']) from None
+    info.update(ultimo=name, creado_ms=now_ms, indices=len(indices), error='')
+    inventory = snap.restore_inventory(indices)
+    if info.get('prueba') != 'ok' or info.get('inventario') != inventory or now_ms - (info.get('prueba_ms') or 0) > RESTORE_EVERY_MS:
+        try:
+            result = snap.test_restore(name)
+        except INDEXER_ERRORS:
+            info.update(prueba='fallo', prueba_motivo='La restauración de prueba no terminó; revisar el diario del servicio.')
+        else:
+            if result.get('native_restore') == 'ok':
+                info.update(prueba='ok', prueba_ms=now_ms, inventario=inventory, prueba_motivo='')
+            else:
+                info.update(prueba='pospuesta', prueba_motivo=result.get('native_restore_reason', ''))
+    try:
+        snap.expire(now_ms - wanted['retencion_dias'] * 24 * 3600 * 1000)
+    except INDEXER_ERRORS:
+        print('snapshot: no se pudieron retirar los snapshots antiguos; se reintenta mañana.', file=sys.stderr)
+    _write_json(state_dir / 'snapshot.json', info)
+    return info
+
+
+HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'clientes': _clientes,
+            'paneles': _paneles, 'snapshot': _snapshot}
 
 
 def apply(state, handlers=None, context=None):
@@ -712,6 +831,15 @@ def main():
     import fcntl
     if os.geteuid() != 0:
         raise SystemExit('Ejecutar como root mediante la unidad soc-nodo.service.')
+    if sys.argv[1:] == ['--snapshot']:
+        with open('/run/soc-nodo-snapshot.lock', 'a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+            info = run_snapshot(os.environ.get('SOC_NODO_ESTADO_DIR', '/var/lib/soc-nodo'))
+        print(f"Snapshot {info['ultimo']}: {info['indices']} índices; prueba de restauración: {info.get('prueba') or 'sin hacer'}.")
+        return
     config = Config()
     with open('/run/soc-nodo.lock', 'a') as lock:
         try:

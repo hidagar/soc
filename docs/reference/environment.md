@@ -18,6 +18,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_INDEXER_CERTS` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_INDEXER_READER_FILE` | [core/first_run.py](../../core/first_run.py), [core/reporting.py](../../core/reporting.py) |
 | `SOC_NATIVE_ENGINE_GATE` | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) |
+| `SOC_NODO_ESTADO_DIR` | [core/servicio_soc.py](../../core/servicio_soc.py) |
 | `SOC_NODO_FIRMA_KEY` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_NODO_TOKEN_SHA256` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_ALLOWED_HOSTS` | [socportal/settings.py](../../socportal/settings.py) |

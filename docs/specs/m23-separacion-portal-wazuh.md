@@ -118,7 +118,15 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Probado contra el laboratorio de Wazuh 5.0:** contenido y SSO correctos; el cliente 990 verificado con la comprobación completa de aislamiento; un detector borrado, recreado por el servicio. Los objetos del tenant no se rehicieron en el laboratorio porque no había credencial del panel.
 - **Queda para S.2:** publicar la proyección con un usuario limitado. Con dos máquinas el portal ya no publica con el certificado de administración.
 
-**Siguiente parte de S.1:** los paneles internos (con los clientes y las fuentes en el estado, sin leer la base del portal) y el snapshot del indexador con su prueba de restauración.
+**S.1, tercera parte, segunda mitad (18/12/2026, en rama, [#155](https://github.com/hidagar/soc/pull/155)): paneles internos y snapshot.** Con ella, S.1 queda completa en rama.
+- **Paneles internos:** el estado lleva los clientes activos y sus fuentes con el receptor listo, lo que el trabajo antiguo leía de la base del portal. La VM actualiza los paneles con el diseño de Wazuh 5 cada 30 minutos, o al cambiar. `soc_dashboard_design.sync` admite recibir los clientes y la versión y no guardar los originales.
+- **Snapshot:**
+  - Va en su propia unidad diaria (`soc-nodo-snapshot`) y no en la acción de cada minuto: un snapshot con su prueba puede tardar minutos y retrasaría los cambios de emisores y VPN (criterio de 2 minutos). La acción del estado solo pasa la retención y devuelve el último resultado.
+  - El código del snapshot pasa a `core/snapshot_indexador.py`, compartido con la copia de una sola máquina.
+  - Una prueba pospuesta por disco es un aviso, como en una sola máquina.
+- **Corrección:** la retención de snapshots podía dejar el repositorio vacío si todos estaban fuera de plazo; ahora siempre queda el más reciente.
+- **Con dos máquinas, la copia del portal falla con un mensaje claro hasta S.4,** porque su perfil exige piezas que pasan a la VM de Wazuh.
+- **Probado contra el laboratorio:** snapshot de 20 índices, prueba de restauración sin restos y retención que deja el más reciente. Los paneles no se cargaron allí porque no había credencial del panel.
 
 ## Decisiones abiertas
 

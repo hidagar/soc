@@ -1,0 +1,11 @@
+[Unit]
+Description=Centro SOC: snapshot diario del indexador
+
+[Timer]
+OnCalendar=*-*-* 03:17
+Persistent=true
+RandomizedDelaySec=10min
+Unit=soc-nodo-snapshot.service
+
+[Install]
+WantedBy=timers.target

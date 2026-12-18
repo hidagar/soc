@@ -1,0 +1,24 @@
+# Snapshot diario del indexador en la VM de Wazuh (Centro SOC, M23, S.1). Lo instala instalar_servicio_soc.sh.
+# Aparte de soc-nodo para que un snapshot con su prueba de restauración no retrase los cambios de cada minuto. Usa la
+# retención del último estado aplicado por soc-nodo; su resultado viaja en el informe de soc-nodo.
+[Unit]
+Description=Centro SOC: snapshot diario del indexador y prueba de restauración
+After=network-online.target wazuh-indexer.service
+ConditionPathExists=/var/lib/soc-nodo/snapshot-deseado.json
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/srv/soc-nodo
+EnvironmentFile=/etc/soc-nodo/nodo.env
+ExecStart=/usr/bin/python3 -m core.servicio_soc --snapshot
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/soc-nodo /run
+UMask=0077
+TimeoutStartSec=1800
+CPUWeight=20
+IOWeight=20

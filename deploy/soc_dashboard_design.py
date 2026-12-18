@@ -100,9 +100,11 @@ def build(s,slug,title,sources,clients=None,has_geo=False,version=4):
     objects.append(('dashboard','soc-'+slug,dashboard))
     return objects
 
-def sync(s):
-    clients=s.clients_and_sources();auth=s.credentials()
-    version=s.wazuh_version();S=SCHEMAS[version]
+def sync(s,clients=None,version=None,keep_originals=True):
+    """Paneles internos del SOC. Con dos máquinas (M23), el servicio del SOC de la VM de Wazuh pasa los clientes y
+    las fuentes del estado deseado y la versión, sin leer la base del portal, y no guarda los originales."""
+    clients=s.clients_and_sources() if clients is None else clients;auth=s.credentials()
+    version=s.wazuh_version() if version is None else version;S=SCHEMAS[version]
     for pattern in sorted({S['events'],S['findings']}):
         status,index=s.request('/api/saved_objects/index-pattern/'+pattern,auth)
         if status!=200:raise RuntimeError('Missing Wazuh index pattern')
@@ -115,7 +117,7 @@ def sync(s):
     objects.extend(build(s,'general','SOC general',all_sources,clients,geo,version))
     # Preserve originals once for recovery before updating the existing portal links.
     backup=Path('/home/deploy/soc-dashboard-design-originals.json')
-    if not backup.exists():
+    if keep_originals and not backup.exists():
         originals=[]
         for kind,oid,_ in objects:
             status,body=s.request(f'/api/saved_objects/{kind}/{oid}',auth)
@@ -126,3 +128,4 @@ def sync(s):
     for kind,oid,body in objects:
         print(kind,oid,s.upsert(auth,kind,oid,body,list(body['attributes'])))
     print('Dashboards:',len(clients)+1,'Geo support:',geo,'Objects:',len(objects))
+    return len(clients)+1,len(objects)

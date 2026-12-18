@@ -98,6 +98,8 @@ La unidad instalada puede tener overrides no presentes en Git. Consultar su conf
 - [deploy/systemd/soc-vpn.timer](../../deploy/systemd/soc-vpn.timer)
 - [deploy/systemd/soc-wazuh-https-db.service](../../deploy/systemd/soc-wazuh-https-db.service)
 - [deploy/systemd/soc-wazuh-https.service](../../deploy/systemd/soc-wazuh-https.service)
+- [deploy/wazuh5/nodo/soc-nodo-snapshot.service](../../deploy/wazuh5/nodo/soc-nodo-snapshot.service)
+- [deploy/wazuh5/nodo/soc-nodo-snapshot.timer](../../deploy/wazuh5/nodo/soc-nodo-snapshot.timer)
 - [deploy/wazuh5/nodo/soc-nodo.service](../../deploy/wazuh5/nodo/soc-nodo.service)
 - [deploy/wazuh5/nodo/soc-nodo.timer](../../deploy/wazuh5/nodo/soc-nodo.timer)
 - [deploy/wazuh5/sso/wazuh-dashboard-sso.service](../../deploy/wazuh5/sso/wazuh-dashboard-sso.service)

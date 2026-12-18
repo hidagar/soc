@@ -198,88 +198,15 @@ class HashingReader:
         return chunk
 
 def native_snapshot():
-    from .indexer_admin import admin_request
-    from .recovery_components import selected_indices
-    indices=selected_indices(admin_request('/_cat/indices?format=json&expand_wildcards=all'))
+    from .snapshot_indexador import create
     name='soc-'+timezone.now().strftime('%Y%m%d%H%M%S')
-    response=admin_request('/_snapshot/soc_recovery/'+name+'?wait_for_completion=true',{'indices':','.join(indices),'ignore_unavailable':False,'include_global_state':False},method='PUT',timeout=180)
-    snapshot=response.get('snapshot',{})
-    if snapshot.get('state')!='SUCCESS' or sorted(snapshot.get('indices',[]))!=indices: raise ValueError('El indexador no confirmó su snapshot completo.')
+    create(name)
     return name
 
-RESTORE_PREFIX='soc-restore-check-'
-# Margen de disco del indexador para la prueba: por debajo de la marca baja (85 % por defecto).
-RESTORE_DISK_LIMIT=0.80
-RESTORE_WAIT_ROUNDS=10  # hasta 10 minutos esperando a que se recuperen las réplicas de prueba
-
-def index_family(name):
-    """Familia de un índice sin la fecha final: los diarios de alertas son una sola familia."""
-    import re
-    # Wazuh 5: los índices de respaldo de un data stream llevan la generación (-000001), no la fecha.
-    return re.sub(r'-\d{6}\Z','-*',re.sub(r'\d{4}[.-]\d{2}(?:[.-]\d{2})?\Z','*',name))
-
-def restore_sample(indices):
-    """El índice más reciente de cada familia: prueba que el snapshot se restaura sin duplicar
-    todo el histórico en el clúster vivo (cada copia diaria restauraba todos los índices)."""
-    latest={}
-    for name in sorted(indices):latest[index_family(name)]=name
-    return sorted(latest.values())
-
-def restore_inventory(indices):
-    """Lo que cambia la prueba: familias, no nombres diarios (antes se repetía cada día)."""
-    return hashlib.sha256(json.dumps(sorted({index_family(n) for n in indices})).encode()).hexdigest()
-
-def remove_restore_leftovers():
-    """Índices de prueba de una ejecución cortada antes de su limpieza. Solo el prefijo propio."""
-    from .indexer_admin import admin_request
-    admin_request('/'+RESTORE_PREFIX+'*?expand_wildcards=all',method='DELETE')
-
-def restore_space_problem(indices):
-    """Motivo para no restaurar ahora si la prueba acercaría el disco a las marcas de agua."""
-    from .indexer_admin import admin_request
-    rows=admin_request('/_cat/indices/'+','.join(indices)+'?format=json&bytes=b&expand_wildcards=all')
-    needed=sum(int(r.get('pri.store.size') or r.get('store.size') or 0) for r in rows) if isinstance(rows,list) else 0
-    for node in admin_request('/_cat/allocation?format=json&bytes=b') or []:
-        total,used=int(node.get('disk.total') or 0),int(node.get('disk.used') or 0)
-        if total and (used+needed)/total>RESTORE_DISK_LIMIT:
-            return f'el disco del indexador quedaría por encima del {int(RESTORE_DISK_LIMIT*100)} %'
-    return ''
-
-def test_indexer_restore(name):
-    from .indexer_admin import admin_request
-    import secrets
-    import re
-    if not re.fullmatch(r'soc-\d{14}',name):raise ValueError('Invalid snapshot name')
-    from .recovery_components import selected_indices
-    snapshots=admin_request('/_snapshot/soc_recovery/'+name).get('snapshots',[])
-    if len(snapshots)!=1 or snapshots[0].get('state')!='SUCCESS':raise ValueError('Snapshot not verified')
-    expected=selected_indices([{'index':n} for n in snapshots[0].get('indices',[])])
-    if sorted(snapshots[0]['indices'])!=expected:raise ValueError('Snapshot includes unsupported indices')
-    sample=restore_sample(expected)
-    problem=restore_space_problem(sample)
-    if problem:
-        return {'native_restore':'pospuesta','native_restore_reason':problem}
-    prefix=RESTORE_PREFIX+secrets.token_hex(8)+'-'
-    try:
-        answer=admin_request('/_snapshot/soc_recovery/'+name+'/_restore',{
-            'indices':','.join(sample),'include_global_state':False,'include_aliases':False,
-            'rename_pattern':'(.+)','rename_replacement':prefix+'$1',
-            'index_settings':{'index.number_of_replicas':0}},timeout=90)
-        if not answer.get('accepted'): raise ValueError('Restauración de prueba rechazada.')
-        for _ in range(RESTORE_WAIT_ROUNDS):
-            health=admin_request('/_cluster/health/'+prefix+'*?expand_wildcards=all&wait_for_status=yellow&wait_for_no_initializing_shards=true&timeout=60s',timeout=70)
-            if not health.get('timed_out'):break
-        if health.get('timed_out') or health.get('status')=='red': raise ValueError('Las réplicas de prueba no pudieron recuperarse.')
-        admin_request('/'+prefix+'*/_refresh?expand_wildcards=all',method='POST')
-        rows=admin_request('/_cat/indices/'+prefix+'*?format=json&expand_wildcards=all')
-        if not isinstance(rows,list) or not rows: raise ValueError('No se restauraron índices de prueba.')
-        if sorted(r['index'] for r in rows)!=sorted(prefix+n for n in sample): raise ValueError('Ámbito de restauración incorrecto o incompleto.')
-        saved=sum(n.startswith(('.kibana','.opensearch_dashboards')) for n in sample)
-        return {'native_restore':'ok','native_restore_profile':2,'restored_indices':len(rows),'snapshot_indices':len(expected),
-                'restored_saved_object_indices':saved,'restored_docs':sum(int(r.get('docs.count') or 0) for r in rows)}
-    finally:
-        # Unique, controlled prefix; never delete the live Wazuh indices.
-        admin_request('/'+prefix+'*?expand_wildcards=all',method='DELETE')
+# El snapshot y su prueba están en core/snapshot_indexador.py (sin Django), compartidos con el servicio del SOC de la
+# VM de Wazuh (M23).
+from .snapshot_indexador import (RESTORE_DISK_LIMIT, RESTORE_PREFIX, RESTORE_WAIT_ROUNDS, index_family,  # noqa: E402,F401
+    remove_restore_leftovers, restore_inventory, restore_sample, restore_space_problem, test_restore as test_indexer_restore)
 
 def remove_stale_builds():
     """Carpetas build-* de una copia cortada: contienen portal.env y la base en claro."""
@@ -314,9 +241,20 @@ BACKUP_ROOTS=(
     (Path('/var/lib/soc-portal/flow-observations'),'data/flow-observations'),
 )
 
+REMOTE_PENDING=('Con Wazuh en otra VM, la copia del portal llega con M23 S.4. El snapshot del indexador lo hace la VM '
+                'de Wazuh (soc-nodo-snapshot) y se ve en su informe.')
+
 def make_backup(run):
     if connection.vendor not in DATABASE_MEMBERS:
         run.status='failed'; run.error='Motor de base sin copia soportada.'; run.save()
+        return
+    from . import wazuh_node
+    if wazuh_node.enabled():
+        # Su perfil exige la configuración del indexador, del panel y el snapshot, que pasan a la VM de Wazuh: fallaría
+        # con un error confuso. Hasta S.4, un fallo claro y su aviso; nunca una copia «verificada» incompleta.
+        run.status='failed'; run.error=REMOTE_PENDING; run.save()
+        from .operations import set_issue
+        set_issue('platform:backup','Copia de seguridad fallida',severity='critical',details=REMOTE_PENDING)
         return
     cfg,_=RecoverySettings.objects.get_or_create(pk=1)
     ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -420,7 +358,6 @@ def expire_old_backups(cfg):
 def retention(cfg):
     """Caducidad de las copias propias y de los snapshots nativos. Los datos del portal se limpian
     aparte, cada hora y sin depender de las copias (retention.prune)."""
-    import re
     cutoff=timezone.now()-timedelta(days=cfg.retention_days)
     for run in BackupRun.objects.filter(created_at__lt=cutoff,status__in=['verified','local_verified','failed']).exclude(filename=''):
         # Keep the latest successful copy even when maintenance has suspended new backups.
@@ -434,8 +371,5 @@ def retention(cfg):
         else:
             run.status='expired'; run.save(update_fields=['status'])
     # Native snapshots age out through the repository API, never by deleting repository files.
-    from .indexer_admin import admin_request
-    snapshots=admin_request('/_snapshot/soc_recovery/_all').get('snapshots',[])
-    for snap in snapshots:
-        if re.fullmatch(r'soc-\d{14}',snap.get('snapshot','')) and snap.get('end_time_in_millis',0)<cutoff.timestamp()*1000 and len(snapshots)>1:
-            admin_request('/_snapshot/soc_recovery/'+snap['snapshot'],method='DELETE')
+    from .snapshot_indexador import expire
+    expire(cutoff.timestamp()*1000)
