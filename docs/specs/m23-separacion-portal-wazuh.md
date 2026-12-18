@@ -1,6 +1,6 @@
-# S-separacion-portal-wazuh · Portal y Wazuh en dos máquinas
+# M23 · Portal y Wazuh en dos máquinas
 
-**Estado:** Borrador · **Pide:** responsable del producto · **Desarrolla:** equipo del SOC · **Fecha:** 18/12/2026
+**Estado:** Acordada (18/12/2026) · **Pide:** responsable del producto · **Desarrolla:** equipo del SOC · **Fecha:** 18/12/2026
 
 ## Problema
 
@@ -23,6 +23,7 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 | **S.2 Portal remoto** | El portal lee el indexador por IP privada con su usuario lector y escribe la proyección por cliente con un usuario limitado a `soc-customer-*`, sin el certificado de administración. Usa la API del servidor de Wazuh (55000) con un usuario propio limitado a agentes y grupos, para la tercera parte de 22.5. |
 | **S.3 SSO entre máquinas** | El Nginx del portal publica `/wazuh/` hacia la instancia SSO de la VM de Wazuh por TLS verificado. Esa instancia solo acepta conexiones de la IP privada del portal. |
 | **S.4 Salud y copias** | Salud del SOC ve las dos máquinas: el servicio del SOC informa del estado de sus servicios y de la última aplicación, y la falta de informe es un aviso. Cada máquina tiene su copia: la del portal (base y configuración) y la de Wazuh (snapshot y configuración), con la prueba de restauración en cada una. |
+| **S.6 SSO con JWT** | Decisión 7: el portal firma un JWT corto con el usuario, los roles y el espacio, y el indexador y la instancia SSO lo validan. Unas cabeceras falsas ya no bastan y la autenticación por proxy se desactiva. Va antes del cambio. |
 | **S.5 Cambio** | Junto con 22.7: la VM nueva de Wazuh 5 recibe los logs y el portal empieza a usarla. Volver atrás es apuntar de nuevo al Wazuh 4 local. |
 
 - **SOC:** las mismas pantallas. En «Salud del SOC», el estado de cada máquina y la última aplicación del servicio del SOC.
@@ -30,7 +31,6 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Fuera del alcance:**
   - clúster de varios nodos y alta disponibilidad;
   - PostgreSQL;
-  - el cambio del SSO a JWT, que se decide aparte (M22);
   - la separación con Wazuh 4: solo se admite con `SOC_WAZUH_VERSION=5`, porque la lectura 4.x depende de archivos locales (`alerts.json`, `/var/ossec`).
 
 ## Criterios de aceptación
@@ -90,17 +90,19 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 
 ## Decisiones abiertas
 
+**Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).
+
 1. **¿Entra en la hoja de ruta como M23, unida al cambio de 22.7?** Recomendado: sí. La VM nueva ya hace falta, y separar a la vez evita migrar dos veces.
 2. **Canal entre máquinas.** Recomendado: que el servicio del SOC pida el estado al portal (HTTPS con certificado de cliente propio). Así la VM pública nunca entra en la de Wazuh. La alternativa, que el portal envíe por SSH, le daría acceso a la VM de Wazuh.
 3. **¿Dónde terminan la VPN de las sedes y su resolvedor DNS?** Recomendado: en la VM de Wazuh, porque los logs llegan allí. Por la VPN solo pasan Syslog y DNS; las API de los firewalls salen del portal.
 4. **¿Qué máquina se queda con 172.20.10.20?** Recomendado: la de Wazuh, para que las sedes no cambien nada. El portal solo cambia su redirección pública.
 5. **Copias.** Recomendado: las dos, la copia propia de cada máquina, que se puede verificar y restaurar por partes, y vzdump de Proxmox para la máquina entera.
 6. **Recursos de cada VM.** Medir en el laboratorio con la carga real antes de crear la VM de Wazuh.
-7. **SSO con JWT** (pendiente de M22). Con dos máquinas, el riesgo de las cabeceras se limita a la VM de Wazuh y a lo que envíe el portal. Sigue siendo recomendable antes del cambio.
+7. **SSO con JWT** (hallazgo de M22). Con dos máquinas, el riesgo de las cabeceras se limita a la VM de Wazuh y a lo que envíe el portal. Recomendado antes del cambio; queda como entrega S.6.
 
 ## Tamaño orientativo
 
-Grande: unas 4 a 6 semanas para una persona, además del laboratorio en Proxmox. La mayor parte es S.1 (servicio del SOC) y S.4 (salud y copias).
+Grande: unas 5 a 7 semanas para una persona con el SSO con JWT, además del laboratorio en Proxmox. La mayor parte es S.1 (servicio del SOC), S.4 (salud y copias) y S.6 (JWT).
 
 ## Al entregar
 

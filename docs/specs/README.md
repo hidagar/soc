@@ -23,6 +23,6 @@ Una spec describe una funcionalidad **antes** de programarla: el problema, qué 
 | Código | Spec | Estado |
 |---|---|---|
 | M22 | [Migración a Wazuh 5](m22-migracion-wazuh-5.md) | Acordada (17/12/2026) |
-| S-separacion-portal-wazuh | [Portal y Wazuh en dos máquinas](s-separacion-portal-wazuh.md) | Borrador (18/12/2026) |
+| M23 | [Portal y Wazuh en dos máquinas](m23-separacion-portal-wazuh.md) | Acordada (18/12/2026) |
 
 Las mejoras M1 a M11 se definieron en la tabla de la [hoja de ruta](../roadmap.md), antes de existir esta carpeta.
