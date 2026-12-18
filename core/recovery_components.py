@@ -15,6 +15,14 @@ REQUIRED=(
     'config/bootstrap/wazuh-install-files.tar',
 )+tuple('config/live-security/'+kind+'.json' for kind in SECURITY_KINDS)
 
+# Portal con Wazuh en otra VM (M23, S.4): la configuración del indexador, del panel y su seguridad son de esa VM.
+PORTAL_PROFILE=3
+PORTAL_REQUIRED=(
+    'config/soc-portal/portal.env','code/portal/manage.py',
+    'config/soc-portal/nodo-firma.key','config/soc-portal/indexer-reader.json','config/soc-portal/indexer-projection.json',
+    'config/nginx/snippets/soc-wazuh-rutas.conf','config/nginx/sites-available/soc-nodo',
+)
+
 def selected_indices(rows):
     if not isinstance(rows,list) or len(rows)>10000:raise ValueError('Invalid index catalogue')
     names=sorted({r['index'] for r in rows if isinstance(r,dict) and isinstance(r.get('index'),str) and INDEX_NAME.fullmatch(r['index'])})
@@ -36,6 +44,12 @@ def export_live_security(directory,api):
     return result
 
 def verify_profile(manifest,hashes):
+    if manifest.get('profile')==PORTAL_PROFILE:
+        missing=[name for name in PORTAL_REQUIRED if name not in hashes]
+        if missing or not {'portal.sqlite3','portal.pgdump'}&set(hashes):raise ValueError('Recovery components missing')
+        vm=(manifest.get('wazuh_vm') or {}).get('copia')
+        if vm and 'wazuh-vm/'+vm not in hashes:raise ValueError('Wazuh VM copy missing')
+        return {'profile':PORTAL_PROFILE,'coverage':{'portal':True,'wazuh_vm_copy':bool(vm)}}
     if manifest.get('profile')!=PROFILE:return {}
     missing=[name for name in REQUIRED if name not in hashes]
     # Base del portal: copia SQLite o pg_dump, según el motor en uso.

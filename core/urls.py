@@ -66,6 +66,7 @@ urlpatterns = [
     path('nodo/estado/',wazuh_node.state,name='wazuh_node_state'),
     path('nodo/informe/',wazuh_node.report,name='wazuh_node_report'),
     path('nodo/dns/<str:name>/',wazuh_node.zone,name='wazuh_node_zone'),
+    path('nodo/copia/',wazuh_node.vm_copy,name='wazuh_node_copy'),
     path('devices/<int:pk>/secure-logs/',secure_logs.setup,name='secure_log_setup'),
     path('activate/<int:uid>/<str:token>/',invitations.activate,name='accept_invitation'),
     path('operations/investigation/',investigation.explore,name='security_explore'),

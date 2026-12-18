@@ -3,15 +3,13 @@ Sin red ni root: el indexador y el panel se sustituyen."""
 import json
 import tempfile
 import time
-from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.utils import timezone
 
-from core import recovery, servicio_soc, snapshot_indexador, wazuh_clientes, wazuh_node
-from core.models import BackupRun, Client, Device, ExportConfiguration, OperationalIssue, RecoverySettings, Site
+from core import servicio_soc, snapshot_indexador, wazuh_clientes, wazuh_node
+from core.models import Client, Device, ExportConfiguration, RecoverySettings, Site
 
 DAY = 24 * 3600 * 1000
 
@@ -124,7 +122,11 @@ class ServiceSnapshotTests(SimpleTestCase):
         self.assertFalse(result['ok'])
         self.assertIn('Todavía no hay snapshot', result['mensaje'])
         self.assertEqual(json.loads((self.state / 'snapshot-deseado.json').read_text()), {'retencion_dias': 15})
+        copy = {'nombre': 'soc-wazuh-20261218T031700Z.socbak', 'creada_ms': self.context.now_ms - 3600_000, 'verificada': True,
+                'subida': True, 'sha256': 'a' * 64}
         self.write(ultimo='soc-20261218031700', creado_ms=self.context.now_ms - 3600_000, indices=17, prueba='ok')
+        self.assertIn('falta la copia de la configuración', servicio_soc._snapshot({'retencion_dias': 15}, self.context)['mensaje'])
+        self.write(ultimo='soc-20261218031700', creado_ms=self.context.now_ms - 3600_000, indices=17, prueba='ok', copia=copy)
         self.assertTrue(servicio_soc._snapshot({'retencion_dias': 15}, self.context)['ok'])
         self.write(ultimo='soc-20261216031700', creado_ms=self.context.now_ms - 2 * DAY, indices=17, prueba='ok')
         self.assertIn('más de 36 horas', servicio_soc._snapshot({'retencion_dias': 15}, self.context)['mensaje'])
@@ -202,15 +204,3 @@ class PortalTests(TestCase):
         actions = servicio_soc.validate(json.loads(json.dumps(wazuh_node.desired_state())))['acciones']
         self.assertEqual(actions['paneles'], {'clientes': [['talleres', 'Talleres Ejemplo']], 'fuentes': [['talleres', '198.51.100.10']]})
         self.assertEqual(actions['snapshot'], {'retencion_dias': 15})
-
-    def test_the_portal_backup_fails_clearly_until_s4_without_touching_the_indexer(self):
-        run = BackupRun.objects.create()
-        with mock.patch.object(recovery, 'native_snapshot') as snapshot, mock.patch('core.indexer_admin.admin_request') as admin:
-            recovery.make_backup(run)
-        snapshot.assert_not_called()
-        admin.assert_not_called()
-        run.refresh_from_db()
-        self.assertEqual((run.status, run.error), ('failed', recovery.REMOTE_PENDING))
-        self.assertIn('S.4', OperationalIssue.objects.get(key='platform:backup', active=True).details)
-        self.assertFalse(BackupRun.objects.filter(status__in=['verified', 'local_verified']).exists())
-        self.assertLess(run.created_at, timezone.now() + timedelta(seconds=1))

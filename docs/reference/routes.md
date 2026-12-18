@@ -20,6 +20,7 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | `nodo/estado/` | `wazuh_node_state` | `wazuh_node.state` |
 | `nodo/informe/` | `wazuh_node_report` | `wazuh_node.report` |
 | `nodo/dns/<str:name>/` | `wazuh_node_zone` | `wazuh_node.zone` |
+| `nodo/copia/` | `wazuh_node_copy` | `wazuh_node.vm_copy` |
 | `devices/<int:pk>/secure-logs/` | `secure_log_setup` | `secure_logs.setup` |
 | `activate/<int:uid>/<str:token>/` | `accept_invitation` | `invitations.activate` |
 | `operations/investigation/` | `security_explore` | `investigation.explore` |

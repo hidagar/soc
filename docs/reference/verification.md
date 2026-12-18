@@ -39,6 +39,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_connection_guide.py](../../core/test_connection_guide.py) | 6 |
 | [core/test_connectivity.py](../../core/test_connectivity.py) | 5 |
 | [core/test_continuity.py](../../core/test_continuity.py) | 22 |
+| [core/test_copias_dos_maquinas.py](../../core/test_copias_dos_maquinas.py) | 9 |
 | [core/test_crowdsec_catalog.py](../../core/test_crowdsec_catalog.py) | 9 |
 | [core/test_customer_notices.py](../../core/test_customer_notices.py) | 12 |
 | [core/test_customer_portal.py](../../core/test_customer_portal.py) | 8 |
@@ -138,7 +139,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_service_metrics.py](../../core/test_service_metrics.py) | 4 |
 | [core/test_servicio_soc.py](../../core/test_servicio_soc.py) | 17 |
 | [core/test_servicio_soc_operacion.py](../../core/test_servicio_soc_operacion.py) | 15 |
-| [core/test_servicio_soc_paneles.py](../../core/test_servicio_soc_paneles.py) | 10 |
+| [core/test_servicio_soc_paneles.py](../../core/test_servicio_soc_paneles.py) | 9 |
 | [core/test_servicio_soc_red.py](../../core/test_servicio_soc_red.py) | 18 |
 | [core/test_session_policy.py](../../core/test_session_policy.py) | 1 |
 | [core/test_site_client_context.py](../../core/test_site_client_context.py) | 4 |

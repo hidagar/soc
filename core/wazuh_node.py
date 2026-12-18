@@ -236,6 +236,82 @@ def zone(request, name):
     return HttpResponse(text.encode('utf-8'), content_type='text/plain; charset=utf-8')
 
 
+MAX_VM_COPY = 1024 * 1024 * 1024
+VM_COPIES_KEPT = 3
+
+
+def vm_copies_dir():
+    from pathlib import Path
+    import os
+    return Path(os.environ.get('SOC_NODO_COPIAS_DIR', str(Path(settings.BASE_DIR) / 'data' / 'nodo-copias')))
+
+
+def latest_vm_copy():
+    """La última copia de la VM de Wazuh recibida (cifrada con la clave de esa VM), o None."""
+    copies = sorted(p for p in vm_copies_dir().glob('soc-wazuh-*.socbak') if servicio_soc.COPY_NAME.fullmatch(p.name)) \
+        if vm_copies_dir().is_dir() else []
+    return copies[-1] if copies else None
+
+
+def vm_backup_summary():
+    """Lo que informó la VM de Wazuh de su snapshot y su copia, para el manifiesto de la copia del portal."""
+    item = result('snapshot') or {}
+    summary = {key: item.get(key) for key in ('ultimo', 'creado_ms', 'prueba', 'prueba_ms', 'copia_ms', 'copia_verificada')}
+    summary['copia_informada'] = item.get('copia')  # la que dice la VM; la incluida es `copia` en el manifiesto
+    return summary
+
+
+@csrf_exempt
+@never_cache
+@require_POST
+def vm_copy(request):
+    """Copia cifrada de la configuración de la VM de Wazuh (S.4). El portal no tiene su clave: comprueba el nombre, el
+    formato y la huella, la guarda tal cual (0600) y la incluye en su copia diaria. Se lee por bloques, sin cargarla."""
+    import hashlib
+    import os
+    import re
+    from .copia_cifrada import MAGIC
+    if not enabled():
+        raise Http404
+    refused = _authorized(request)
+    if refused:
+        return refused
+    name = request.headers.get('X-SOC-Copia', '')
+    expected = request.headers.get('X-SOC-Copia-SHA256', '').lower()
+    try:
+        size = int(request.META.get('CONTENT_LENGTH') or 0)
+    except ValueError:
+        size = 0
+    if not servicio_soc.COPY_NAME.fullmatch(name) or not re.fullmatch(r'[0-9a-f]{64}', expected) or not 0 < size <= MAX_VM_COPY:
+        return JsonResponse({'error': 'copia no válida'}, status=400)
+    folder = vm_copies_dir()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    final = folder / name
+    temp = folder / ('.' + name + '.tmp')
+    digest, received = hashlib.sha256(), 0
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as output:
+            for chunk in iter(lambda: request.read(1024 * 1024), b''):
+                if received == 0 and not chunk.startswith(MAGIC):
+                    raise ValueError
+                received += len(chunk)
+                if received > MAX_VM_COPY:
+                    raise ValueError
+                digest.update(chunk)
+                output.write(chunk)
+        if received != size or digest.hexdigest() != expected:
+            raise ValueError
+        os.replace(temp, final)
+    except (ValueError, OSError):
+        temp.unlink(missing_ok=True)
+        return JsonResponse({'error': 'copia no válida'}, status=400)
+    copies = sorted(p for p in folder.glob('soc-wazuh-*.socbak') if servicio_soc.COPY_NAME.fullmatch(p.name))
+    for old in copies[:-VM_COPIES_KEPT]:
+        old.unlink(missing_ok=True)
+    return JsonResponse({'ok': True})
+
+
 @csrf_exempt
 @never_cache
 @require_POST

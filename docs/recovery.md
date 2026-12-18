@@ -24,13 +24,28 @@ El ensayo del indexador se repite a los 30 días o cuando cambian las familias d
 
 La copia diaria (03:15) se crea si ese día local aún no tiene ninguna en cola, en curso o correcta (`queue_daily_backup`). Antes se comparaba con la fecha UTC: si el temporizador se recuperaba entre las 00:00 y las 02:00 tras un apagado, la copia del día anterior contaba como la de hoy.
 
-Tras una copia verificada se retiran las copias y snapshots que superan la retención; siempre queda al menos un snapshot (antes, con todos fuera de plazo, por ejemplo con las copias detenidas, se borraban todos; corregido el 18/12/2026). Si eso falla (por ejemplo, el repositorio de snapshots no responde), la copia sigue verificada y se avisa aparte (`platform:backup-retention`, advertencia); antes ese fallo la marcaba como fallida con aviso crítico. La limpieza de detecciones antiguas ya no depende de las copias: véase [operación](operations.md#conservación-de-datos).
+Tras una copia verificada se retiran las copias y snapshots que superan la retención (con dos máquinas, los snapshots los retira la VM de Wazuh); siempre queda al menos un snapshot (antes, con todos fuera de plazo, por ejemplo con las copias detenidas, se borraban todos; corregido el 18/12/2026). Si eso falla (por ejemplo, el repositorio de snapshots no responde), la copia sigue verificada y se avisa aparte (`platform:backup-retention`, advertencia); antes ese fallo la marcaba como fallida con aviso crítico. La limpieza de detecciones antiguas ya no depende de las copias: véase [operación](operations.md#conservación-de-datos).
 
 El usuario realiza copias de VM: no inventar/configurar SFTP por ello. Registrar fecha/destino externo y restaurar en aislamiento. No afirmar RPO/RTO sin medir pérdida máxima y tiempo real.
 
 ## Con el portal y Wazuh en dos máquinas
 
-Con `SOC_WAZUH_REMOTO=1` ([M23](specs/m23-separacion-portal-wazuh.md)), el snapshot del indexador y su prueba de restauración los hace la VM de Wazuh (`soc-nodo-snapshot`, a diario, código en `core/snapshot_indexador.py`, el mismo que la copia de una sola máquina). Usa la retención de «Copias» del portal, y su resultado llega en el informe del servicio del SOC; Salud avisa si es de más de 36 horas, si falló o si la prueba falló o se pospuso. La copia propia de cada máquina, con su prueba de restauración, llega con S.4. Hasta entonces, con dos máquinas, la copia del portal falla con un mensaje claro en lugar de dar por verificada una copia incompleta ([despliegue](deployment.md#servicio-del-soc-en-la-vm-de-wazuh)).
+Con `SOC_WAZUH_REMOTO=1` ([M23](specs/m23-separacion-portal-wazuh.md), S.4), cada máquina tiene su copia, y las dos salen por el mismo camino: el destino externo de «Copias y recuperación». vzdump de Proxmox copia además cada VM entera.
+
+- **Copia del portal (perfil 3).**
+  - **Contenido:** la base, la configuración (`/etc/soc-portal` con sus claves, las credenciales del indexador y la clave de firma del canal), el código, las rutas de Nginx y las unidades. No lleva el snapshot ni la seguridad del indexador, que son de la VM de Wazuh.
+  - **Verificación:** la de siempre (descifrar, huellas de cada archivo e integridad de la base), con las piezas propias del portal exigidas (`PORTAL_REQUIRED`).
+  - **Dentro va también la última copia de la VM de Wazuh, tal cual** (`wazuh-vm/…`): el portal no tiene su clave y no puede leerla; así sale de la VM con esta. El manifiesto anota además lo que informó la VM de su snapshot y su copia.
+- **Copia de la VM de Wazuh.**
+  - **Cuándo:** la hace `soc-nodo-snapshot` a diario, tras el snapshot y su prueba.
+  - **Contenido:** la configuración del gestor, del indexador, del panel, de la API (con `rbac.db` copiado de forma consistente) y del agente; la seguridad viva del indexador exportada; rsyslog, VPN, DNS del SOC, `/etc/soc-nodo`, las unidades y `wazuh-install-files.tar`.
+  - **Cifrado:** con el mismo formato que la del portal (`core/copia_cifrada.py`) y su propia clave, `/etc/soc-nodo/copia.key`, que queda fuera de la copia.
+  - **Verificación por partes, al momento:** descifrar, leer el archivo entero, comparar cada huella con el manifiesto, exigir las piezas imprescindibles y comprobar la integridad del `rbac.db`.
+  - **Dónde queda:** en `/var/lib/soc-nodo/copias`, con la retención de «Copias», y el servicio del SOC la sube al portal por el canal privado (`POST /nodo/copia/`). El portal comprueba el nombre, el formato y la huella, y guarda las tres últimas.
+  - **Avisos:** Salud del SOC avisa si falta la copia de las últimas 36 horas, si no se verificó o si no ha llegado al portal.
+- **Custodia de la clave de la VM.** `instalar_servicio_soc.sh` la crea y muestra solo su huella. Hay que guardar una copia fuera de la VM, como la del portal: sin ella no se puede restaurar por partes la copia de la VM si se pierde la máquina. vzdump la incluye, pero dentro de la propia VM.
+- **Restaurar por partes:** `cd /srv/soc-nodo && python3 -m core.copia_cifrada --descifrar COPIA.socbak copia.tar.gz /etc/soc-nodo/copia.key`, y después extraer del tar lo necesario. `manifest.json` trae la huella de cada archivo.
+- **Probado contra el laboratorio de Wazuh 5.0:** copia de 2406 archivos (1,1 MiB) con la seguridad viva exportada y el `rbac.db` real, verificada; descifrada con el comando de arriba, con las huellas iguales al manifiesto y el `rbac.db` íntegro. Sin probar: la restauración completa de las dos máquinas en VM aisladas, criterio de aceptación de M23 que queda para el ensayo con las VM reales.
 
 ## Claves
 

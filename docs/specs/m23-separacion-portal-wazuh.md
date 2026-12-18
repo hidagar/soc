@@ -150,6 +150,13 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Portal:** con dos máquinas, `platform_health` solo comprueba en local el portal; los servicios y el disco de Wazuh salen del informe. Sin informe no se resuelve nada.
 - **Salud del SOC:** la tarjeta «VM de Wazuh», solo para quien opera la plataforma, muestra el último informe, lo aplicado, los servicios, el disco y el último snapshot. Un informe viejo se muestra como «Sin dato reciente». Capturas a 1366 y 390 px con informe reciente, viejo y sin informe.
 
+**S.4, segunda parte (18/12/2026, en rama, [#159](https://github.com/hidagar/soc/pull/159)): copia de cada máquina.** Con ella, S.4 queda completa en rama.
+- **Portal:** con dos máquinas, la copia tiene su propio perfil (3): base, configuración y claves del portal, sin snapshot ni seguridad del indexador. Lleva dentro la última copia de la VM de Wazuh tal cual (cifrada con la clave de la VM).
+- **VM de Wazuh:** `soc-nodo-snapshot` hace a diario la copia cifrada de su configuración, con la seguridad viva exportada y el `rbac.db`. La verifica por partes al momento y el servicio la sube al portal por el canal privado. El formato cifrado pasa a `core/copia_cifrada.py`, compartido por las dos.
+- **Avisos:** si falta la copia de las últimas 36 horas, si no se verificó o si no ha llegado al portal.
+- **Probado contra el laboratorio:** copia real verificada y restaurada por partes con el comando documentado.
+- **Pendiente para el ensayo con las VM reales:** restaurar las dos máquinas enteras en VM aisladas (criterio de aceptación).
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

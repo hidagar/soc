@@ -2,8 +2,8 @@
 # Lo instala deploy/wazuh5/nodo/preparar_portal.sh en /etc/nginx/sites-available/soc-nodo, con las IP sustituidas.
 # - Solo escucha en la IP privada del portal y solo admite la IP privada de la VM de Wazuh.
 # - TLS con la CA privada del canal (nodo-ca) y certificado de cliente obligatorio: el de la VM de Wazuh.
-# - Solo tres rutas: GET /nodo/estado/, GET /nodo/dns/<zona>/ (listas del DNS del SOC, comprobadas con el resumen
-#   firmado) y POST /nodo/informe/. El portal además exige el token del servicio.
+# - Solo cuatro rutas: GET /nodo/estado/, GET /nodo/dns/<zona>/ (listas del DNS del SOC, comprobadas con el resumen
+#   firmado), POST /nodo/informe/ y POST /nodo/copia/ (copia cifrada de la VM de Wazuh). El portal además exige el token del servicio.
 # El servidor público del portal responde 404 en /nodo/ (install.sh).
 server {
     listen __IP_PORTAL__:8443 ssl;
@@ -39,6 +39,20 @@ server {
         proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Cookie "";
         proxy_read_timeout 30s;
+    }
+
+    # Copia cifrada de la configuración de la VM de Wazuh (S.4): hasta 1 GiB, sin almacenar en el disco de Nginx.
+    location = /nodo/copia/ {
+        limit_except POST { deny all; }
+        client_max_body_size 1g;
+        proxy_request_buffering off;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Cookie "";
+        proxy_read_timeout 300s;
     }
 
     location ~ ^/nodo/dns/soc-c[0-9]+/$ {

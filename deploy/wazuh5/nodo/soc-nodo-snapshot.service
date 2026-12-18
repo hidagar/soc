@@ -2,7 +2,7 @@
 # Aparte de soc-nodo para que un snapshot con su prueba de restauración no retrase los cambios de cada minuto. Usa la
 # retención del último estado aplicado por soc-nodo; su resultado viaja en el informe de soc-nodo.
 [Unit]
-Description=Centro SOC: snapshot diario del indexador y prueba de restauración
+Description=Centro SOC: snapshot diario del indexador, prueba de restauración y copia de la VM
 After=network-online.target wazuh-indexer.service
 ConditionPathExists=/var/lib/soc-nodo/snapshot-deseado.json
 
@@ -16,7 +16,8 @@ ExecStart=/usr/bin/python3 -m core.servicio_soc --snapshot
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
+# Solo lectura: la copia de la VM lleva wazuh-install-files.tar (/home/deploy/soc-setup).
+ProtectHome=read-only
 ReadWritePaths=/var/lib/soc-nodo /run
 UMask=0077
 TimeoutStartSec=1800

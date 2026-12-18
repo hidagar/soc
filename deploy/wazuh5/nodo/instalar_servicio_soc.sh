@@ -22,7 +22,7 @@ CONF=/etc/soc-nodo
 MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
   core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
   core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py core/snapshot_indexador.py core/recovery_components.py
-  core/usuarios_indexador.py
+  core/usuarios_indexador.py core/copia_cifrada.py
   deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
 MODO=${1:-}
 URL=${2:-}
@@ -42,7 +42,7 @@ echo "Comprobando el servicio del SOC en la VM de Wazuh:"
 [ -d /etc/wazuh-manager ] || aviso "no hay gestor de Wazuh 5 (/etc/wazuh-manager)"
 command -v rsyslogd >/dev/null || aviso "rsyslog no está instalado"
 for modulo in $MODULOS; do cmp -s "$RAIZ/$modulo" "$CODIGO/$modulo" 2>/dev/null || aviso "falta o difiere $CODIGO/$modulo"; done
-for archivo in nodo.key nodo.crt token nodo.env; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
+for archivo in nodo.key nodo.crt token nodo.env copia.key; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
 for archivo in portal-ca.pem portal-firma.pub; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo (copiarlo del portal)"; done
 UNIDADES="soc-nodo.service soc-nodo.timer soc-nodo-snapshot.service soc-nodo-snapshot.timer"
 for unidad in $UNIDADES; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
@@ -76,6 +76,9 @@ if [ ! -f "$CONF/nodo.key" ]; then
     -addext "extendedKeyUsage=clientAuth" -keyout "$CONF/nodo.key" -out "$CONF/nodo.crt" 2>/dev/null
 fi
 [ -f "$CONF/token" ] || openssl rand -hex 32 > "$CONF/token"
+# Clave de la copia de la configuración de esta VM (S.4). Queda fuera de la copia: guardar una copia aparte (vzdump la
+# incluye, pero restaurar por partes sin la VM exige tenerla). No se muestra; solo su huella.
+[ -f "$CONF/copia.key" ] || /usr/bin/python3 -I -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())' > "$CONF/copia.key"
 if [ ! -f "$CONF/nodo.env" ]; then
   sed "s#https://__IP_PORTAL__:8443#$URL#" "$DIR/nodo.env.example" > "$CONF/nodo.env"
 fi
@@ -94,3 +97,6 @@ echo
 echo "Llevar al portal (deploy/wazuh5/nodo/preparar_portal.sh):"
 echo "  - el certificado de cliente $CONF/nodo.crt, como /etc/soc-portal/nodo-cliente.crt;"
 echo "  - SOC_NODO_TOKEN_SHA256=$(tr -d '\n' < "$CONF/token" | sha256sum | cut -d' ' -f1)"
+echo
+echo "Guardar fuera de esta VM una copia de $CONF/copia.key (huella $(sha256sum "$CONF/copia.key" | cut -c1-16)…): sin ella"
+echo "no se puede restaurar por partes la copia de la configuración de esta VM."

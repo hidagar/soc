@@ -2,11 +2,9 @@
 import hashlib
 import io
 import json
-import os
 import sqlite3
 import tarfile
 import tempfile
-import struct
 import subprocess
 from contextlib import closing
 from datetime import timedelta
@@ -27,44 +25,16 @@ DB=Path(settings.DATABASES['default']['NAME']) if 'sqlite' in settings.DATABASES
 def cipher():
     return Fernet(KEY.read_bytes().strip())
 
-def file_hash(path):
-    value=hashlib.sha256()
-    with Path(path).open('rb') as stream:
-        for chunk in iter(lambda:stream.read(1024*1024),b''): value.update(chunk)
-    return value.hexdigest()
+# Formato SOCBAK2 compartido con la copia de la VM de Wazuh (M23, S.4): core/copia_cifrada.py.
+from .copia_cifrada import file_hash  # noqa: E402
 
 def encrypt_file(source,destination):
-    """Bounded-memory authenticated frames; sequence and final digest prevent truncation/reordering."""
-    box=cipher(); digest=hashlib.sha256(); sequence=0
-    fd=os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with Path(source).open('rb') as stream,os.fdopen(fd,'wb') as output:
-        output.write(b'SOCBAK2\n')
-        for chunk in iter(lambda:stream.read(1024*1024),b''):
-            digest.update(chunk)
-            token=box.encrypt(b'D'+struct.pack('>Q',sequence)+chunk)
-            output.write(struct.pack('>I',len(token))+token); sequence+=1
-        token=box.encrypt(b'E'+struct.pack('>Q',sequence)+digest.digest())
-        output.write(struct.pack('>I',len(token))+token)
+    from .copia_cifrada import encrypt_file as encrypt
+    encrypt(source,destination,cipher())
 
 def decrypt_file(source,destination):
-    box=cipher(); digest=hashlib.sha256(); sequence=0
-    stream=io.BytesIO(source) if isinstance(source,bytes) else Path(source).open('rb')
-    with stream,Path(destination).open('wb') as output:
-        if stream.read(8)!=b'SOCBAK2\n': raise ValueError('Formato de copia incorrecto.')
-        while True:
-            size=stream.read(4)
-            if len(size)!=4: raise ValueError('Copia truncada.')
-            length=struct.unpack('>I',size)[0]
-            if not 1<=length<=2*1024*1024: raise ValueError('Trama incorrecta.')
-            token=stream.read(length)
-            if len(token)!=length: raise ValueError('Trama truncada.')
-            plain=box.decrypt(token)
-            if len(plain)<9 or struct.unpack('>Q',plain[1:9])[0]!=sequence: raise ValueError('Orden de copia incorrecto.')
-            if plain[0:1]==b'E':
-                if plain[9:]!=digest.digest() or stream.read(1): raise ValueError('Integridad de copia incorrecta.')
-                break
-            if plain[0:1]!=b'D': raise ValueError('Trama incorrecta.')
-            output.write(plain[9:]); digest.update(plain[9:]); sequence+=1
+    from .copia_cifrada import decrypt_file as decrypt
+    decrypt(source,destination,cipher())
 
 def sftp_connect(cfg):
     from .ssh_connection import validate_host,validate_port
@@ -241,29 +211,25 @@ BACKUP_ROOTS=(
     (Path('/var/lib/soc-portal/flow-observations'),'data/flow-observations'),
 )
 
-REMOTE_PENDING=('Con Wazuh en otra VM, la copia del portal llega con M23 S.4. El snapshot del indexador lo hace la VM '
-                'de Wazuh (soc-nodo-snapshot) y se ve en su informe.')
-
 def make_backup(run):
+    """Copia cifrada y verificada. Con el portal y Wazuh en dos máquinas (M23, S.4), la del portal: base, configuración,
+    claves y credenciales del portal (perfil 3), sin snapshot ni seguridad del indexador, que son de la VM de Wazuh, y
+    con la última copia cifrada de esa VM dentro, tal cual (el portal no tiene su clave), para que salga con esta."""
     if connection.vendor not in DATABASE_MEMBERS:
         run.status='failed'; run.error='Motor de base sin copia soportada.'; run.save()
         return
     from . import wazuh_node
-    if wazuh_node.enabled():
-        # Su perfil exige la configuración del indexador, del panel y el snapshot, que pasan a la VM de Wazuh: fallaría
-        # con un error confuso. Hasta S.4, un fallo claro y su aviso; nunca una copia «verificada» incompleta.
-        run.status='failed'; run.error=REMOTE_PENDING; run.save()
-        from .operations import set_issue
-        set_issue('platform:backup','Copia de seguridad fallida',severity='critical',details=REMOTE_PENDING)
-        return
+    remote=wazuh_node.enabled()
     cfg,_=RecoverySettings.objects.get_or_create(pk=1)
     ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
     run.status='running'; run.save()
     try:
         # Restos de una copia que systemd cortó: las copias comparten bloqueo, no hay otra en curso.
         remove_stale_builds()
-        remove_restore_leftovers()
-        snapshot_name=native_snapshot()
+        snapshot_name=None
+        if not remote:
+            remove_restore_leftovers()
+            snapshot_name=native_snapshot()
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='build-') as directory:
             files=dump_database(directory)
             roots=BACKUP_ROOTS
@@ -287,17 +253,26 @@ def make_backup(run):
                 if path.is_file() and not path.is_symlink():files['config/wazuh5-ingesta/'+path.name]=path
             installer=Path('/home/deploy/soc-setup/wazuh-install-files.tar')
             if installer.is_file():files['config/bootstrap/wazuh-install-files.tar']=installer
-            from .recovery_components import export_live_security, PROFILE
+            from .recovery_components import export_live_security, PORTAL_PROFILE, PROFILE
             from .indexer_admin import admin_request
-            files.update(export_live_security(directory,admin_request))
+            vm_copy=None
+            if remote:
+                vm_copy=wazuh_node.latest_vm_copy()
+                if vm_copy:files['wazuh-vm/'+vm_copy.name]=vm_copy
+            else:
+                files.update(export_live_security(directory,admin_request))
             for rbac,prefix in ((Path('/var/ossec/api/configuration/security/rbac.db'),'config/wazuh-api'),
                                 (Path('/var/wazuh-manager/api/configuration/security/rbac.db'),'config/wazuh-manager-api')):
                 if rbac.is_file():
                     rbac_copy=Path(directory)/(prefix.rsplit('/',1)[1]+'-rbac.db')
                     with closing(sqlite3.connect(f'file:{rbac}?mode=ro',uri=True)) as source,closing(sqlite3.connect(rbac_copy)) as target: source.backup(target)
                     files[prefix+'/security/rbac.db']=rbac_copy
-            snapshot=admin_request('/_snapshot/soc_recovery/'+snapshot_name)['snapshots'][0]
-            manifest={'profile':PROFILE,'created_at':timezone.now().isoformat(),'indexer_snapshot':snapshot_name,'indexer_indices':sorted(snapshot['indices']),'files':{}}
+            if remote:
+                manifest={'profile':PORTAL_PROFILE,'created_at':timezone.now().isoformat(),'indexer_snapshot':None,'indexer_indices':[],
+                          'wazuh_vm':{**wazuh_node.vm_backup_summary(),'copia':vm_copy.name if vm_copy else None},'files':{}}
+            else:
+                snapshot=admin_request('/_snapshot/soc_recovery/'+snapshot_name)['snapshots'][0]
+                manifest={'profile':PROFILE,'created_at':timezone.now().isoformat(),'indexer_snapshot':snapshot_name,'indexer_indices':sorted(snapshot['indices']),'files':{}}
             tar_path=Path(directory)/'archive.tar.gz'
             with tarfile.open(tar_path,mode='w:gz') as archive:
                 for name,source_path in files.items():
@@ -312,9 +287,13 @@ def make_backup(run):
             encrypt_file(tar_path,path)
             run.filename,run.size,run.sha256=path.name,path.stat().st_size,file_hash(path)
             run.details=validate_archive(path)
-            run.details['indexer_snapshot']=snapshot_name
-            inventory=restore_inventory(manifest['indexer_indices'])
-            if not BackupRun.objects.filter(details__native_restore='ok',details__native_restore_profile=2,details__native_restore_inventory=inventory,restore_tested_at__gte=timezone.now()-timedelta(days=30)).exists():
+            if remote:
+                # El snapshot y su prueba de restauración los hace la VM de Wazuh; aquí, lo que informó.
+                run.details['wazuh_vm']=manifest['wazuh_vm']
+            else:
+                run.details['indexer_snapshot']=snapshot_name
+            inventory=None if remote else restore_inventory(manifest['indexer_indices'])
+            if not remote and not BackupRun.objects.filter(details__native_restore='ok',details__native_restore_profile=2,details__native_restore_inventory=inventory,restore_tested_at__gte=timezone.now()-timedelta(days=30)).exists():
                 result=test_indexer_restore(snapshot_name)
                 run.details.update(result)
                 if result.get('native_restore')=='ok':
@@ -370,6 +349,9 @@ def retention(cfg):
             run.filename=''; run.save(update_fields=['filename'])
         else:
             run.status='expired'; run.save(update_fields=['status'])
-    # Native snapshots age out through the repository API, never by deleting repository files.
-    from .snapshot_indexador import expire
-    expire(cutoff.timestamp()*1000)
+    # Native snapshots age out through the repository API, never by deleting repository files. Con dos máquinas los
+    # retira la VM de Wazuh (soc-nodo-snapshot) con esta misma retención.
+    from . import wazuh_node
+    if not wazuh_node.enabled():
+        from .snapshot_indexador import expire
+        expire(cutoff.timestamp()*1000)

@@ -57,6 +57,19 @@ UNITS = ('wazuh-manager', 'wazuh-indexer', 'wazuh-dashboard', 'wazuh-dashboard-s
 OPTIONAL_UNITS = {'unbound': '/etc/unbound/unbound.conf.d/soc-base.conf'}  # solo con el DNS del SOC instalado
 DISKS = {'raiz': '/', 'indexador': '/var/lib/wazuh-indexer'}
 DISK_MIN_FREE = 15  # %, como la comprobación de una sola máquina
+# Copia propia de la VM de Wazuh (S.4): configuración, cifrada con su clave, que queda fuera del archivo.
+COPY_KEY = Path('/etc/soc-nodo/copia.key')
+COPY_NAME = re.compile(r'soc-wazuh-\d{8}T\d{6}Z\.socbak')
+COPY_ROOTS = ((Path('/etc/wazuh-indexer'), 'config/indexer'), (Path('/etc/wazuh-dashboard'), 'config/dashboard'),
+              (Path('/etc/wazuh-manager'), 'config/wazuh-manager'),
+              (Path('/var/wazuh-manager/api/configuration'), 'config/wazuh-manager-api'),
+              (Path('/var/ossec/etc'), 'config/wazuh-agent'), (Path('/etc/wireguard'), 'config/wireguard'),
+              (Path('/etc/unbound/unbound.conf.d'), 'config/unbound'), (Path('/etc/soc-nodo'), 'config/soc-nodo'))
+COPY_FILES = ((Path('/etc/rsyslog.d/60-soc-remoto.conf'), 'config/wazuh5-ingesta/60-soc-remoto.conf'),
+              (Path('/etc/logrotate.d/soc-remoto'), 'config/wazuh5-ingesta/soc-remoto'),
+              (Path('/home/deploy/soc-setup/wazuh-install-files.tar'), 'config/bootstrap/wazuh-install-files.tar'))
+COPY_RBAC = (Path('/var/wazuh-manager/api/configuration/security/rbac.db'), 'config/wazuh-manager-api/security/rbac.db')
+COPY_PROFILE = 'wazuh-vm-1'
 MAX_AGE_MS = 10 * 60 * 1000  # un estado más viejo no se aplica (copia repetida o reloj desfasado)
 MAX_SKEW_MS = 2 * 60 * 1000
 MAX_SOURCES = 4096
@@ -316,7 +329,11 @@ RESULT_FIELDS = {
                  'indices': lambda v: _int(v, 0, 10 ** 5),
                  'prueba': lambda v: v if v in (None, 'ok', 'pospuesta', 'fallo') else _fail(),
                  'prueba_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53),
-                 'prueba_motivo': lambda v: _text(v) if isinstance(v, str) else _fail()},
+                 'prueba_motivo': lambda v: _text(v) if isinstance(v, str) else _fail(),
+                 'copia': lambda v: v if v is None or (isinstance(v, str) and COPY_NAME.fullmatch(v)) else _fail(),
+                 'copia_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53),
+                 'copia_verificada': lambda v: v if isinstance(v, bool) else _fail(),
+                 'copia_subida': lambda v: v if isinstance(v, bool) else _fail()},
 }
 
 
@@ -709,8 +726,145 @@ def _snapshot(spec, context):
         ok, message = False, 'Snapshot al día, pero la prueba de restauración está pospuesta: ' + info.get('prueba_motivo', '')
     else:
         ok, message = True, 'Snapshot del indexador al día y restauración probada.'
+    copy = info.get('copia') or {}
+    if ok:
+        if not copy.get('nombre') or context.now_ms - copy.get('creada_ms', 0) > SNAPSHOT_STALE_MS:
+            ok, message = False, 'Snapshot al día, pero falta la copia de la configuración de esta VM de las últimas 36 horas.'
+        elif not copy.get('verificada'):
+            ok, message = False, 'La copia de la configuración de esta VM no pasó su verificación.'
+    if copy.get('nombre') and copy.get('verificada') and not copy.get('subida') and context.channel is not None:
+        path = context.state_dir / 'copias' / copy['nombre']
+        try:
+            context.channel.upload_copy(path, copy['nombre'], copy['sha256'])
+        except (OSError, urllib.error.URLError, ssl.SSLError, ServiceError):
+            print('snapshot: la copia de la VM no se pudo subir al portal; se reintenta en la siguiente vuelta.', file=sys.stderr)
+        else:
+            info['copia'] = {**copy, 'subida': True}
+            _write_json(context.state_dir / 'snapshot.json', info)
+            copy = info['copia']
+    if ok and copy.get('nombre') and not copy.get('subida'):
+        ok, message = False, 'La copia de la configuración de esta VM aún no ha llegado al portal (sale de la VM con su copia).'
     return {'ok': ok, 'mensaje': message, 'ultimo': info.get('ultimo'), 'creado_ms': created, 'indices': info.get('indices', 0),
-            'prueba': info.get('prueba'), 'prueba_ms': info.get('prueba_ms'), 'prueba_motivo': info.get('prueba_motivo', '')}
+            'prueba': info.get('prueba'), 'prueba_ms': info.get('prueba_ms'), 'prueba_motivo': info.get('prueba_motivo', ''),
+            'copia': copy.get('nombre'), 'copia_ms': copy.get('creada_ms'), 'copia_verificada': bool(copy.get('verificada')),
+            'copia_subida': bool(copy.get('subida'))}
+
+
+def build_vm_copy(state_dir, now_ms, snapshot_name=None):
+    """Copia de la configuración de esta VM: archivo tar con manifiesto de huellas, cifrado con `COPY_KEY` (formato
+    SOCBAK2, `core/copia_cifrada.py`). Lleva la seguridad viva del indexador exportada, el `rbac.db` de la API copiado de
+    forma consistente y `wazuh-install-files.tar`; la clave de la copia queda fuera. Devuelve (ruta, manifiesto)."""
+    import io
+    import sqlite3
+    import tarfile
+    import tempfile
+    from contextlib import closing
+    from datetime import datetime, timezone
+    from cryptography.fernet import Fernet
+    from . import copia_cifrada, indexer_admin
+    from .recovery_components import export_live_security
+    box = Fernet(COPY_KEY.read_bytes().strip())
+    target_dir = Path(state_dir) / 'copias'
+    target_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    name = 'soc-wazuh-' + datetime.fromtimestamp(now_ms / 1000, timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '.socbak'
+    with tempfile.TemporaryDirectory(dir=target_dir, prefix='build-') as directory:
+        files = {}
+        for root, prefix in COPY_ROOTS:
+            for path in sorted(root.rglob('*')) if root.is_dir() else []:
+                if path.is_symlink() or not path.is_file() or path == COPY_KEY or path.name.startswith('rbac.db'):
+                    continue
+                files[prefix + '/' + path.relative_to(root).as_posix()] = path
+        for path, arcname in COPY_FILES:
+            if path.is_file() and not path.is_symlink():
+                files[arcname] = path
+        for path in sorted(Path('/etc/systemd/system').glob('soc-*')) + [Path('/etc/systemd/system/wazuh-dashboard-sso.service')]:
+            if path.is_file() and not path.is_symlink():
+                files['config/systemd/' + path.name] = path
+        rbac, arcname = COPY_RBAC
+        if rbac.is_file():
+            copy = Path(directory) / 'rbac.db'
+            with closing(sqlite3.connect(f'file:{rbac}?mode=ro', uri=True)) as source, closing(sqlite3.connect(copy)) as dest:
+                source.backup(dest)
+            files[arcname] = copy
+        files.update(export_live_security(directory, indexer_admin.admin_request))
+        manifest = {'perfil': COPY_PROFILE, 'creada_ms': now_ms, 'snapshot': snapshot_name, 'files': {}}
+        tar_path = Path(directory) / 'copia.tar.gz'
+        with tarfile.open(tar_path, mode='w:gz') as archive:
+            for arcname, source_path in files.items():
+                manifest['files'][arcname] = copia_cifrada.file_hash(source_path)
+                archive.add(str(source_path), arcname=arcname, recursive=False)
+            content = json.dumps(manifest, sort_keys=True).encode()
+            entry = tarfile.TarInfo('manifest.json')
+            entry.size, entry.mode = len(content), 0o600
+            archive.addfile(entry, io.BytesIO(content))
+        path = target_dir / name
+        copia_cifrada.encrypt_file(tar_path, path, box)
+    return path, manifest
+
+
+COPY_REQUIRED = tuple('config/live-security/' + kind + '.json' for kind in
+                      ('securityconfig', 'roles', 'rolesmapping', 'actiongroups', 'internalusers', 'tenants')) + \
+    ('config/soc-nodo/nodo.env',)
+COPY_REQUIRED_PREFIXES = ('config/indexer/', 'config/dashboard/', 'config/wazuh-manager/')
+
+
+def verify_vm_copy(path, key=None):
+    """Restauración por partes, sin tocar el sistema: descifrar, leer el tar entero, comparar cada huella con el
+    manifiesto, exigir las piezas imprescindibles y comprobar la integridad del `rbac.db`. Si no, ValueError."""
+    import sqlite3
+    import tarfile
+    import tempfile
+    from contextlib import closing
+    from cryptography.fernet import Fernet, InvalidToken
+    from . import copia_cifrada
+    box = Fernet((key or COPY_KEY).read_bytes().strip())
+    with tempfile.TemporaryDirectory(prefix='soc-copia-check-') as directory:
+        plain = Path(directory) / 'copia.tar.gz'
+        try:
+            copia_cifrada.decrypt_file(path, plain, box)
+        except InvalidToken:
+            raise ValueError('La copia no se descifra con la clave de esta VM.') from None
+        hashes, manifest = {}, None
+        with tarfile.open(plain, mode='r|gz') as archive:
+            for entry in archive:
+                parts = Path(entry.name).parts
+                if entry.name.startswith('/') or '..' in parts or not entry.isfile():
+                    raise ValueError('Contenido de copia no permitido.')
+                stream = archive.extractfile(entry)
+                if entry.name == 'manifest.json':
+                    if entry.size > 4 * 1024 * 1024:
+                        raise ValueError('Manifiesto demasiado grande.')
+                    manifest = json.loads(stream.read())
+                    continue
+                digest = hashlib.sha256()
+                check = Path(directory) / 'rbac.db' if entry.name == COPY_RBAC[1] else None
+                with (check.open('wb') if check else open(os.devnull, 'wb')) as output:
+                    while chunk := stream.read(1024 * 1024):
+                        digest.update(chunk)
+                        output.write(chunk)
+                hashes[entry.name] = digest.hexdigest()
+                if check:
+                    with closing(sqlite3.connect(f'file:{check}?mode=ro', uri=True)) as db:
+                        if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                            raise ValueError('El rbac.db de la copia no es íntegro.')
+        if not isinstance(manifest, dict) or manifest.get('perfil') != COPY_PROFILE or hashes != manifest.get('files'):
+            raise ValueError('Las huellas de la copia no coinciden con su manifiesto.')
+        missing = [n for n in COPY_REQUIRED if n not in hashes] + \
+            [p for p in COPY_REQUIRED_PREFIXES if not any(n.startswith(p) for n in hashes)]
+        if missing:
+            raise ValueError('A la copia le faltan piezas: ' + ', '.join(missing[:5]) + '.')
+        return {'archivos': len(hashes)}
+
+
+def expire_vm_copies(state_dir, cutoff_ms):
+    """Retira las copias de la VM más viejas que la retención; siempre queda la más reciente."""
+    copies = sorted(p for p in (Path(state_dir) / 'copias').glob('soc-wazuh-*.socbak') if COPY_NAME.fullmatch(p.name))
+    removed = 0
+    for path in copies[:-1]:
+        if path.stat().st_mtime * 1000 < cutoff_ms:
+            path.unlink()
+            removed += 1
+    return removed
 
 
 def run_snapshot(state_dir, now_ms=None):
@@ -748,6 +902,19 @@ def run_snapshot(state_dir, now_ms=None):
         snap.expire(now_ms - wanted['retencion_dias'] * 24 * 3600 * 1000)
     except INDEXER_ERRORS:
         print('snapshot: no se pudieron retirar los snapshots antiguos; se reintenta mañana.', file=sys.stderr)
+    # Copia de la configuración de esta VM (S.4), verificada al momento; la sube al portal la vuelta de cada minuto.
+    try:
+        path, _ = build_vm_copy(state_dir, now_ms, info.get('ultimo'))
+        checked = verify_vm_copy(path)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        info['copia'] = {'nombre': None, 'creada_ms': now_ms, 'verificada': False,
+                         'error': 'No se pudo hacer o verificar la copia de la configuración de esta VM.'}
+        print(f'snapshot: copia de la VM sin terminar ({type(exc).__name__}).', file=sys.stderr)
+    else:
+        from . import copia_cifrada
+        info['copia'] = {'nombre': path.name, 'creada_ms': now_ms, 'verificada': True, 'subida': False,
+                         'sha256': copia_cifrada.file_hash(path), 'archivos': checked['archivos']}
+        expire_vm_copies(state_dir, now_ms - wanted['retencion_dias'] * 24 * 3600 * 1000)
     _write_json(state_dir / 'snapshot.json', info)
     return info
 
@@ -843,6 +1010,17 @@ class Channel:
 
     def report(self, payload):
         self._call('/nodo/informe/', json.dumps(payload, separators=(',', ':')).encode('utf-8'))
+
+    def upload_copy(self, path, name, sha256):
+        """Sube la copia cifrada de esta VM al portal, que la guarda tal cual (no tiene su clave) y la incluye en su
+        copia diaria, que sale al destino externo. El portal comprueba la huella."""
+        headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/octet-stream',
+                   'X-SOC-Copia': name, 'X-SOC-Copia-SHA256': sha256}
+        with Path(path).open('rb') as body:
+            request = urllib.request.Request(self.base + '/nodo/copia/', data=body, headers=headers, method='POST')
+            request.add_header('Content-Length', str(Path(path).stat().st_size))
+            with self.opener.open(request, timeout=300) as response:
+                response.read(4096)
 
     def zone(self, name):
         """Lista de dominios de una zona del DNS (texto, un dominio por línea). Se comprueba contra el estado firmado."""
