@@ -146,8 +146,9 @@ class TenantObjectsTests(TestCase):
         sync_module.credentials = lambda: 'auth'
         sync_module.request = request
         real_load = wazuh_tenant_objects.load
-        with mock.patch.object(wazuh_tenant_objects, 'load',
-                               side_effect=lambda name: sync_module if name == 'sync_wazuh_dashboards' else real_load(name)):
+        # Los objetos se construyen en core/wazuh_clientes.py (M23), que carga allí los módulos de deploy/.
+        with mock.patch('core.wazuh_clientes.load',
+                        side_effect=lambda name: sync_module if name == 'sync_wazuh_dashboards' else real_load(name)):
             wazuh_tenant_objects.sync_objects(company)
         self.assertEqual({tenant for *_, tenant in calls}, {n['tenant']})
         queries = [body for _, _, body, _ in calls

@@ -244,8 +244,8 @@ class PortalChannelTests(TestCase):
             def report(self, payload):
                 test.assertEqual(test.post_report(payload).status_code, 200)
         config = servicio_soc.Config({'SOC_NODO_PORTAL_URL': 'https://10.20.0.10:8443', 'SOC_NODO_ESTADO_DIR': tempfile.mkdtemp()})
-        quiet = {'vpn': lambda spec, context: {'ok': True, 'mensaje': 'vpn'},
-                 'dns': lambda spec, context: {'ok': True, 'mensaje': 'dns'}}
+        quiet = {name: (lambda spec, context, name=name: {'ok': True, 'mensaje': name})
+                 for name in servicio_soc.ACTIONS if name != 'emisores'}
         return servicio_soc.run_once(config, Channel(), self.key.public_key(), handlers={'emisores': handler, **quiet})
 
     def run_sync(self):

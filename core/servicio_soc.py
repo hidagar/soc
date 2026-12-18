@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 
 FORMAT = 1
-ACTIONS = ('emisores', 'vpn', 'dns')  # lista cerrada, en orden de aplicación
+ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'sso', 'clientes')  # lista cerrada, en orden de aplicación
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
 MAX_ZONES = 500
@@ -42,6 +42,11 @@ MAX_ZONE_BYTES = 32 * 1024 * 1024
 EMPTY_SHA256 = hashlib.sha256(b'').hexdigest()
 DNS_HISTORY_DAYS = 35
 TIME_ZONE = re.compile(r'[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}|UTC')
+MAX_CLIENTS = 5000
+CHECK_EVERY_MS = 30 * 60 * 1000  # contenido y SSO: como la comprobación de Salud de una sola máquina
+CLIENT_EVERY_MS = 5 * 60 * 1000  # cada cliente, como `wazuh_scoped.synchronize`
+CLIENTS_PER_RUN = 3
+WAZUH_VERSION = 5  # el modo de dos máquinas solo existe con Wazuh 5
 MAX_AGE_MS = 10 * 60 * 1000  # un estado más viejo no se aplica (copia repetida o reloj desfasado)
 MAX_SKEW_MS = 2 * 60 * 1000
 MAX_SOURCES = 4096
@@ -149,7 +154,58 @@ def _check_dns(spec):
     return {'zonas': clean, 'zona_horaria': spec['zona_horaria']}
 
 
-SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns}
+def _check_empty(name):
+    def check(spec):
+        if spec != {}:
+            raise Rejected(f'Acción {name} mal formada.')
+        return {}
+    return check
+
+
+def _check_contenido(spec):
+    if not isinstance(spec, dict) or set(spec) != {'sha256'}:
+        raise Rejected('Acción contenido mal formada.')
+    return {'sha256': _sha256(spec['sha256'])}
+
+
+def _plain(value, limit):
+    """Texto de una línea sin caracteres de control (va al título y al texto de los paneles del cliente)."""
+    if not isinstance(value, str) or not 1 <= len(value) <= limit or not value.isprintable():
+        raise Rejected('Texto no válido.')
+    return value
+
+
+def _https(value, origin_only=False):
+    from urllib.parse import urlsplit
+    if not isinstance(value, str) or len(value) > 500 or re.search(r'[\s()\[\]<>"\'`]', value):
+        raise Rejected('Dirección no válida.')
+    parts = urlsplit(value)
+    if parts.scheme != 'https' or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment \
+            or (origin_only and parts.path):
+        raise Rejected('Dirección no válida.')
+    return value
+
+
+def check_client(item):
+    """Un cliente del estado: identificador, nombre y la marca de su empresa (logo y dirección pública)."""
+    if not isinstance(item, dict) or set(item) != {'id', 'nombre', 'marca', 'logo', 'origen'}:
+        raise Rejected('Cliente mal formado.')
+    return {'id': _int(item['id'], 1, 10 ** 9), 'nombre': _plain(item['nombre'], 200), 'marca': _plain(item['marca'], 100),
+            'logo': _https(item['logo']), 'origen': _https(item['origen'], origin_only=True)}
+
+
+def _check_clientes(spec):
+    if not isinstance(spec, dict) or set(spec) != {'clientes'} or not isinstance(spec['clientes'], list) \
+            or len(spec['clientes']) > MAX_CLIENTS:
+        raise Rejected('Acción clientes mal formada.')
+    clients = [check_client(item) for item in spec['clientes']]
+    if len({c['id'] for c in clients}) != len(clients):
+        raise Rejected('Clientes repetidos.')
+    return {'clientes': clients}
+
+
+SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
+           'sso': _check_empty('sso'), 'clientes': _check_clientes}
 
 
 def _bool_or_none(value):
@@ -197,7 +253,33 @@ RESULT_FIELDS = {
             'formato_desconocido': lambda v: _int(v, 0, 10 ** 9),
             'error_diario': lambda v: v if isinstance(v, bool) else _fail(),
             'aplicado_ms': lambda v: None if v is None else _int(v, 0, 2 ** 53)},
+    'contenido': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
+                  'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'sso': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
+            'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'clientes': {'listos': lambda v: _id_map(v), 'fallos': lambda v: _ids(v), 'indices_nuevos': lambda v: _id_map(v)},
 }
+
+
+def _texts(value, limit):
+    if not isinstance(value, list) or len(value) > limit or not all(isinstance(v, str) for v in value):
+        raise Rejected('Lista no válida.')
+    return [_text(v) for v in value]
+
+
+def _ids(value):
+    if not isinstance(value, list) or len(value) > MAX_CLIENTS:
+        raise Rejected('Lista no válida.')
+    return [_int(v, 1, 10 ** 9) for v in value]
+
+
+def _id_map(value):
+    if not isinstance(value, dict) or len(value) > MAX_CLIENTS:
+        raise Rejected('Lista no válida.')
+    for key in value:
+        if not isinstance(key, str) or not re.fullmatch(r'[1-9][0-9]{0,9}', key):
+            raise Rejected('Cliente no válido.')
+    return {key: _int(v, 0, 2 ** 53) for key, v in value.items()}
 
 
 def _fail():
@@ -404,7 +486,103 @@ def _dns(spec, context):
     return result
 
 
-HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns}
+def _periodic(context, name, key, run):
+    """Comprobación pesada (contenido, SSO) cada `CHECK_EVERY_MS` o en cuanto cambia `key`; entretanto, el último
+    resultado. Un fallo no se guarda: se reintenta en la siguiente vuelta."""
+    path = context.state_dir / 'comprobaciones.json'
+    cache = _read_json(path)
+    item = cache.get(name) or {}
+    if item.get('clave') == key and 0 <= context.now_ms - item.get('comprobado_ms', 0) < CHECK_EVERY_MS:
+        return item['resultado']
+    result = run()
+    result['comprobado_ms'] = context.now_ms
+    cache[name] = {'clave': key, 'comprobado_ms': context.now_ms, 'resultado': result}
+    _write_json(path, cache)
+    return result
+
+
+INDEXER_ERRORS = (OSError, ValueError, KeyError, TypeError, RuntimeError)  # incluye URLError/HTTPError (OSError)
+
+
+def _contenido(spec, context):
+    """Contenido propio y detectores (`wazuh5_loader`): se comprueba y, si algo falta o difiere, se aplica."""
+    from . import wazuh5_content, wazuh5_loader
+    if wazuh5_content.digest() != spec['sha256']:
+        raise ServiceError('El contenido propio de esta VM no es el de la versión del portal: actualizar el servicio del SOC.')
+
+    def run():
+        try:
+            bad, changed = wazuh5_loader.problems(), []
+            if bad:
+                changed = wazuh5_loader.apply()
+                bad = wazuh5_loader.problems()
+        except INDEXER_ERRORS:
+            # El Content Manager devuelve sus propios mensajes: no van al informe.
+            raise ServiceError('No se pudo comprobar o aplicar el contenido propio con el certificado de administración.') from None
+        return {'ok': not bad, 'mensaje': 'Contenido propio y detectores correctos.' if not bad else 'Contenido propio incompleto.',
+                'problemas': bad[:20], 'cambios': changed[:50]}
+    return _periodic(context, 'contenido', spec['sha256'], run)
+
+
+def _sso(spec, context):
+    """Roles, asignaciones y configuración de seguridad del SSO (`wazuh5_sso`), como `manage.py wazuh5_sso --aplicar`."""
+    from urllib.parse import urlsplit
+    from . import indexer_admin, wazuh5_sso
+
+    def run():
+        try:
+            bad, changed = wazuh5_sso.problems(), []
+            if bad:
+                changed = wazuh5_sso.apply()
+                if wazuh5_sso.load_config(urlsplit(indexer_admin.URL).hostname):
+                    changed.append('configuración de seguridad')
+                bad = wazuh5_sso.problems()
+        except INDEXER_ERRORS:
+            raise ServiceError('No se pudo comprobar o aplicar la seguridad del SSO con el certificado de administración.') from None
+        return {'ok': not bad, 'mensaje': 'Seguridad del SSO correcta.' if not bad else 'Seguridad del SSO incompleta.',
+                'problemas': bad[:20], 'cambios': changed[:50]}
+    return _periodic(context, 'sso', '', run)
+
+
+def _clientes(spec, context):
+    """Índice, tenant, rol, objetos y verificación de aislamiento de cada cliente (`wazuh_clientes`). Como mucho
+    `CLIENTS_PER_RUN` por vuelta, el que lleve más tiempo sin comprobar, y cada uno cada `CLIENT_EVERY_MS`."""
+    from . import indexer_admin, wazuh_clientes, wazuh_isolation
+    path = context.state_dir / 'clientes.json'
+    wanted = {str(c['id']): c for c in spec['clientes']}
+    state = {key: row for key, row in _read_json(path).items() if key in wanted}
+    order = sorted(wanted, key=lambda key: (state.get(key, {}).get('comprobado_ms', 0), int(key)))
+    checked = 0
+    for key in order:
+        row = state.setdefault(key, {})
+        if checked >= CLIENTS_PER_RUN or 0 <= context.now_ms - row.get('comprobado_ms', 0) < CLIENT_EVERY_MS:
+            continue
+        checked += 1
+        client = wanted[key]
+        revision = wazuh_clientes.objects_revision(client['nombre'])
+        row['comprobado_ms'] = context.now_ms
+
+        def objects(client=client):
+            wazuh_clientes.sync_objects(client['id'], client['nombre'], client['marca'], client['logo'], client['origen'])
+        try:
+            wazuh_clientes.provision(client['id'], f"{client['marca']} · cliente {client['id']}", indexer_admin.admin_request,
+                                     on_created=lambda row=row: row.update(creado_ms=context.now_ms),
+                                     objects=objects if row.get('revision') != revision else None,
+                                     verify=lambda cid: wazuh_isolation.verify_isolation(cid, WAZUH_VERSION))
+            row.update(ok=True, verificado_ms=context.now_ms, revision=revision)
+        except Exception as exc:  # no listo: el portal deja de mostrar su panel cuando caduca la última verificación
+            row['ok'] = False
+            print(f'clientes: el cliente {key} no quedó verificado ({type(exc).__name__}).', file=sys.stderr)
+    _write_json(path, state)
+    ready = {key: row['verificado_ms'] for key, row in state.items() if row.get('ok') and row.get('verificado_ms')}
+    failed = sorted(int(key) for key, row in state.items() if row.get('ok') is False)
+    created = {key: row['creado_ms'] for key, row in state.items()
+               if row.get('creado_ms') and 0 <= context.now_ms - row['creado_ms'] < 24 * 3600 * 1000}
+    return {'ok': not failed, 'mensaje': f'{len(ready)} clientes verificados; {len(failed)} sin confirmar.',
+            'listos': ready, 'fallos': failed, 'indices_nuevos': created}
+
+
+HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'clientes': _clientes}
 
 
 def apply(state, handlers=None, context=None):

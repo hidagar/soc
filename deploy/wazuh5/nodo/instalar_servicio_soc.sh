@@ -4,7 +4,8 @@
 #   sudo deploy/wazuh5/nodo/instalar_servicio_soc.sh --comprobar                         # solo dice qué falta
 #   sudo deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://IP_PRIVADA_PORTAL:8443   # lo instala (pide confirmación)
 #
-# Qué hace: copia a /srv/soc-nodo solo los módulos del servicio (sin Django ni la base del portal), crea en
+# Qué hace: copia a /srv/soc-nodo solo los módulos del servicio (sin Django ni la base del portal: emisores, VPN, DNS,
+# contenido propio, SSO y lo de cada cliente en el indexador y el panel), crea en
 # /etc/soc-nodo (0700) el certificado de cliente de esta VM y el token del servicio si no existen, escribe nodo.env e
 # instala soc-nodo.service y su temporizador. El temporizador solo se activa cuando están los dos archivos que vienen
 # del portal: portal-ca.pem (su /etc/soc-portal/nodo-ca.crt) y portal-firma.pub (su /etc/soc-portal/nodo-firma.pub).
@@ -17,7 +18,11 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "$DIR/../../.." && pwd)
 CODIGO=/srv/soc-nodo
 CONF=/etc/soc-nodo
-MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py"
+# Solo lo que usa el servicio, sin Django (core/test_servicio_soc_operacion.py comprueba que la lista basta).
+MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
+  core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
+  core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py
+  deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
 MODO=${1:-}
 URL=${2:-}
 
@@ -56,7 +61,7 @@ fi
 read -r -p "¿Instalar el servicio del SOC (código, certificado de cliente, token y temporizador)? [s/N] " respuesta
 [ "$respuesta" = s ] || [ "$respuesta" = S ] || fallo "cancelado"
 
-install -d -o root -g root -m 0755 "$CODIGO" "$CODIGO/core"
+install -d -o root -g root -m 0755 "$CODIGO" "$CODIGO/core" "$CODIGO/deploy"
 for modulo in $MODULOS; do install -o root -g root -m 0644 "$RAIZ/$modulo" "$CODIGO/$modulo"; done
 install -d -o root -g root -m 0700 "$CONF"
 umask 077

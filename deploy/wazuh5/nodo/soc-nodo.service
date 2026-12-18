@@ -17,7 +17,8 @@ ExecStart=/usr/bin/python3 -m core.servicio_soc
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
+# Solo lectura: los paneles de los clientes leen la contraseña del panel de wazuh-install-files.tar (deploy/sync_wazuh_dashboards.py).
+ProtectHome=read-only
 # Solo lo que aplican las acciones de la lista cerrada (emisores de rsyslog, VPN de sedes y DNS del SOC) y el estado
 # del servicio. «-»: la VPN y el DNS pueden no estar instalados todavía.
 ReadWritePaths=/etc/rsyslog.d /var/lib/soc-nodo /run -/etc/wireguard -/etc/unbound/unbound.conf.d -/var/lib/unbound/soc

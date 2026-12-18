@@ -109,7 +109,16 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
   - La base de `configurar_dns_soc.sh` no cargaba el módulo `respip`. `unbound-checkconf` la aceptaba, pero Unbound se detenía con la primera zona RPZ. Corregido; el DNS del SOC aún no estaba instalado en producción.
   - Una zona RPZ con `dominio CNAME .` no bloquea sus subdominios. Queda pendiente decidir si se añade `*.dominio`.
 
-**Siguiente parte de S.1:** el contenido propio y los detectores, la seguridad del SSO, los roles y espacios de cada cliente, los paneles internos y el snapshot, con su comprobación en el informe en lugar del certificado de administración en el portal.
+**S.1, tercera parte, primera mitad (18/12/2026, en rama, [#154](https://github.com/hidagar/soc/pull/154)): contenido, SSO y clientes.** La tercera parte se entrega en dos: esta y la de los paneles internos y el snapshot.
+- **Contenido propio y detectores:** el estado lleva la huella del contenido del portal. La VM solo aplica si la suya coincide, porque las dos máquinas han de llevar la misma versión. Comprueba cada 30 minutos, o al cambiar la huella, y aplica lo que falte o difiera. Salud del SOC usa el informe.
+- **Seguridad del SSO:** como `wazuh5_sso --aplicar`, cada 30 minutos.
+- **Clientes:** cada cliente activo viaja con su identificador, su nombre y la marca de su empresa. La VM crea el índice, el tenant, el rol y la asignación, los objetos del tenant y la verificación de aislamiento con `core/wazuh_clientes.py`, el mismo código que el trabajo de una sola máquina. El portal da el panel por preparado solo con la verificación informada, que caduca a los 15 minutos. Un índice recién creado hace volver a publicar la proyección una sola vez.
+- **En el informe, solo mensajes propios:** los del Content Manager o del indexador no viajan. Un cliente con una marca no válida se deja fuera en lugar de bloquear todo el estado.
+- **Instalación:** la lista de módulos que copia el instalador la comprueba una prueba, que importa todo sin Django en un directorio vacío y calcula la misma huella del contenido.
+- **Probado contra el laboratorio de Wazuh 5.0:** contenido y SSO correctos; el cliente 990 verificado con la comprobación completa de aislamiento; un detector borrado, recreado por el servicio. Los objetos del tenant no se rehicieron en el laboratorio porque no había credencial del panel.
+- **Queda para S.2:** publicar la proyección con un usuario limitado. Con dos máquinas el portal ya no publica con el certificado de administración.
+
+**Siguiente parte de S.1:** los paneles internos (con los clientes y las fuentes en el estado, sin leer la base del portal) y el snapshot del indexador con su prueba de restauración.
 
 ## Decisiones abiertas
 

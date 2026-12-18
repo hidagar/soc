@@ -286,15 +286,26 @@ def wazuh5_content_health(now):
     state=WorkerState.objects.filter(pk='wazuh5-content').first()
     if state and state.last_run_at and now-state.last_run_at<CONTENT_EVERY:
         return
-    from .wazuh5_loader import problems
-    try:
-        bad=problems()
-    except (OSError,ValueError,RuntimeError,KeyError):
-        bad=['No se pudo leer el contenido del indexador con el certificado de administración.']
+    from . import wazuh_node
+    if wazuh_node.enabled():
+        # Wazuh en otra VM (M23): lo comprueba y lo aplica el servicio del SOC de esa VM; aquí, su último informe.
+        item=wazuh_node.result('contenido',now)
+        if item is None:
+            bad=['Sin informe reciente del servicio del SOC sobre el contenido propio: sin dato.']
+        else:
+            bad=item.get('problemas') or ([] if item['ok'] else [item['mensaje']])
+        hint=' El servicio del SOC de la VM de Wazuh lo aplica solo: revisar su diario (journalctl -u soc-nodo).'
+    else:
+        from .wazuh5_loader import problems
+        try:
+            bad=problems()
+        except (OSError,ValueError,RuntimeError,KeyError):
+            bad=['No se pudo leer el contenido del indexador con el certificado de administración.']
+        hint=' Ejecutar manage.py wazuh5_contenido --aplicar.'
     WorkerState.objects.update_or_create(pk='wazuh5-content',defaults={'last_run_at':now,'details':{'problems':len(bad)}})
     if bad:
         set_issue(key,'Contenido propio de Wazuh 5 incompleto',severity='critical',
-            details=(' '.join(bad[:3])+' Ejecutar manage.py wazuh5_contenido --aplicar.')[:900],now=now)
+            details=(' '.join(bad[:3])+hint)[:900],now=now)
     else:
         OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
 

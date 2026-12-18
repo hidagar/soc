@@ -4,7 +4,6 @@ SecurityEvidence ownership is frozen at ingestion; older records without a
 frozen owner are omitted until an operator reviews them. Each customer gets an
 exact index, DLS and an independent saved-object tenant.
 """
-import hashlib
 import json
 import urllib.request
 import urllib.error
@@ -14,17 +13,8 @@ from .branding import get as brand
 from .models import Client,SecurityEvidence,WorkerState
 from .indexer_admin import admin_request
 
-VERSION=1
-OBJECT_VERSION=3
-def names(client_id):
-    if isinstance(client_id,bool) or not isinstance(client_id,int) or client_id<1:raise ValueError('Invalid scope')
-    return {'index':f'soc-customer-{client_id}-events','role':f'soc_customer_{client_id}_reader','tenant':f'soc_customer_{client_id}','dashboard':f'soc-customer-{client_id}'}
-
-def role_definition(client_id):
-    n=names(client_id)
-    return {'cluster_permissions':['cluster_composite_ops_ro'],'index_permissions':[{'index_patterns':[n['index']],
-        'dls':json.dumps({'term':{'soc.client_id':client_id}}),'allowed_actions':['read']}],
-        'tenant_permissions':[{'tenant_patterns':[n['tenant']],'allowed_actions':['kibana_all_read']}]}
+# Nombres, rol y mapeo, comunes con el servicio del SOC de la VM de Wazuh (M23): core/wazuh_clientes.py.
+from .wazuh_clientes import MAPPING, OBJECT_VERSION, VERSION, names, objects_revision, role_definition  # noqa: F401,E402
 
 def binding_ready(client_id):
     row=WorkerState.objects.filter(pk='wazuh-customer-'+str(client_id)).first()
@@ -39,10 +29,6 @@ def document(evidence):
         'rule':{'level':evidence.level,'description':evidence.signature},'decoder':{'name':evidence.engine},
         'location':str(evidence.device_id),'data':{'srcip':evidence.source_ip,'dstip':evidence.destination_ip,
             'unifi':{'action':evidence.action}},'category':evidence.category}
-
-MAPPING={'dynamic':'strict','properties':{'timestamp':{'type':'date'},'soc':{'properties':{'client_id':{'type':'long'},'device_id':{'type':'long'},'uid':{'type':'keyword'},'action':{'type':'keyword'}}},
-    'rule':{'properties':{'level':{'type':'integer'},'description':{'type':'keyword'}}},'decoder':{'properties':{'name':{'type':'keyword'}}},
-    'location':{'type':'keyword'},'category':{'type':'keyword'},'data':{'properties':{'srcip':{'type':'ip'},'dstip':{'type':'ip'},'unifi':{'properties':{'action':{'type':'keyword'}}}}}}}
 
 def bulk_publish(rows):
     from .indexer_tls import context
@@ -60,38 +46,53 @@ def bulk_publish(rows):
     SecurityEvidence.objects.filter(uid__in=[e.uid for e in rows]).update(wazuh_published_at=timezone.now())
 
 def sync_client(client):
-    n=names(client.pk);prefix='/_plugins/_security/api/'
+    from . import wazuh_clientes, wazuh_isolation, wazuh_tenant_objects
     state,_=WorkerState.objects.get_or_create(pk='wazuh-customer-'+str(client.pk))
     state.last_run_at=timezone.now()
     try:
-        try:admin_request('/'+n['index'])
-        except urllib.error.HTTPError as exc:
-            if exc.code!=404:raise
-            admin_request('/'+n['index'],{'settings':{'index.number_of_shards':1,'index.number_of_replicas':0},'mappings':MAPPING},method='PUT')
-            SecurityEvidence.objects.filter(client_scope_id=client.pk).update(wazuh_published_at=None)
-        wanted=role_definition(client.pk)
-        admin_request(prefix+'tenants/'+n['tenant'],{'description':brand().name+' · cliente '+str(client.pk)},method='PUT')
-        admin_request(prefix+'roles/'+n['role'],wanted,method='PUT')
-        admin_request(prefix+'rolesmapping/'+n['role'],{'backend_roles':[n['role']],'users':[],'hosts':[]},method='PUT')
-        actual=admin_request(prefix+'roles/'+n['role']).get(n['role'],{})
-        observed={k:actual.get(k) for k in wanted}
-        observed['index_permissions']=[{k:p.get(k) for k in ('index_patterns','dls','allowed_actions')} for p in actual.get('index_permissions',[])]
-        if observed!=wanted:raise ValueError('Role verification failed')
-        objects_revision=hashlib.sha256((str(OBJECT_VERSION)+client.name).encode()).hexdigest()
-        if state.details.get('objects_revision')!=objects_revision:
-            from .wazuh_tenant_objects import sync_objects
-            sync_objects(client)
-        from .wazuh_isolation import verify_isolation
-        verify_isolation(client.pk)
-        state.details={'version':VERSION,'ready':True,'objects_revision':objects_revision,'isolation_checked_at':timezone.now().isoformat()}
+        revision=objects_revision(client.name)
+        wazuh_clientes.provision(client.pk,brand().name+' · cliente '+str(client.pk),admin_request,
+            on_created=lambda:SecurityEvidence.objects.filter(client_scope_id=client.pk).update(wazuh_published_at=None),
+            objects=(lambda:wazuh_tenant_objects.sync_objects(client)) if state.details.get('objects_revision')!=revision else None,
+            verify=lambda cid:wazuh_isolation.verify_isolation(cid))
+        state.details={'version':VERSION,'ready':True,'objects_revision':revision,'isolation_checked_at':timezone.now().isoformat()}
         state.error='';state.last_success_at=timezone.now()
     except Exception:
         state.error='No se ha confirmado aislamiento, índice y objetos del cliente.';state.details={**state.details,'ready':False}
     state.save()
     return not state.error
 
+def record_remote(now):
+    """Con Wazuh en otra VM (M23): el servicio del SOC de esa VM prepara y verifica a cada cliente. Aquí solo se
+    registra lo que confirma su último informe; sin informe, nada se renueva y `binding_ready` caduca a los 15 min."""
+    from datetime import datetime,timezone as utc
+    from . import wazuh_node
+    item=wazuh_node.result('clientes',now)
+    if item is None:return 0
+    ready={int(k):v for k,v in (item.get('listos') or {}).items()}
+    for cid,stamp in ready.items():
+        checked=datetime.fromtimestamp(stamp/1000,utc.utc)
+        state,_=WorkerState.objects.get_or_create(pk='wazuh-customer-'+str(cid))
+        if state.last_success_at and state.last_success_at>=checked and not state.error:continue
+        state.details={**state.details,'version':VERSION,'ready':True,'isolation_checked_at':checked.isoformat()}
+        state.error='';state.last_success_at=checked;state.save()
+    for cid in item.get('fallos') or []:
+        WorkerState.objects.update_or_create(pk='wazuh-customer-'+str(cid),defaults={'error':'No se ha confirmado aislamiento, índice y objetos del cliente.'})
+        row=WorkerState.objects.get(pk='wazuh-customer-'+str(cid));row.details={**row.details,'ready':False};row.save(update_fields=['details'])
+    for key,stamp in (item.get('indices_nuevos') or {}).items():
+        # Índice recién creado en la VM: su proyección se vuelve a publicar (S.2). Una sola vez por creación.
+        state,_=WorkerState.objects.get_or_create(pk='wazuh-customer-'+str(int(key)))
+        if state.details.get('index_created_ms')!=stamp:
+            SecurityEvidence.objects.filter(client_scope_id=int(key)).update(wazuh_published_at=None)
+            state.details={**state.details,'index_created_ms':stamp};state.save(update_fields=['details'])
+    return len(ready)
+
 def synchronize(limit=3):
     now=timezone.now()
+    from . import wazuh_node
+    if wazuh_node.enabled():
+        # La publicación de la proyección con un usuario limitado, sin el certificado de administración, es S.2.
+        return record_remote(now)
     clients=list(Client.objects.filter(active=True).order_by('pk'))
     states={row.name:row for row in WorkerState.objects.filter(name__startswith='wazuh-customer-')}
     clients.sort(key=lambda c:(states.get('wazuh-customer-'+str(c.pk)).last_run_at if states.get('wazuh-customer-'+str(c.pk)) and states['wazuh-customer-'+str(c.pk)].last_run_at else now-timedelta(days=3650),c.pk))

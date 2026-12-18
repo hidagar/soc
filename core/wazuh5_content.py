@@ -198,6 +198,13 @@ def render(content):
     return json.dumps(content, indent=1, ensure_ascii=False) + '\n'
 
 
+def digest():
+    """Huella del contenido de esta versión del código. El portal la envía en el estado deseado y el servicio del SOC
+    de la VM de Wazuh (M23) solo aplica si la suya coincide: las dos máquinas tienen que llevar la misma versión."""
+    import hashlib
+    return hashlib.sha256(json.dumps(build(), sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+
+
 def stale():
     """Archivos de `deploy/wazuh5/contenido` que no coinciden con `build()`."""
     return [name for name, content in build().items()

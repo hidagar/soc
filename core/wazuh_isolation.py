@@ -1,6 +1,6 @@
 """Real negative checks using the proxy identity, no fake security documents."""
 import json,urllib.request,urllib.error
-from .wazuh_scoped import names
+from .wazuh_clientes import names
 from .indexer_tls import context
 
 # Instancia SSO del panel (deploy/wazuh5/sso). Configurable solo para el trabajo root y el laboratorio; la verificación
@@ -22,11 +22,14 @@ def proxy_get(path,cid,*,dashboard=False,tenant=None,method='GET'):
             return response.status,json.loads(raw)
     except urllib.error.HTTPError as exc:return exc.code,{}
 
-def raw_indices():
+def raw_indices(version=None):
     """Índices de Wazuh que el cliente nunca puede leer: los de la versión instalada (en Wazuh 5 no hay
-    wazuh-alerts-*, así que comprobarlo no probaría nada; M22, 22.6)."""
-    from django.conf import settings
-    if getattr(settings,'SOC_WAZUH_VERSION',4)==5:
+    wazuh-alerts-*, así que comprobarlo no probaría nada; M22, 22.6). El servicio del SOC de la VM de Wazuh, sin
+    Django, pasa la versión (siempre 5)."""
+    if version is None:
+        from django.conf import settings
+        version=getattr(settings,'SOC_WAZUH_VERSION',4)
+    if version==5:
         return ('wazuh-events-v5-*','wazuh-findings-v5-*','wazuh-states-*')
     return ('wazuh-alerts-*',)
 
@@ -48,12 +51,12 @@ def tolerated_roles(names,api=None):
         if observed==RESERVED_SAFE[name]:out.add(name)
     return out
 
-def verify_isolation(cid):
+def verify_isolation(cid,version=None):
     n=names(cid)
     status,info=proxy_get('/_plugins/_security/authinfo',cid)
     roles,required=set(info.get('roles',[])),{n['role'],'soc_portal_scoped'}
     if status!=200 or not required<=roles or roles-required-tolerated_roles(roles-required):raise ValueError('Unexpected effective roles')
-    for raw in raw_indices():
+    for raw in raw_indices(version):
         status,_=proxy_get('/'+raw+'/_count',cid)
         if status!=403:raise ValueError('Raw indices are not denied')
     # Use the same aggregate endpoint exposed to Discover; cannot enumerate peers.

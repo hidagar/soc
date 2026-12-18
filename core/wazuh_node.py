@@ -4,7 +4,8 @@ Con `SOC_WAZUH_REMOTO=1`, Wazuh vive en su propia VM y el portal no entra en ell
 estado deseado firmado y el servicio del SOC de esa VM (`core.servicio_soc`) lo pide, lo aplica y devuelve un informe.
 
 - **Estado deseado:** se recalcula en cada petición de lo que ya tiene el portal: emisores Syslog, pares de la VPN de
-  sedes (con sus claves precompartidas, que solo viajan por este canal) y zonas del DNS del SOC. Las listas de dominios
+  sedes (con sus claves precompartidas, que solo viajan por este canal), zonas del DNS del SOC, la huella del contenido
+  propio, la seguridad del SSO y los clientes activos con la marca de su empresa (índice, tenant, rol y panel). Las listas de dominios
   no van dentro: van su SHA-256 y su tamaño, y la VM de Wazuh las descarga de `/nodo/dns/<zona>/` y las comprueba.
   Se firma con Ed25519 (`SOC_NODO_FIRMA_KEY`); la VM de Wazuh solo tiene la clave pública.
 - **Canal:** solo en el servidor privado de Nginx con certificado de cliente (`deploy/wazuh5/nodo`); el público
@@ -80,11 +81,44 @@ def dns_spec():
     return {'zonas': zones, 'zona_horaria': settings.TIME_ZONE}
 
 
+_CONTENT_DIGEST = []
+
+
+def content_spec():
+    """Huella del contenido propio de esta versión: la VM de Wazuh solo aplica el suyo si coincide."""
+    if not _CONTENT_DIGEST:
+        from .wazuh5_content import digest
+        _CONTENT_DIGEST.append(digest())
+    return {'sha256': _CONTENT_DIGEST[0]}
+
+
+def clients_spec():
+    """Clientes activos con la marca de su empresa (nombre, logo del panel y dirección pública) para su tenant.
+
+    Cada uno se valida con el mismo esquema que aplicará la VM: uno que no lo cumpla (p. ej. una dirección pública mal
+    configurada) se deja fuera, su panel no se verifica y caduca, en lugar de que todo el estado se rechace."""
+    from .branding import dashboard_logo_url, get as brand_get
+    from .invitations import origin
+    from .models import Client
+    from .tenancy import for_client
+    result = []
+    for client in Client._base_manager.filter(active=True).order_by('pk'):
+        try:
+            with for_client(client):
+                item = {'id': client.pk, 'nombre': ' '.join(client.name.split())[:200], 'marca': brand_get().name[:100],
+                        'logo': dashboard_logo_url(), 'origen': origin()}
+            result.append(servicio_soc.check_client(item))
+        except (ValueError, servicio_soc.Rejected):
+            continue
+    return {'clientes': result}
+
+
 def desired_state(now=None):
     from .provisioning import PORT
     now = now or timezone.now()
     return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000),
-            'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec()}}
+            'acciones': {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
+                         'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec()}}
 
 
 def _signing_key():
