@@ -22,6 +22,24 @@ from core.models import OperationalIssue
 ROOT = Path(settings.BASE_DIR)
 
 
+def test_ca():
+    """CA autofirmada de prueba: las pruebas no dependen de la CA de un indexador instalado (en la CI no hay)."""
+    from datetime import datetime, timedelta, timezone as dt
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'CA de prueba')])
+    now = datetime.now(dt.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now).not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).sign(key, hashes.SHA256()))
+    path = Path(tempfile.mkdtemp()) / 'indexer-ca.pem'
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return str(path)
+
+
 class CredentialFiles(SimpleTestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
@@ -175,6 +193,9 @@ class ReaderUrlTests(SimpleTestCase):
         with mock.patch.dict(os.environ, {'SOC_INDEXER_URL': 'https://10.20.0.20:9200/'}):
             importlib.reload(reporting)
         self.addCleanup(importlib.reload, reporting)
+        patcher = mock.patch.dict(os.environ, {'SOC_INDEXER_CA': test_ca()})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.assertEqual(reporting.INDEXER_URL, 'https://10.20.0.20:9200/wazuh-alerts-*/_search')
         seen = {}
 
@@ -213,7 +234,7 @@ class PortalTests(CredentialFiles, TestCase):
             response = mock.MagicMock()
             response.__enter__.return_value.read.return_value = b'{"deleted": 0, "failures": []}'
             return response
-        with mock.patch.dict(os.environ, {'SOC_INDEXER_CA': '/etc/ssl/certs/ca-certificates.crt'}), \
+        with mock.patch.dict(os.environ, {'SOC_INDEXER_CA': test_ca()}), \
                 mock.patch('core.reporting.INDEXER_BASE', 'https://10.20.0.20:9200'), \
                 mock.patch('urllib.request.OpenerDirector.open', autospec=True,
                            side_effect=lambda director, request, timeout=None: https_open(None, request)), \
