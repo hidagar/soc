@@ -17,6 +17,8 @@ Rutas extraídas de los URLconf, no una API REST pública estable. Métodos, aut
 | Ruta | Nombre | Handler |
 |---|---|---|
 | `ingest/<uuid:channel_id>/` | `secure_log_ingest` | `secure_logs.ingest` |
+| `nodo/estado/` | `wazuh_node_state` | `wazuh_node.state` |
+| `nodo/informe/` | `wazuh_node_report` | `wazuh_node.report` |
 | `devices/<int:pk>/secure-logs/` | `secure_log_setup` | `secure_logs.setup` |
 | `activate/<int:uid>/<str:token>/` | `accept_invitation` | `invitations.activate` |
 | `operations/investigation/` | `security_explore` | `investigation.explore` |

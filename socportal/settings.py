@@ -96,6 +96,12 @@ SOC_WAZUH_PROXY_KEY = os.environ.get('SOC_WAZUH_PROXY_KEY', '')
 SOC_WAZUH_VERSION = int(os.environ.get('SOC_WAZUH_VERSION', '4'))
 if SOC_WAZUH_VERSION not in (4, 5):
     raise RuntimeError('SOC_WAZUH_VERSION debe ser 4 o 5.')
+# Wazuh en su propia VM (M23): el portal publica el estado deseado firmado y el servicio del SOC de esa VM lo aplica.
+SOC_WAZUH_REMOTE = os.environ.get('SOC_WAZUH_REMOTO', '') == '1'
+if SOC_WAZUH_REMOTE and SOC_WAZUH_VERSION != 5:
+    raise RuntimeError('SOC_WAZUH_REMOTO=1 exige SOC_WAZUH_VERSION=5.')
+SOC_NODE_SIGNING_KEY = os.environ.get('SOC_NODO_FIRMA_KEY', '/etc/soc-portal/nodo-firma.key')
+SOC_NODE_TOKEN_SHA256 = os.environ.get('SOC_NODO_TOKEN_SHA256', '')
 # Claves Fernet de la bóveda «nueva,anterior»; vacío = solo la derivada de SECRET_KEY (comportamiento previo).
 SOC_VAULT_KEYS = os.environ.get('SOC_PORTAL_VAULT_KEYS', '')
 # Receptor Syslog UDP de Wazuh en la VM. Los valores por defecto son los de la instalación actual.

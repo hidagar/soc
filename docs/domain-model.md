@@ -47,7 +47,7 @@ Diagrama de lectura, no sustituto de los `on_delete`/constraints reales. El [cat
 | Servicio al cliente | CustomerRequest (y sus entradas y adjuntos), CustomerNotice, SecurityScore, ComplianceSnapshot, SecurityPlan, PlanItem, PlanItemChange, PlanReview, ResponsePlan, CrisisContact, CriticalAsset, ResponsePlanVersion, ResponseExercise, IncidentNotification | `request_models`, `notice_models`, `score_models`, `compliance_models`, `plan_models`, `response_models` |
 | Comunicaciones | WeeklyReport, ReportShare, ReportVersion, MonthlyReport (con versiones y enlaces), CustomerPublication, MailSettings, MailDispatch, MailEvent, DeliverySettings, UrgentAlert, ChatChannel, ChatNotice, WhatsAppSettings | modelos principales, de mejora, mensuales y de chat |
 | Guardia y plazos | SlaSettings, SlaPolicy, OnCallSettings, OnCallShift, OnCallContact, AlertOnCall, OnCallPage | `sla_models`, `oncall_models` |
-| Operación | WorkerState, OperationalIssue, AuditEvent, AuditAnchor, ConfigurationArchive, RecoverySettings, BackupRun, VpnPeer, VpnAccessEvent, AssistantSettings | varios módulos |
+| Operación | WorkerState, WazuhNodeReport (M23), OperationalIssue, AuditEvent, AuditAnchor, ConfigurationArchive, RecoverySettings, BackupRun, VpnPeer, VpnAccessEvent, AssistantSettings | varios módulos |
 
 Cada modelo con datos de un cliente usa `ScopedManager` y declara cómo llega a su cliente (`customer_lookup`): así el ámbito de la petición lo filtra solo. Los de una empresa sin cliente (ajustes, clave de MISP o VirusTotal, turnos de guardia, indicadores propios) no tienen ese filtro: sus vistas filtran a mano por la empresa del usuario.
 

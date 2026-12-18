@@ -133,6 +133,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_security_score.py](../../core/test_security_score.py) | 9 |
 | [core/test_service_development.py](../../core/test_service_development.py) | 18 |
 | [core/test_service_metrics.py](../../core/test_service_metrics.py) | 4 |
+| [core/test_servicio_soc.py](../../core/test_servicio_soc.py) | 17 |
 | [core/test_session_policy.py](../../core/test_session_policy.py) | 1 |
 | [core/test_site_client_context.py](../../core/test_site_client_context.py) | 4 |
 | [core/test_site_delete.py](../../core/test_site_delete.py) | 8 |
@@ -297,3 +298,4 @@ No editar migraciones aplicadas; ver dependencias/operaciones reales.
 - [core/migrations/0114_guardia_soc.py](../../core/migrations/0114_guardia_soc.py)
 - [core/migrations/0115_asistente_ia.py](../../core/migrations/0115_asistente_ia.py)
 - [core/migrations/0116_virustotal.py](../../core/migrations/0116_virustotal.py)
+- [core/migrations/0117_wazuh_node_report.py](../../core/migrations/0117_wazuh_node_report.py)

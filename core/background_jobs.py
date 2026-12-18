@@ -316,6 +316,8 @@ def check_health(now=None):
         if bad:set_issue(key,'Trabajo pendiente de revisión: '+label,details='Revisar la fecha de éxito, duración y reintentos en Salud del SOC.',now=now)
         else:OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
     wazuh5_content_health(now)
+    from .wazuh_node import health as wazuh_node_health
+    wazuh_node_health(now)
     # Device-scoped queue incidents remain visible to the corresponding team.
     from .models import SecureLogChannel
     for channel in SecureLogChannel.objects.select_related('device').all():

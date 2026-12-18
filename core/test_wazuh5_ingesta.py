@@ -128,12 +128,12 @@ class ApplyRsyslogTests(SimpleTestCase):
         self.agent.write_text('<ossec_config>\n' + wazuh5_syslog.AGENT_LOCALFILE + '</ossec_config>\n')
         self.calls = []
         self.answers = {}
-        for target, value in ((wazuh5_syslog, ('CONFIG', str(self.config))), (sync, ('AGENT_CONFIG', self.agent))):
+        for target, value in ((wazuh5_syslog, ('CONFIG', str(self.config))), (wazuh5_syslog, ('AGENT_CONFIG', self.agent))):
             patcher = mock.patch.object(target, *value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        for name, side_effect in (('core.management.commands.sync_wazuh_sources.subprocess.run', self.run_command),
-                                  ('core.management.commands.sync_wazuh_sources.os.chown', None)):
+        for name, side_effect in (('core.wazuh5_syslog.subprocess.run', self.run_command),
+                                  ('core.wazuh5_syslog.os.chown', None)):
             patcher = mock.patch(name, side_effect=side_effect)
             patcher.start()
             self.addCleanup(patcher.stop)

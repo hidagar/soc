@@ -158,6 +158,10 @@ server {
     # Rutas del Wazuh del SOC, si existen (deploy/configurar_wazuh_nginx.sh y deploy/nginx/soc-wazuh-rutas.conf.example).
     # El patrón no debe abarcar otros archivos de snippets (p. ej. el del secreto, que va dentro de una location).
     include /etc/nginx/snippets/soc-wazuh-rutas*.conf;
+    # Canal con el servicio del SOC de la VM de Wazuh (M23): solo por el servidor privado (deploy/nginx/soc-nodo.conf.example).
+    location ^~ /nodo/ {
+        return 404;
+    }
 
     location /static/ {
         alias /srv/soc-portal/staticfiles/;

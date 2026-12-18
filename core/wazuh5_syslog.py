@@ -6,8 +6,9 @@ El gestor de Wazuh 5 ya no recibe Syslog. Lo recibe rsyslog en el mismo puerto U
 `wazuh.protocol.location` y `wazuh5.sender` saca de ella la IP: la IP de red del emisor sigue siendo la identidad
 (invariante 2), nunca el nombre que dice el mensaje.
 
-Este módulo genera la configuración de rsyslog. La aplica el trabajo root `sync_wazuh_sources`, igual que hoy aplica
-`<allowed-ips>` en Wazuh 4:
+Este módulo genera la configuración de rsyslog y la aplica (`apply`). Con Wazuh en la misma máquina lo llama el trabajo
+root `sync_wazuh_sources`, igual que hoy aplica `<allowed-ips>` en Wazuh 4; con Wazuh en su propia VM (M23), el servicio
+del SOC de esa VM (`core.servicio_soc`). Por eso no importa Django:
 - **Lista de emisores:** solo se escribe lo que llega de una IP registrada; el resto se descarta sin crear archivos.
   Como `<allowed-ips>`, la lista solo crece: una IP no se quita al cambiar el estado de un equipo, para no perder
   registros por un error de aprovisionamiento.
@@ -19,10 +20,17 @@ Este módulo genera la configuración de rsyslog. La aplica el trabajo root `syn
   completa, prioridad incluida (`<134>1 fecha equipo filterlog pid - -`); sin ella el decodificador de pfSense no lo reconoce.
 """
 import ipaddress
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 
 DIRECTORY = '/var/log/remote'
 CONFIG = '/etc/rsyslog.d/60-soc-remoto.conf'
+AGENT_CONFIG = Path('/var/ossec/etc/ossec.conf')  # el agente 5.x del servidor (el gestor de Wazuh 5 va en /var/wazuh-manager)
 MARKER = '# soc-emisores:'
 MAX_MESSAGE = 65536  # lo que admitía Wazuh 4 (OS_MAXSTR); un EVE de Suricata con HTTP o TLS pasa de los 8 KB por defecto
 
@@ -114,3 +122,65 @@ LOGROTATE = f'''{DIRECTORY}/*.log {{
     endscript
 }}
 '''
+
+
+class ApplyError(RuntimeError):
+    """La configuración no se aplicó o el receptor no está listo. El mensaje es apto para mostrar (sin salida cruda)."""
+
+
+def _systemctl(*args, timeout=90):
+    return subprocess.run(['/usr/bin/systemctl', *args], capture_output=True, text=True, timeout=timeout)
+
+
+def _write(path, data, previous_stat):
+    """Sustituye el archivo de forma atómica, con el dueño y permisos anteriores (root y 0644 si no existía)."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f'.{path.name}.soc-', delete=False) as handle:
+        temp_path = Path(handle.name)
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    try:
+        os.chown(temp_path, previous_stat.st_uid if previous_stat else 0, previous_stat.st_gid if previous_stat else 0)
+        os.chmod(temp_path, (previous_stat.st_mode & 0o777) if previous_stat else 0o644)
+        os.replace(temp_path, path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def apply(sources, port):
+    """Aplica los emisores en rsyslog y devuelve las IP que admite la configuración resultante.
+
+    Como en Wazuh 4, la lista solo crece. Se valida con `rsyslogd -N1` (toda la configuración del sistema) y solo se
+    reinicia rsyslog si el archivo cambia; ante cualquier fallo se restaura el anterior. El receptor queda listo solo
+    si rsyslog y el agente están activos y el agente lee los archivos de los emisores; si no, `ApplyError`.
+    Aplicarlo dos veces con la misma lista no cambia nada.
+    """
+    path = Path(CONFIG)
+    old_data = path.read_bytes() if path.exists() else None
+    old_stat = path.stat() if path.exists() else None
+    allowed = sources_in(old_data.decode('utf-8') if old_data else '') | {str(ipaddress.ip_address(s)) for s in sources}
+    desired = render(allowed, port).encode('utf-8')
+    if desired != old_data:
+        if old_data is not None:
+            shutil.copy2(path, path.with_name(f'.{path.name}.soc-backup-{datetime.now(timezone.utc):%Y%m%d%H%M%S}'))
+        try:
+            _write(path, desired, old_stat)
+            check = subprocess.run(['/usr/sbin/rsyslogd', '-N1'], capture_output=True, text=True, timeout=45)
+            if check.returncode != 0:
+                raise ApplyError('rsyslog rechazó la configuración de los emisores.')
+            if _systemctl('restart', 'rsyslog').returncode != 0:
+                raise ApplyError('rsyslog no inició con la configuración nueva.')
+        except (OSError, subprocess.TimeoutExpired, ApplyError) as exc:
+            if old_data is None:
+                path.unlink(missing_ok=True)
+            else:
+                _write(path, old_data, old_stat)
+            _systemctl('restart', 'rsyslog')
+            raise ApplyError('No se pudo aplicar la configuración de rsyslog; se restauró la anterior.') from exc
+    for unit, name in (('rsyslog', 'rsyslog'), ('wazuh-agent', 'El agente de Wazuh del servidor')):
+        if _systemctl('is-active', unit, timeout=10).stdout.strip() != 'active':
+            raise ApplyError(f'{name} no está activo; no se marca el receptor como listo.')
+    agent = AGENT_CONFIG.read_text(encoding='utf-8') if AGENT_CONFIG.exists() else ''
+    if f'<location>{DIRECTORY}/*.log</location>' not in agent:
+        raise ApplyError('El agente del servidor no lee los archivos de los emisores (deploy/wazuh5/ingesta).')
+    return sorted(sources_in(path.read_text(encoding='utf-8')))

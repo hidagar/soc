@@ -18,6 +18,8 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_INDEXER_CERTS` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_INDEXER_READER_FILE` | [core/first_run.py](../../core/first_run.py), [core/reporting.py](../../core/reporting.py) |
 | `SOC_NATIVE_ENGINE_GATE` | [core/test_native_pipeline.py](../../core/test_native_pipeline.py) |
+| `SOC_NODO_FIRMA_KEY` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_NODO_TOKEN_SHA256` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_ALLOWED_HOSTS` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_PORTAL_ATTACHMENTS_MAX_MB` | [core/request_attachments.py](../../core/request_attachments.py) |
 | `SOC_PORTAL_CENTRAL_TOKEN` | [socportal/settings.py](../../socportal/settings.py) |
@@ -64,6 +66,7 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_RSYSLOG_GATE` | [core/test_wazuh5_ingesta.py](../../core/test_wazuh5_ingesta.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |
 | `SOC_WAZUH_PROXY_KEY` | [socportal/settings.py](../../socportal/settings.py) |
+| `SOC_WAZUH_REMOTO` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_WAZUH_SECURITYADMIN` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_WAZUH_SSO_PROXIES` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_WAZUH_SSO_URL` | [core/wazuh_isolation.py](../../core/wazuh_isolation.py) |

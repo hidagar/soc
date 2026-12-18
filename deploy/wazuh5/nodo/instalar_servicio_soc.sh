@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Instala el servicio del SOC en la VM de Wazuh (Centro SOC, M23, entrega S.1).
+#
+#   sudo deploy/wazuh5/nodo/instalar_servicio_soc.sh --comprobar                         # solo dice qué falta
+#   sudo deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://IP_PRIVADA_PORTAL:8443   # lo instala (pide confirmación)
+#
+# Qué hace: copia a /srv/soc-nodo solo los módulos del servicio (sin Django ni la base del portal), crea en
+# /etc/soc-nodo (0700) el certificado de cliente de esta VM y el token del servicio si no existen, escribe nodo.env e
+# instala soc-nodo.service y su temporizador. El temporizador solo se activa cuando están los dos archivos que vienen
+# del portal: portal-ca.pem (su /etc/soc-portal/nodo-ca.crt) y portal-firma.pub (su /etc/soc-portal/nodo-firma.pub).
+# Nunca sustituye claves ni el token existentes. No toca Wazuh, rsyslog ni el firewall de la VM: rsyslog lo cambia el
+# propio servicio con el estado deseado. Al terminar muestra lo que hay que llevar al portal: el certificado de cliente
+# (público) y el SHA-256 del token; el token no sale de esta VM.
+set -euo pipefail
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+RAIZ=$(cd "$DIR/../../.." && pwd)
+CODIGO=/srv/soc-nodo
+CONF=/etc/soc-nodo
+MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py"
+MODO=${1:-}
+URL=${2:-}
+
+fallo() { echo "ERROR: $*" >&2; exit 1; }
+[ "$MODO" = --comprobar ] || [ "$MODO" = --aplicar ] || fallo "uso: $0 --comprobar | --aplicar https://IP_PRIVADA_PORTAL:8443"
+[ "$(id -u)" -eq 0 ] || fallo "ejecutar como root"
+if [ "$MODO" = --aplicar ] && [ ! -f "$CONF/nodo.env" ]; then
+  [[ "$URL" =~ ^https://[0-9A-Za-z.:-]+(:[0-9]+)?$ ]] || fallo "indicar la dirección https privada del portal, p. ej. https://10.20.0.10:8443"
+fi
+
+pendiente=0
+aviso() { echo "  - $*"; pendiente=1; }
+
+echo "Comprobando el servicio del SOC en la VM de Wazuh:"
+/usr/bin/python3 -c 'import cryptography.hazmat.primitives.asymmetric.ed25519' 2>/dev/null || aviso "falta python3-cryptography (apt install python3-cryptography)"
+[ -d /etc/wazuh-manager ] || aviso "no hay gestor de Wazuh 5 (/etc/wazuh-manager)"
+command -v rsyslogd >/dev/null || aviso "rsyslog no está instalado"
+for modulo in $MODULOS; do cmp -s "$RAIZ/$modulo" "$CODIGO/$modulo" 2>/dev/null || aviso "falta o difiere $CODIGO/$modulo"; done
+for archivo in nodo.key nodo.crt token nodo.env; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
+for archivo in portal-ca.pem portal-firma.pub; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo (copiarlo del portal)"; done
+for unidad in soc-nodo.service soc-nodo.timer; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
+systemctl is-enabled --quiet soc-nodo.timer 2>/dev/null || aviso "soc-nodo.timer no está activado"
+
+if [ "$MODO" = --comprobar ]; then
+  [ "$pendiente" -eq 0 ] && echo "Todo preparado." || echo "Hay pasos pendientes (ver arriba)."
+  exit "$pendiente"
+fi
+
+[ "$pendiente" -eq 0 ] && { echo "Nada que hacer."; exit 0; }
+/usr/bin/python3 -c 'import cryptography.hazmat.primitives.asymmetric.ed25519' 2>/dev/null || fallo "instalar python3-cryptography antes"
+[ -d /etc/wazuh-manager ] || fallo "no es una VM con Wazuh 5"
+read -r -p "¿Instalar el servicio del SOC (código, certificado de cliente, token y temporizador)? [s/N] " respuesta
+[ "$respuesta" = s ] || [ "$respuesta" = S ] || fallo "cancelado"
+
+install -d -o root -g root -m 0755 "$CODIGO" "$CODIGO/core"
+for modulo in $MODULOS; do install -o root -g root -m 0644 "$RAIZ/$modulo" "$CODIGO/$modulo"; done
+install -d -o root -g root -m 0700 "$CONF"
+umask 077
+if [ ! -f "$CONF/nodo.key" ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1825 -subj "/CN=soc-nodo" \
+    -addext "extendedKeyUsage=clientAuth" -keyout "$CONF/nodo.key" -out "$CONF/nodo.crt" 2>/dev/null
+fi
+[ -f "$CONF/token" ] || openssl rand -hex 32 > "$CONF/token"
+if [ ! -f "$CONF/nodo.env" ]; then
+  sed "s#https://__IP_PORTAL__:8443#$URL#" "$DIR/nodo.env.example" > "$CONF/nodo.env"
+fi
+chmod 0600 "$CONF"/*
+for unidad in soc-nodo.service soc-nodo.timer; do install -o root -g root -m 0644 "$DIR/$unidad" "/etc/systemd/system/$unidad"; done
+systemctl daemon-reload
+
+if [ -f "$CONF/portal-ca.pem" ] && [ -f "$CONF/portal-firma.pub" ]; then
+  systemctl enable --now soc-nodo.timer
+  echo "Temporizador activado. Primera vuelta: systemctl start soc-nodo.service; journalctl -u soc-nodo.service"
+else
+  echo "Falta copiar del portal portal-ca.pem y portal-firma.pub en $CONF; después, repetir --aplicar."
+fi
+echo
+echo "Llevar al portal (deploy/wazuh5/nodo/preparar_portal.sh):"
+echo "  - el certificado de cliente $CONF/nodo.crt, como /etc/soc-portal/nodo-cliente.crt;"
+echo "  - SOC_NODO_TOKEN_SHA256=$(tr -d '\n' < "$CONF/token" | sha256sum | cut -d' ' -f1)"

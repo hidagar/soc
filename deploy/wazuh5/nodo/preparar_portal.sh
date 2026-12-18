@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Prepara en la VM del portal el canal privado con el servicio del SOC de la VM de Wazuh (Centro SOC, M23, S.1).
+#
+#   sudo deploy/wazuh5/nodo/preparar_portal.sh --comprobar IP_PRIVADA_PORTAL IP_PRIVADA_WAZUH
+#   sudo deploy/wazuh5/nodo/preparar_portal.sh --aplicar   IP_PRIVADA_PORTAL IP_PRIVADA_WAZUH [SHA256_DEL_TOKEN]
+#
+# Qué hace (pide confirmación): crea si no existen la clave Ed25519 con la que el portal firma el estado deseado
+# (/etc/soc-portal/nodo-firma.key, legible por socportal) y la CA privada del canal con el certificado TLS del
+# servidor privado para la IP privada del portal; instala el servidor privado de Nginx (8443, certificado de cliente
+# obligatorio) cuando ya está /etc/soc-portal/nodo-cliente.crt, el certificado que muestra instalar_servicio_soc.sh;
+# añade la IP privada a SOC_PORTAL_ALLOWED_HOSTS y guarda SOC_NODO_TOKEN_SHA256 si se indica. Nunca sustituye claves
+# ni certificados existentes.
+# NO activa el modo de dos máquinas (SOC_WAZUH_REMOTO=1): eso es parte del cambio (S.5), con su ventana.
+set -euo pipefail
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+RAIZ=$(cd "$DIR/../../.." && pwd)
+CONF=/etc/soc-portal
+ENTORNO=$CONF/portal.env
+SITIO=/etc/nginx/sites-available/soc-nodo
+MODO=${1:-}
+IP_PORTAL=${2:-}
+IP_WAZUH=${3:-}
+HUELLA=${4:-}
+
+fallo() { echo "ERROR: $*" >&2; exit 1; }
+ipv4() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+[ "$MODO" = --comprobar ] || [ "$MODO" = --aplicar ] || fallo "uso: $0 --comprobar | --aplicar IP_PORTAL IP_WAZUH [SHA256_TOKEN]"
+if ! { ipv4 "$IP_PORTAL" && ipv4 "$IP_WAZUH"; }; then fallo "indicar las IP privadas del portal y de la VM de Wazuh"; fi
+[ -z "$HUELLA" ] || [[ "$HUELLA" =~ ^[0-9a-f]{64}$ ]] || fallo "el SHA-256 del token son 64 caracteres hexadecimales"
+[ "$(id -u)" -eq 0 ] || fallo "ejecutar como root"
+[ -f "$ENTORNO" ] || fallo "no hay portal instalado ($ENTORNO)"
+
+sitio() {
+  sed "s/__IP_PORTAL__/$IP_PORTAL/g; s/__IP_WAZUH__/$IP_WAZUH/g" "$RAIZ/deploy/nginx/soc-nodo.conf.example"
+}
+hosts() { grep '^SOC_PORTAL_ALLOWED_HOSTS=' "$ENTORNO" | cut -d= -f2-; }
+
+pendiente=0
+aviso() { echo "  - $*"; pendiente=1; }
+
+echo "Comprobando el canal privado del portal:"
+[ -f "$CONF/nodo-firma.key" ] || aviso "falta la clave de firma $CONF/nodo-firma.key"
+[ -f "$CONF/nodo-ca.crt" ] || aviso "falta la CA privada del canal $CONF/nodo-ca.crt"
+if [ -f "$CONF/nodo-tls.crt" ]; then
+  openssl x509 -in "$CONF/nodo-tls.crt" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:$IP_PORTAL\$" \
+    || aviso "el certificado $CONF/nodo-tls.crt no es para $IP_PORTAL"
+else
+  aviso "falta el certificado TLS del servidor privado $CONF/nodo-tls.crt"
+fi
+[ -f "$CONF/nodo-cliente.crt" ] || aviso "falta $CONF/nodo-cliente.crt (el certificado que muestra instalar_servicio_soc.sh)"
+sitio | cmp -s - "$SITIO" 2>/dev/null || aviso "falta o difiere el servidor privado de Nginx ($SITIO)"
+[ -L /etc/nginx/sites-enabled/soc-nodo ] || aviso "el servidor privado de Nginx no está activado"
+hosts | tr ',' '\n' | grep -qx "$IP_PORTAL" || aviso "SOC_PORTAL_ALLOWED_HOSTS no incluye $IP_PORTAL"
+grep -q '^SOC_NODO_TOKEN_SHA256=[0-9a-f]\{64\}$' "$ENTORNO" || aviso "falta SOC_NODO_TOKEN_SHA256 en $ENTORNO"
+grep -q '^SOC_WAZUH_REMOTO=1$' "$ENTORNO" || echo "  (información) SOC_WAZUH_REMOTO=1 aún no está activado: se activa en el cambio (S.5)."
+
+if [ "$MODO" = --comprobar ]; then
+  [ "$pendiente" -eq 0 ] && echo "Todo preparado." || echo "Hay pasos pendientes (ver arriba)."
+  exit "$pendiente"
+fi
+
+[ "$pendiente" -eq 0 ] && { echo "Nada que hacer."; exit 0; }
+read -r -p "¿Preparar el canal privado (clave de firma, CA y certificado, Nginx privado y portal.env)? [s/N] " respuesta
+[ "$respuesta" = s ] || [ "$respuesta" = S ] || fallo "cancelado"
+
+umask 077
+cambio_entorno=0
+if [ ! -f "$CONF/nodo-firma.key" ]; then
+  openssl genpkey -algorithm ed25519 -out "$CONF/nodo-firma.key"
+  openssl pkey -in "$CONF/nodo-firma.key" -pubout -out "$CONF/nodo-firma.pub"
+fi
+chown root:socportal "$CONF/nodo-firma.key"; chmod 0640 "$CONF/nodo-firma.key"; chmod 0644 "$CONF/nodo-firma.pub"
+if [ ! -f "$CONF/nodo-ca.crt" ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj "/CN=Centro SOC canal privado" \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -keyout "$CONF/nodo-ca.key" -out "$CONF/nodo-ca.crt" 2>/dev/null
+fi
+if [ ! -f "$CONF/nodo-tls.crt" ]; then
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$IP_PORTAL" \
+    -keyout "$CONF/nodo-tls.key" -out "$CONF/nodo-tls.csr" 2>/dev/null
+  printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:%s\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' "$IP_PORTAL" > "$CONF/nodo-tls.ext"
+  openssl x509 -req -in "$CONF/nodo-tls.csr" -CA "$CONF/nodo-ca.crt" -CAkey "$CONF/nodo-ca.key" -CAcreateserial \
+    -days 1825 -extfile "$CONF/nodo-tls.ext" -out "$CONF/nodo-tls.crt" 2>/dev/null
+  rm -f "$CONF/nodo-tls.csr" "$CONF/nodo-tls.ext"
+fi
+chmod 0644 "$CONF/nodo-ca.crt" "$CONF/nodo-tls.crt"; chmod 0600 "$CONF/nodo-ca.key" "$CONF/nodo-tls.key"
+if ! hosts | tr ',' '\n' | grep -qx "$IP_PORTAL"; then
+  sed -i "s/^SOC_PORTAL_ALLOWED_HOSTS=.*/&,$IP_PORTAL/" "$ENTORNO"; cambio_entorno=1
+fi
+if [ -n "$HUELLA" ]; then
+  if grep -q '^SOC_NODO_TOKEN_SHA256=' "$ENTORNO"; then
+    sed -i "s/^SOC_NODO_TOKEN_SHA256=.*/SOC_NODO_TOKEN_SHA256=$HUELLA/" "$ENTORNO"
+  else
+    printf 'SOC_NODO_TOKEN_SHA256=%s\n' "$HUELLA" >> "$ENTORNO"
+  fi
+  cambio_entorno=1
+fi
+[ "$cambio_entorno" -eq 0 ] || systemctl restart soc-portal
+if [ -f "$CONF/nodo-cliente.crt" ]; then
+  chmod 0644 "$CONF/nodo-cliente.crt"
+  umask 022
+  sitio > "$SITIO"
+  ln -sfn "$SITIO" /etc/nginx/sites-enabled/soc-nodo
+  if ! nginx -t; then
+    rm -f /etc/nginx/sites-enabled/soc-nodo  # no dejar activado un servidor que Nginx rechaza
+    fallo "Nginx rechazó la configuración (ver arriba); se retiró el servidor privado"
+  fi
+  systemctl reload nginx
+else
+  echo "Falta $CONF/nodo-cliente.crt: el servidor privado de Nginx se instala al repetir --aplicar con él."
+fi
+echo
+echo "Llevar a la VM de Wazuh, en /etc/soc-nodo/:"
+echo "  - $CONF/nodo-ca.crt como portal-ca.pem;"
+echo "  - $CONF/nodo-firma.pub como portal-firma.pub."
+echo "La clave de firma y la de la CA no salen de esta VM."

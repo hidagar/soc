@@ -88,6 +88,19 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Red:** desde fuera de la red privada no se llega al indexador, al SSO ni al servicio del SOC.
 - **Recuperación:** ensayo de restauración de las dos máquinas en VM aisladas.
 
+## Avance
+
+**S.1, primera parte (18/12/2026, en rama, [#152](https://github.com/hidagar/soc/pull/152)): canal firmado y emisores.** S.1 se entrega por partes, como 22.6.
+- **Portal** (`core/wazuh_node.py`): con `SOC_WAZUH_REMOTO=1` (exige `SOC_WAZUH_VERSION=5`), `GET /nodo/estado/` devuelve el estado deseado, recalculado en cada petición y firmado con Ed25519. `POST /nodo/informe/` valida el informe contra la lista cerrada y lo guarda (`WazuhNodeReport`, 7 días). Las dos rutas exigen el token del servicio, del que el portal solo guarda el SHA-256. `sync_wazuh_sources` ya no toca rsyslog en este modo: marca listas solo las IP que confirma un informe de los últimos 10 minutos. Sin informe en 5 minutos, con un estado rechazado o con una acción sin aplicar, hay un aviso en Salud del SOC (`platform:wazuh-node`).
+- **VM de Wazuh** (`core/servicio_soc.py`, unidad `soc-nodo` cada minuto): sin Django y con `python3` del sistema. Verifica la firma, el formato, la lista cerrada (hoy solo `emisores`), la fecha (no más de 10 minutos ni 2 en el futuro) y que el estado no sea más antiguo que el último aplicado. Aplica cada acción por separado e informa de lo que rsyslog admite de verdad. Sin el portal no toca nada.
+- **Canal** (`deploy/wazuh5/nodo`): Nginx privado con TLS 1.3, la CA privada del canal y el certificado de cliente de la VM de Wazuh, solo desde su IP y solo las dos rutas. El servidor público responde 404 en `/nodo/`. Entre máquinas solo viajan archivos públicos y el SHA-256 del token.
+- **Desviaciones de lo previsto:** además del certificado de cliente, un token del servicio (la credencial propia de «Seguridad»). El certificado de cliente es autofirmado y el portal lo fija como única CA admitida; así su clave no sale de la VM de Wazuh y no hace falta firmar una petición.
+- **Probado:** pruebas sin red ni root, y un ensayo local con los dos scripts, Nginx real y rsyslog validado con `rsyslogd -N1`. Ver [despliegue](../deployment.md#servicio-del-soc-en-la-vm-de-wazuh).
+
+**Siguientes partes de S.1:**
+- la VPN de las sedes con su resolvedor DNS, de vuelta con los handshakes, el tráfico y los recuentos del DNS;
+- el contenido propio y los detectores, la seguridad del SSO, los roles y espacios de cada cliente, los paneles internos y el snapshot, con su comprobación en el informe en lugar del certificado de administración en el portal.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

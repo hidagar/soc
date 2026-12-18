@@ -1,0 +1,11 @@
+[Unit]
+Description=Centro SOC: estado deseado del portal cada minuto
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=soc-nodo.service
+
+[Install]
+WantedBy=timers.target

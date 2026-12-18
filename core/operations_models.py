@@ -300,6 +300,20 @@ class WorkerState(models.Model):
         cls.objects.bulk_create([cls(name=name)], ignore_conflicts=True)
         cls.objects.filter(name=name).update(offset=models.F('offset') + 1)
 
+class WazuhNodeReport(models.Model):
+    """Informe del servicio del SOC de la VM de Wazuh (M23): qué aplicó del estado deseado. Datos de plataforma.
+
+    Solo lo escribe la vista `wazuh_node.report`, con el token del servicio. Se guarda el último y 7 días de historial.
+    """
+    received_at = models.DateTimeField(default=timezone.now, db_index=True)
+    issued_at = models.DateTimeField(null=True)  # emisión del estado deseado aplicado; vacío si no se aplicó ninguno
+    ok = models.BooleanField(default=False)
+    rejected = models.CharField(max_length=240, blank=True)  # por qué no se aplicó el estado (firma, formato…)
+    actions = models.JSONField(default=dict)  # {acción: {'ok', 'mensaje', …}} ya validado
+
+    class Meta:
+        ordering = ['-received_at', '-pk']
+
 class ChangePlan(models.Model):
     device = models.ForeignKey('core.Device', on_delete=models.PROTECT, related_name='change_plans')
     template = models.CharField(max_length=32)

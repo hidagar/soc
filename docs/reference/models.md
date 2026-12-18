@@ -1668,6 +1668,17 @@ Fuente: [core/operations_models.py](../../core/operations_models.py).
 | `last_success_at` | DateTimeField | null=True |
 | `error` | CharField | max_length=240; blank=True |
 | `details` | JSONField |  |
+## WazuhNodeReport
+
+Fuente: [core/operations_models.py](../../core/operations_models.py).
+
+| Campo | Tipo | Relación / atributos declarados |
+|---|---|---|
+| `received_at` | DateTimeField | db_index=True |
+| `issued_at` | DateTimeField | null=True |
+| `ok` | BooleanField |  |
+| `rejected` | CharField | max_length=240; blank=True |
+| `actions` | JSONField |  |
 ## ChangePlan
 
 Fuente: [core/operations_models.py](../../core/operations_models.py).

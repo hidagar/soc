@@ -188,6 +188,20 @@ Con Wazuh 4 se configuró a mano en producción. En Wazuh 5 viene desactivado ([
 
 Probado en el laboratorio de Wazuh 5.0.0: con la instancia SSO y la seguridad aplicadas, la verificación de aislamiento de un cliente pasa completa, y unas cabeceras de identidad que no llegan de un proxy interno reciben 401. La unidad de systemd no se ha probado: el laboratorio es de contenedores.
 
+## Servicio del SOC en la VM de Wazuh
+
+Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones (hoy, los emisores de rsyslog) y devuelve un informe. El portal marca el receptor como listo solo con lo que confirma ese informe. En la VM de Wazuh no hay Django ni base del portal: solo tres módulos, la clave pública de firma y las credenciales del canal.
+
+Preparación, como root y por este orden:
+1. **VM de Wazuh:** `apt install python3-cryptography` y `deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://IP_PRIVADA_PORTAL:8443`. Copia el código a `/srv/soc-nodo` y crea en `/etc/soc-nodo` (0700) el certificado de cliente de la VM, el token y `nodo.env`. Instala `soc-nodo.service` y su temporizador. Al final muestra lo que hay que llevar al portal: el certificado de cliente (público) y el SHA-256 del token. El token no sale de la VM.
+2. **Portal:** copiar ese certificado como `/etc/soc-portal/nodo-cliente.crt` y ejecutar `deploy/wazuh5/nodo/preparar_portal.sh --aplicar IP_PRIVADA_PORTAL IP_PRIVADA_WAZUH SHA256_DEL_TOKEN`. Crea la clave Ed25519 de firma y la CA privada del canal con el certificado del servidor privado. Instala el servidor privado de Nginx (`deploy/nginx/soc-nodo.conf.example`): puerto 8443 en la IP privada, solo la IP de la VM de Wazuh, certificado de cliente obligatorio y solo `GET /nodo/estado/` y `POST /nodo/informe/`. Añade la IP privada a `SOC_PORTAL_ALLOWED_HOSTS` y guarda `SOC_NODO_TOKEN_SHA256`. Si Nginx rechaza la configuración, retira el servidor privado.
+3. **VM de Wazuh:** copiar del portal `nodo-ca.crt` como `/etc/soc-nodo/portal-ca.pem` y `nodo-firma.pub` como `/etc/soc-nodo/portal-firma.pub`, y repetir `instalar_servicio_soc.sh --aplicar`: activa el temporizador.
+4. **En el cambio (S.5):** `SOC_WAZUH_REMOTO=1` en `portal.env` y reiniciar el portal. Antes, el canal responde 404.
+
+Los dos scripts tienen `--comprobar` y nunca sustituyen claves, certificados ni el token existentes. Solo se copian entre máquinas archivos públicos y un resumen: la clave de firma, la de la CA y el token no salen de su VM. Diagnóstico en la VM de Wazuh: `journalctl -u soc-nodo.service` y `/var/lib/soc-nodo/` (último estado aplicado y último error, sin datos de clientes). En el portal: el aviso `platform:wazuh-node` de Salud del SOC.
+
+Probado en un ensayo local con los dos scripts, Nginx con certificado de cliente, el portal y el servicio aplicando rsyslog con `rsyslogd -N1` real. Sin certificado o con uno ajeno, Nginx responde 400. Con un token incorrecto, el portal responde 401. Con una clave de firma que no es la del portal, no se aplica nada y salta el aviso. Con el portal caído, se conserva lo último aplicado. Sin probar: las dos VM reales en Proxmox con su red privada, y las unidades con systemd (el ensayo no tenía systemd).
+
 ## Wazuh del SOC por nombre y por IP
 
 El botón «SOC general en Wazuh» (y el panel de cada cliente) lleva a `/wazuh/…` en el mismo host por el que se entró al portal. Nginx debe tener las rutas de Wazuh en **todos** los bloques del portal:

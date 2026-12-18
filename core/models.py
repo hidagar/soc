@@ -473,7 +473,7 @@ from .operations_models import (StaffAccess, MfaProfile, AuthAttempt, AuditEvent
     WorkerState, ChangePlan, VpnPeer, RecoverySettings, BackupRun, IncidentAction, ExposureCheck, ExposureFinding, ProtectionPolicy, CustomerPublication, DeviceObservation)
 from .improvement_models import (RunbookStep,ProtectionValidation,CustomerTask,CustomerTaskEntry,DeliverySettings,MailDispatch,MailEvent,ConfigurationArchive)
 from .network_models import NetworkCheck, NetworkCoverage
-from .operations_models import AttributionCatalog
+from .operations_models import AttributionCatalog, WazuhNodeReport
 from .improvement_models import ZenarmorExportRequest
 from .improvement_models import ReportVersion, IpReputation, BlocklistFeed, CrowdsecBlocklist, ManualBlock, UnifiBlocklistBinding
 from .improvement_models import AdvancedReview
