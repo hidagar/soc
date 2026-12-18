@@ -17,7 +17,7 @@ CID = 7
 N = names(CID)
 
 
-def healthy_proxy(path, cid, *, dashboard=False, tenant=None, method='GET'):
+def healthy_proxy(path, cid, *, dashboard=False, tenant=None, method='GET', version=None):
     if path == '/_plugins/_security/authinfo':
         return 200, {'roles': [N['role'], 'soc_portal_scoped']}
     if path in ('/wazuh-alerts-*/_count', '/soc-customer-*/_count'):

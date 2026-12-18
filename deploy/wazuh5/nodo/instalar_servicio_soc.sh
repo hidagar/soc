@@ -22,7 +22,7 @@ CONF=/etc/soc-nodo
 MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
   core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
   core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py core/snapshot_indexador.py core/recovery_components.py
-  core/usuarios_indexador.py core/copia_cifrada.py
+  core/usuarios_indexador.py core/copia_cifrada.py core/jwt_soc.py
   deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
 MODO=${1:-}
 URL=${2:-}
@@ -42,7 +42,7 @@ echo "Comprobando el servicio del SOC en la VM de Wazuh:"
 [ -d /etc/wazuh-manager ] || aviso "no hay gestor de Wazuh 5 (/etc/wazuh-manager)"
 command -v rsyslogd >/dev/null || aviso "rsyslog no está instalado"
 for modulo in $MODULOS; do cmp -s "$RAIZ/$modulo" "$CODIGO/$modulo" 2>/dev/null || aviso "falta o difiere $CODIGO/$modulo"; done
-for archivo in nodo.key nodo.crt token nodo.env copia.key; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
+for archivo in nodo.key nodo.crt token nodo.env copia.key jwt-verificacion.key; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo"; done
 for archivo in portal-ca.pem portal-firma.pub; do [ -f "$CONF/$archivo" ] || aviso "falta $CONF/$archivo (copiarlo del portal)"; done
 UNIDADES="soc-nodo.service soc-nodo.timer soc-nodo-snapshot.service soc-nodo-snapshot.timer"
 for unidad in $UNIDADES; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 2>/dev/null || aviso "falta o difiere $unidad"; done
@@ -79,6 +79,11 @@ fi
 # Clave de la copia de la configuración de esta VM (S.4). Queda fuera de la copia: guardar una copia aparte (vzdump la
 # incluye, pero restaurar por partes sin la VM exige tenerla). No se muestra; solo su huella.
 [ -f "$CONF/copia.key" ] || /usr/bin/python3 -I -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())' > "$CONF/copia.key"
+# Clave del JWT con el que esta VM verifica el aislamiento de cada cliente (S.6). Es suya: nunca la del portal.
+[ -f "$CONF/jwt-verificacion.key" ] || /usr/bin/python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec; from cryptography.hazmat.primitives import serialization as s; print(ec.generate_private_key(ec.SECP256R1()).private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode(), end="")' > "$CONF/jwt-verificacion.key"
+for linea in "SOC_WAZUH_JWT_KEY=$CONF/jwt-verificacion.key" "SOC_WAZUH_JWT_ISSUER=centro-soc-verificacion"; do
+  grep -qx "$linea" "$CONF/nodo.env" 2>/dev/null || { [ -f "$CONF/nodo.env" ] && printf '%s\n' "$linea" >> "$CONF/nodo.env"; }
+done
 if [ ! -f "$CONF/nodo.env" ]; then
   sed "s#https://__IP_PORTAL__:8443#$URL#" "$DIR/nodo.env.example" > "$CONF/nodo.env"
 fi

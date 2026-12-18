@@ -1,4 +1,8 @@
-"""Internal nginx authorization subrequest; never accepts browser identity headers."""
+"""Internal nginx authorization subrequest; never accepts browser identity headers.
+
+Wazuh 5 (M23, S.6): devuelve un JWT corto firmado (core/jwt_soc.py) que Nginx pasa como Authorization. Wazuh 4: las
+cabeceras de identidad de siempre, que solo acepta el indexador desde el proxy local.
+"""
 import hmac
 import time
 from django.conf import settings
@@ -53,19 +57,27 @@ def check(request):
     if not request.user.is_authenticated:return HttpResponse(status=401)
     if not allowed(request.user):return HttpResponseForbidden('Acceso Wazuh no autorizado.')
     if not verified(request):return HttpResponse(status=401)
-    response=HttpResponse(status=200)
+    wazuh5=getattr(settings,'SOC_WAZUH_VERSION',4)==5
     if global_access(request.user):
-        response['X-SOC-Wazuh-User']=f'soc-portal-{request.user.pk}'
-        response['X-SOC-Wazuh-Roles']='soc_portal_reader'
-        response['X-SOC-Wazuh-Tenant']='global'
+        # Wazuh 5: rol propio con el espacio global del panel (S.6); el del lector no da acceso a ningún espacio.
+        user,roles,tenant=f'soc-portal-{request.user.pk}',['soc_portal_global' if wazuh5 else 'soc_portal_reader'],'global'
     else:
         from .wazuh_scoped import binding_ready,names
         client=selected_scope(request)
         if not client or not binding_ready(client.pk):return HttpResponseForbidden('Ámbito no preparado o permiso revocado.')
         n=names(client.pk)
-        response['X-SOC-Wazuh-User']=f'soc-c{client.pk}-u{request.user.pk}'
-        response['X-SOC-Wazuh-Roles']=n['role']+',soc_portal_scoped'
-        response['X-SOC-Wazuh-Tenant']=n['tenant']
+        user,roles,tenant=f'soc-c{client.pk}-u{request.user.pk}',[n['role'],'soc_portal_scoped'],n['tenant']
+    response=HttpResponse(status=200)
+    if wazuh5:
+        # M23, S.6: un JWT corto firmado por el portal; el indexador ya no acepta cabeceras de identidad.
+        from .jwt_soc import PORTAL_ISSUER,load_private,sign
+        try:key=load_private(settings.SOC_WAZUH_JWT_KEY)
+        except (OSError,ValueError):return HttpResponseForbidden('Falta la clave de firma del SSO.')
+        response['X-SOC-Wazuh-Authorization']='Bearer '+sign(key,PORTAL_ISSUER,user,roles)
+    else:
+        response['X-SOC-Wazuh-User']=user
+        response['X-SOC-Wazuh-Roles']=','.join(roles)
+    response['X-SOC-Wazuh-Tenant']=tenant
     return response
 
 @login_required

@@ -8,10 +8,22 @@ from .indexer_tls import context
 import os
 SSO_URL=os.environ.get('SOC_WAZUH_SSO_URL','https://127.0.0.1:5602/wazuh')
 
-def proxy_get(path,cid,*,dashboard=False,tenant=None,method='GET'):
+def identity_headers(cid,version=None):
+    """Identidad del usuario de comprobación del cliente. Wazuh 5 (M23, S.6): JWT firmado con la clave de esta
+    máquina (`SOC_WAZUH_JWT_KEY`; en la VM de Wazuh, la de verificación). Wazuh 4: las cabeceras del proxy de siempre."""
     n=names(cid)
-    headers={'x-soc-wazuh-user':f'soc-c{cid}-isolation-check','x-soc-wazuh-roles':n['role']+',soc_portal_scoped',
-        'x-forwarded-for':'127.0.0.1','securitytenant':tenant or n['tenant'],'osd-xsrf':'true'}
+    if version is None:
+        from django.conf import settings
+        version=getattr(settings,'SOC_WAZUH_VERSION',4)
+    if version==5:
+        from .jwt_soc import sign,signer_from_environment
+        key,issuer=signer_from_environment()
+        return {'authorization':'Bearer '+sign(key,issuer,f'soc-c{cid}-isolation-check',[n['role'],'soc_portal_scoped'])}
+    return {'x-soc-wazuh-user':f'soc-c{cid}-isolation-check','x-soc-wazuh-roles':n['role']+',soc_portal_scoped','x-forwarded-for':'127.0.0.1'}
+
+def proxy_get(path,cid,*,dashboard=False,tenant=None,method='GET',version=None):
+    n=names(cid)
+    headers={**identity_headers(cid,version),'securitytenant':tenant or n['tenant'],'osd-xsrf':'true'}
     from .indexer_admin import URL as INDEXER
     base=SSO_URL if dashboard else INDEXER
     ctx=context('/etc/wazuh-dashboard/certs/root-ca.pem' if dashboard else '/etc/wazuh-indexer/certs/root-ca.pem')
@@ -53,23 +65,23 @@ def tolerated_roles(names,api=None):
 
 def verify_isolation(cid,version=None):
     n=names(cid)
-    status,info=proxy_get('/_plugins/_security/authinfo',cid)
+    status,info=proxy_get('/_plugins/_security/authinfo',cid,version=version)
     roles,required=set(info.get('roles',[])),{n['role'],'soc_portal_scoped'}
     if status!=200 or not required<=roles or roles-required-tolerated_roles(roles-required):raise ValueError('Unexpected effective roles')
     for raw in raw_indices(version):
-        status,_=proxy_get('/'+raw+'/_count',cid)
+        status,_=proxy_get('/'+raw+'/_count',cid,version=version)
         if status!=403:raise ValueError('Raw indices are not denied')
     # Use the same aggregate endpoint exposed to Discover; cannot enumerate peers.
-    status,_=proxy_get('/soc-customer-*/_count',cid)
+    status,_=proxy_get('/soc-customer-*/_count',cid,version=version)
     if status!=403:raise ValueError('Wildcard index query is not denied')
-    status,data=proxy_get('/'+n['index']+'/_search?size=0',cid)
+    status,data=proxy_get('/'+n['index']+'/_search?size=0',cid,version=version)
     if status!=200 or data.get('timed_out') or data.get('_shards',{}).get('failed'):raise ValueError('Own index unavailable')
-    status,data=proxy_get('/api/saved_objects/_find?type=dashboard&per_page=100',cid,dashboard=True)
+    status,data=proxy_get('/api/saved_objects/_find?type=dashboard&per_page=100',cid,dashboard=True,version=version)
     objects=data.get('saved_objects',[])
     if status!=200 or not objects or any(obj.get('id')!=n['dashboard'] for obj in objects):raise ValueError('Tenant object scope not isolated')
-    status,_=proxy_get('/api/saved_objects/dashboard/soc-general',cid,dashboard=True,tenant='global')
+    status,_=proxy_get('/api/saved_objects/dashboard/soc-general',cid,dashboard=True,tenant='global',version=version)
     if status not in (403,404):raise ValueError('Global tenant not denied')
     # This ID cannot be a real evidence UID (those are 64 hexadecimal characters).
-    status,_=proxy_get('/'+n['index']+'/_doc/soc-readonly-permission-check',cid,method='DELETE')
+    status,_=proxy_get('/'+n['index']+'/_doc/soc-readonly-permission-check',cid,method='DELETE',version=version)
     if status!=403:raise ValueError('Projection writes are not denied')
     return True

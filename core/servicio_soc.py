@@ -35,6 +35,7 @@ from pathlib import Path
 FORMAT = 1
 # Lista cerrada, en orden: `usuarios` antes de `sso`, que exige el rol del lector; `clientes` tras el SSO.
 ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'sso', 'clientes', 'paneles', 'snapshot', 'salud')
+# `clientes` verifica el aislamiento con el JWT de esta VM: necesita antes el SSO (dominio de verificación).
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
 MAX_ZONES = 500
@@ -265,8 +266,16 @@ def _check_usuarios(spec):
     return dict(spec)
 
 
+def _check_sso(spec):
+    """Clave pública del JWT del portal (S.6). La de la verificación de aislamiento es de esta VM y no viaja."""
+    from . import jwt_soc
+    if not isinstance(spec, dict) or set(spec) != {'clave_jwt'} or not jwt_soc.valid_public_pem(spec['clave_jwt']):
+        raise Rejected('Acción sso mal formada.')
+    return dict(spec)
+
+
 SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
-           'sso': _check_empty('sso'), 'usuarios': _check_usuarios, 'clientes': _check_clientes, 'paneles': _check_paneles,
+           'sso': _check_sso, 'usuarios': _check_usuarios, 'clientes': _check_clientes, 'paneles': _check_paneles,
            'snapshot': _check_snapshot, 'salud': _check_empty('salud')}
 
 
@@ -617,23 +626,31 @@ def _contenido(spec, context):
 
 
 def _sso(spec, context):
-    """Roles, asignaciones y configuración de seguridad del SSO (`wazuh5_sso`), como `manage.py wazuh5_sso --aplicar`."""
+    """Roles, asignaciones y configuración de seguridad del SSO (`wazuh5_sso`), como `manage.py wazuh5_sso --aplicar`:
+    dominio JWT del portal (su clave pública viene en el estado) y de la verificación de esta VM, y proxy desactivado."""
     from urllib.parse import urlsplit
-    from . import indexer_admin, wazuh5_sso
+    from . import indexer_admin, jwt_soc, wazuh5_sso
+    try:
+        key, issuer = jwt_soc.signer_from_environment()
+    except (OSError, ValueError):
+        raise ServiceError('Falta la clave de verificación del JWT de esta VM (instalar_servicio_soc.sh).') from None
+    if issuer != jwt_soc.VERIFY_ISSUER:
+        raise ServiceError('La verificación de esta VM debe firmar como centro-soc-verificacion (nodo.env).')
+    keys = {jwt_soc.PORTAL_ISSUER: spec['clave_jwt'], jwt_soc.VERIFY_ISSUER: jwt_soc.public_pem(key)}
 
     def run():
         try:
-            bad, changed = wazuh5_sso.problems(), []
+            bad, changed = wazuh5_sso.problems(keys), []
             if bad:
                 changed = wazuh5_sso.apply()
-                if wazuh5_sso.load_config(urlsplit(indexer_admin.URL).hostname):
+                if wazuh5_sso.load_config(urlsplit(indexer_admin.URL).hostname, keys):
                     changed.append('configuración de seguridad')
-                bad = wazuh5_sso.problems()
+                bad = wazuh5_sso.problems(keys)
         except INDEXER_ERRORS:
             raise ServiceError('No se pudo comprobar o aplicar la seguridad del SSO con el certificado de administración.') from None
         return {'ok': not bad, 'mensaje': 'Seguridad del SSO correcta.' if not bad else 'Seguridad del SSO incompleta.',
                 'problemas': bad[:20], 'cambios': changed[:50]}
-    return _periodic(context, 'sso', '', run)
+    return _periodic(context, 'sso', hashlib.sha256(json.dumps(keys, sort_keys=True).encode()).hexdigest(), run)
 
 
 def _usuarios(spec, context):

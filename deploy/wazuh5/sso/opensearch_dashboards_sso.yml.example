@@ -1,6 +1,6 @@
 # Instancia SSO del panel de Wazuh 5 para el Centro SOC (M22, 22.6). Copiar a /etc/wazuh-dashboard/opensearch_dashboards_sso.yml
 # (root:wazuh-dashboard, 0640). La arranca wazuh-dashboard-sso.service; Nginx la publica en /wazuh/ tras preguntar al portal
-# (deploy/nginx/soc-wazuh-rutas.conf.example). No exponer el puerto 5602 fuera de la máquina: confía en las cabeceras.
+# (deploy/nginx/soc-wazuh-rutas.conf.example). Con dos máquinas, escucha en la IP privada y solo admite el portal (S.3).
 server.host: 127.0.0.1
 server.port: 5602
 server.basePath: "/wazuh"
@@ -14,12 +14,11 @@ server.ssl.certificate: /etc/wazuh-dashboard/certs/dashboard.pem
 opensearch.hosts: https://127.0.0.1:9200
 opensearch.ssl.verificationMode: full
 opensearch.ssl.certificateAuthorities: /etc/wazuh-dashboard/certs/root-ca.pem
-# El usuario y los roles los pone Nginx con lo que devuelve el portal (core/wazuh_sso.py); el indexador solo los acepta
-# de los proxies internos (core/wazuh5_sso.py: XFF y dominio por proxy).
-opensearch.requestHeadersAllowlist: ["securitytenant", "x-forwarded-for", "x-soc-wazuh-user", "x-soc-wazuh-roles"]
-opensearch_security.auth.type: "proxy"
-opensearch_security.proxycache.user_header: "x-soc-wazuh-user"
-opensearch_security.proxycache.roles_header: "x-soc-wazuh-roles"
+# Identidad: el JWT corto que firma el portal (core/wazuh_sso.py) y Nginx pasa como Authorization; el indexador lo
+# valida con la clave pública (core/wazuh5_sso.py). Unas cabeceras de identidad ya no bastan (M23, S.6).
+opensearch.requestHeadersAllowlist: ["securitytenant", "Authorization"]
+opensearch_security.auth.type: "jwt"
+opensearch_security.jwt.header: "Authorization"
 opensearch_security.multitenancy.enabled: true
 opensearch_security.multitenancy.tenants.enable_global: true
 opensearch_security.multitenancy.tenants.enable_private: false

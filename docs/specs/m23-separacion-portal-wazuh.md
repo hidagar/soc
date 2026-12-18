@@ -157,6 +157,17 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Probado contra el laboratorio:** copia real verificada y restaurada por partes con el comando documentado.
 - **Pendiente para el ensayo con las VM reales:** restaurar las dos máquinas enteras en VM aisladas (criterio de aceptación).
 
+**S.6 (18/12/2026, en rama, [#160](https://github.com/hidagar/soc/pull/160)): SSO con JWT.** Con ella, todo el código de M23 queda en rama; falta el cambio (S.5), con 22.7.
+- **Portal:** con Wazuh 5, `wazuh_sso.check` firma con ES256 un token de 5 minutos con el usuario y sus roles (`core/jwt_soc.py`, sin dependencias nuevas). Nginx lo pasa como `Authorization` y sigue borrando lo que mande el navegador.
+- **Indexador:** valida el token con la clave pública y el emisor obligatorio; la autenticación por proxy queda desactivada. La instancia SSO del panel pasa a modo JWT.
+- **Claves:** la del portal viaja solo como clave pública en el estado; la VM de Wazuh tiene la suya para verificar el aislamiento, con su propio emisor.
+- **Encontrado y corregido en el laboratorio:** el usuario global del SOC entraba con el rol del lector, que no da acceso a ningún espacio del panel. Ahora tiene un rol propio, `soc_portal_global`, con los índices de Wazuh y el espacio global, nunca los de los clientes.
+- **Probado contra el laboratorio de punta a punta:**
+  - un token caducado, de otra clave o de otro emisor, y las cabeceras del proxy, reciben 401;
+  - un cliente solo ve su panel y el SOC ve el espacio global;
+  - el servicio aplica la configuración con `securityadmin.sh` y verifica el aislamiento del cliente 990 con su token, sin cambios en la segunda vuelta;
+  - la clave de la VM no puede firmar como el portal.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

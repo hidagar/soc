@@ -4,7 +4,7 @@ Dos archivos privados del portal (root:socportal, 0640), cada uno con usuario, c
 - `SOC_INDEXER_READER_FILE` (`/etc/soc-portal/indexer-reader.json`): el lector, el mismo archivo de siempre;
 - `SOC_INDEXER_PROJECTION_FILE` (`/etc/soc-portal/indexer-projection.json`): la proyección de los clientes.
 
-Los crea `manage.py nodo_credenciales --aplicar` (root). Con el portal y Wazuh en dos máquinas, solo el hash viaja en
+Los crea `manage.py nodo_credenciales --aplicar` (root), junto con la clave del JWT del SSO del panel (S.6). Con el portal y Wazuh en dos máquinas, solo el hash viaja en
 el estado firmado y el servicio del SOC de la VM de Wazuh crea los usuarios con él (`core/usuarios_indexador.py`):
 la contraseña no sale del portal. Con una sola máquina, el lector lo sigue creando `crear_lector_indexador.sh`.
 """
@@ -57,6 +57,8 @@ def problems():
             bad.append(f'{path()} es del usuario {data["username"]}, no de {name}: con dos máquinas el portal usa {name}.')
         elif not HASH.fullmatch(str(data.get('hash', ''))):
             bad.append(f'{path()} no tiene el hash de su contraseña.')
+    if jwt_public() is None:
+        bad.append(f'Falta o no es válida la clave del JWT del SSO ({jwt_key_path()}).')
     return [b + ' Ejecutar manage.py nodo_credenciales --aplicar en el portal.' for b in bad]
 
 
@@ -97,7 +99,23 @@ def ensure():
         data['hash'] = bcrypt.hashpw(data['password'].encode(), bcrypt.gensalt(12)).decode()
         _write(path, data)
         done.append((path, action))
+    from .jwt_soc import ensure_key
+    done.append((jwt_key_path(), 'creada' if ensure_key(jwt_key_path(), group='socportal') else 'sin cambios'))
     return done
+
+
+def jwt_key_path():
+    from django.conf import settings
+    return Path(getattr(settings, 'SOC_WAZUH_JWT_KEY', '/etc/soc-portal/wazuh-jwt.key'))
+
+
+def jwt_public():
+    """Clave pública del JWT del SSO del portal (M23, S.6), o None si falta: viaja en el estado para la VM de Wazuh."""
+    from .jwt_soc import load_private, public_pem
+    try:
+        return public_pem(load_private(jwt_key_path()))
+    except (OSError, ValueError):
+        return None
 
 
 def authorization(path):

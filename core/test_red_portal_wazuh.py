@@ -40,7 +40,7 @@ class RoutesTests(SimpleTestCase):
         self.assertIn(f'"{KEY}";', self.red.rutas(self.template, '10.20.0.20', '10.20.0.20', KEY))
         tricky = 'clave-con-barra/' + 'k' * 20 + '+='  # caracteres que un patrón de reemplazo interpretaría
         self.assertIn(f'"{tricky}";', self.red.rutas(self.template, '10.20.0.20', '10.20.0.20', tricky))
-        for line in ('proxy_ssl_verify on;', 'proxy_set_header Authorization "";', 'proxy_set_header X-Proxy-User "";',
+        for line in ('proxy_ssl_verify on;', 'proxy_set_header Authorization $soc_wazuh_authorization;', 'proxy_set_header X-Proxy-User "";',
                      'proxy_set_header X-Proxy-Roles "";', 'proxy_set_header X-SOC-Wazuh-User $soc_wazuh_user;',
                      'proxy_set_header X-Forwarded-For 127.0.0.1;', 'auth_request /_soc_wazuh_auth;'):
             self.assertIn(line, text, 'las mismas garantías que con una sola máquina')

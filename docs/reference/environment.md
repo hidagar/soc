@@ -69,9 +69,10 @@ Valores, formatos y secretos: [configuración](../configuration.md). Se enumeran
 | `SOC_REPORT_EMAIL_BACKEND` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_RSYSLOG_GATE` | [core/test_wazuh5_ingesta.py](../../core/test_wazuh5_ingesta.py) |
 | `SOC_VULNERABILITY_INDEX` | [core/endpoint_vulnerabilities.py](../../core/endpoint_vulnerabilities.py) |
+| `SOC_WAZUH_JWT_ISSUER` | [core/jwt_soc.py](../../core/jwt_soc.py) |
+| `SOC_WAZUH_JWT_KEY` | [core/jwt_soc.py](../../core/jwt_soc.py), [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_WAZUH_PROXY_KEY` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_WAZUH_REMOTO` | [socportal/settings.py](../../socportal/settings.py) |
 | `SOC_WAZUH_SECURITYADMIN` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
-| `SOC_WAZUH_SSO_PROXIES` | [core/wazuh5_sso.py](../../core/wazuh5_sso.py) |
 | `SOC_WAZUH_SSO_URL` | [core/wazuh_isolation.py](../../core/wazuh_isolation.py) |
 | `SOC_WAZUH_VERSION` | [socportal/settings.py](../../socportal/settings.py) |

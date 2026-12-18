@@ -44,19 +44,24 @@ class CredentialFiles(SimpleTestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.reader, self.projection = self.dir / 'indexer-reader.json', self.dir / 'indexer-projection.json'
+        self.jwt_key = self.dir / 'wazuh-jwt.key'
         for patcher in (mock.patch.dict(os.environ, {'SOC_INDEXER_READER_FILE': str(self.reader),
                                                      'SOC_INDEXER_PROJECTION_FILE': str(self.projection)}),
                         mock.patch('grp.getgrnam', return_value=mock.Mock(gr_gid=os.getgid())),
-                        mock.patch('core.credenciales_indexador.os.chown')):
+                        mock.patch('core.credenciales_indexador.os.chown'), mock.patch('core.jwt_soc.os.chown')):
             patcher.start()
             self.addCleanup(patcher.stop)
+        settings_patch = override_settings(SOC_WAZUH_JWT_KEY=str(self.jwt_key))
+        settings_patch.enable()
+        self.addCleanup(settings_patch.disable)
 
 
 class CredentialsTests(CredentialFiles):
     def test_ensure_creates_the_projection_user_and_hashes_without_changing_passwords(self):
         self.reader.write_text(json.dumps({'username': 'soc_portal_reader', 'password': 'contraseña-existente-del-lector'}))
         done = dict((p.name, a) for p, a in credenciales_indexador.ensure())
-        self.assertEqual(done, {'indexer-reader.json': 'hash añadido', 'indexer-projection.json': 'creado'})
+        self.assertEqual(done, {'indexer-reader.json': 'hash añadido', 'indexer-projection.json': 'creado', 'wazuh-jwt.key': 'creada'})
+        self.assertEqual(oct(self.jwt_key.stat().st_mode & 0o777), '0o640', 'la clave del JWT del SSO, para el portal')
         reader = json.loads(self.reader.read_text())
         self.assertEqual(reader['password'], 'contraseña-existente-del-lector', 'no cambia la contraseña')
         self.assertTrue(bcrypt.checkpw(reader['password'].encode(), reader['hash'].encode()))
@@ -152,9 +157,6 @@ class ServiceUsersTests(SimpleTestCase):
                          'el rol de fondo del SSO se conserva')
         self.assertEqual(stored['soc_portal_projection'], {'backend_roles': [], 'users': ['soc_portal_projection'], 'hosts': []},
                          'ninguna sesión del SSO escribe con la proyección')
-        from core import wazuh5_sso
-        self.assertIn('soc_portal_reader', wazuh5_sso._global_mapping(stored['soc_portal_reader'])['backend_roles'])
-        self.assertEqual(wazuh5_sso._global_mapping(stored['soc_portal_reader']), stored['soc_portal_reader'], 'el SSO no la vuelve a cambiar')
         self.assertLess(servicio_soc.ACTIONS.index('usuarios'), servicio_soc.ACTIONS.index('sso'))
 
     def test_a_wider_role_than_requested_is_never_accepted(self):

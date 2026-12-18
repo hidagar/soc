@@ -92,6 +92,8 @@ SOC_CENTRAL_URL = os.environ.get('SOC_PORTAL_CENTRAL_URL', '')
 SOC_CENTRAL_TOKEN = os.environ.get('SOC_PORTAL_CENTRAL_TOKEN', '')
 SOC_LICENSE_PUBLIC_KEYS = os.environ.get('SOC_PORTAL_LICENSE_PUBLIC_KEYS', '')
 SOC_WAZUH_PROXY_KEY = os.environ.get('SOC_WAZUH_PROXY_KEY', '')
+# Wazuh 5 (M23, S.6): clave ECDSA P-256 con la que el portal firma el JWT del SSO del panel.
+SOC_WAZUH_JWT_KEY = os.environ.get('SOC_WAZUH_JWT_KEY', '/etc/soc-portal/wazuh-jwt.key')
 # Versión mayor de Wazuh de esta instalación (M22): 4 (por defecto) o 5. Elige los índices y campos que se leen.
 SOC_WAZUH_VERSION = int(os.environ.get('SOC_WAZUH_VERSION', '4'))
 if SOC_WAZUH_VERSION not in (4, 5):

@@ -69,9 +69,12 @@ class SchemaTests(SimpleTestCase):
         with self.assertRaises(servicio_soc.Rejected):
             servicio_soc._check_clientes({'clientes': [self.item(), self.item(nombre='Otro')]})
 
-    def test_sso_takes_no_parameters_and_content_only_a_digest(self):
-        self.assertEqual(servicio_soc.SCHEMAS['sso']({}), {})
-        for spec in ({'proxies': '.*'}, None, []):
+    def test_sso_takes_only_the_portal_public_key_and_content_only_a_digest(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from core import jwt_soc
+        pem = jwt_soc.public_pem(ec.generate_private_key(ec.SECP256R1()))
+        self.assertEqual(servicio_soc.SCHEMAS['sso']({'clave_jwt': pem}), {'clave_jwt': pem})
+        for spec in ({}, {'proxies': '.*'}, {'clave_jwt': pem, 'proxies': '.*'}, {'clave_jwt': 'no es una clave'}, None, []):
             with self.subTest(spec=spec), self.assertRaises(servicio_soc.Rejected):
                 servicio_soc.SCHEMAS['sso'](spec)
         with self.assertRaises(servicio_soc.Rejected):
@@ -112,13 +115,26 @@ class ServiceContentAndSsoTests(SimpleTestCase):
         self.assertNotIn('detalle interno', json.dumps(result))
 
     def test_sso_security_is_applied_and_loaded_only_when_something_differs(self):
-        with mock.patch('core.wazuh5_sso.problems', side_effect=[['Falta el rol soc_portal_scoped o es distinto.'], []]), \
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from core import jwt_soc
+        portal = jwt_soc.public_pem(ec.generate_private_key(ec.SECP256R1()))
+        key_file = Path(tempfile.mkdtemp()) / 'jwt-verificacion.key'
+        jwt_soc.ensure_key(key_file)
+        env = {'SOC_WAZUH_JWT_KEY': str(key_file), 'SOC_WAZUH_JWT_ISSUER': jwt_soc.VERIFY_ISSUER}
+        with mock.patch.dict('os.environ', env), \
+                mock.patch('core.wazuh5_sso.problems', side_effect=[['Falta el rol soc_portal_scoped o es distinto.'], []]), \
                 mock.patch('core.wazuh5_sso.apply', return_value=['rol soc_portal_scoped']), \
                 mock.patch('core.wazuh5_sso.load_config', return_value=True) as load:
-            result = servicio_soc._sso({}, self.context)
+            result = servicio_soc._sso({'clave_jwt': portal}, self.context)
         self.assertTrue(result['ok'])
         self.assertEqual(result['cambios'], ['rol soc_portal_scoped', 'configuración de seguridad'])
-        load.assert_called_once_with('127.0.0.1')
+        host, keys = load.call_args[0]
+        self.assertEqual(host, '127.0.0.1')
+        self.assertEqual(keys[jwt_soc.PORTAL_ISSUER], portal)
+        self.assertEqual(keys[jwt_soc.VERIFY_ISSUER], jwt_soc.public_pem(jwt_soc.load_private(key_file)), 'la de esta VM, no la del portal')
+        with mock.patch.dict('os.environ', {**env, 'SOC_WAZUH_JWT_ISSUER': jwt_soc.PORTAL_ISSUER}), \
+                self.assertRaisesMessage(servicio_soc.ServiceError, 'centro-soc-verificacion'):
+            servicio_soc._sso({'clave_jwt': portal}, self.context)
 
 
 class ServiceClientTests(SimpleTestCase):
@@ -179,7 +195,7 @@ class PortalTests(TestCase):
         state = servicio_soc.validate(json.loads(json.dumps(wazuh_node.desired_state())))
         actions = state['acciones']
         self.assertEqual(actions['contenido'], {'sha256': wazuh5_content.digest()})
-        self.assertEqual(actions['sso'], {})
+        self.assertNotIn('sso', actions, 'sin la clave del JWT del portal no se pide el SSO')
         clients = {c['id']: c for c in actions['clientes']['clientes']}
         self.assertEqual(set(clients), {self.company.pk, self.other.pk})
         self.assertEqual(clients[self.company.pk]['nombre'], 'Talleres Ejemplo')

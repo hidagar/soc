@@ -138,11 +138,15 @@ def desired_state(now=None):
     now = now or timezone.now()
     from .credenciales_indexador import hashes
     actions = {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
-               'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec(), 'paneles': dashboards_spec(),
+               'contenido': content_spec(), 'clientes': clients_spec(), 'paneles': dashboards_spec(),
                'snapshot': snapshot_spec(), 'salud': {}}
     users = hashes()  # solo el hash bcrypt: la contraseña no sale del portal (S.2)
     if users:
         actions['usuarios'] = users
+    from .credenciales_indexador import jwt_public
+    jwt = jwt_public()  # solo la clave pública del JWT del SSO (S.6); sin ella no se pide el SSO
+    if jwt:
+        actions['sso'] = {'clave_jwt': jwt}
     return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000), 'acciones': actions}
 
 

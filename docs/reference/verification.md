@@ -148,6 +148,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_sla_pause.py](../../core/test_sla_pause.py) | 4 |
 | [core/test_smoke_routes.py](../../core/test_smoke_routes.py) | 2 |
 | [core/test_soc_reputation.py](../../core/test_soc_reputation.py) | 6 |
+| [core/test_sso_jwt.py](../../core/test_sso_jwt.py) | 8 |
 | [core/test_surface.py](../../core/test_surface.py) | 7 |
 | [core/test_syslog_adoption.py](../../core/test_syslog_adoption.py) | 10 |
 | [core/test_text_encoding.py](../../core/test_text_encoding.py) | 1 |
@@ -172,7 +173,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_wazuh5_lectura.py](../../core/test_wazuh5_lectura.py) | 6 |
 | [core/test_wazuh5_loader.py](../../core/test_wazuh5_loader.py) | 11 |
 | [core/test_wazuh5_paneles.py](../../core/test_wazuh5_paneles.py) | 5 |
-| [core/test_wazuh5_sso.py](../../core/test_wazuh5_sso.py) | 6 |
+| [core/test_wazuh5_sso.py](../../core/test_wazuh5_sso.py) | 7 |
 | [core/test_wazuh_customer_isolation.py](../../core/test_wazuh_customer_isolation.py) | 10 |
 | [core/test_wazuh_delivery.py](../../core/test_wazuh_delivery.py) | 22 |
 | [core/test_wazuh_nginx.py](../../core/test_wazuh_nginx.py) | 6 |

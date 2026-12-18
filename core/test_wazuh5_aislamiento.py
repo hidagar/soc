@@ -23,7 +23,7 @@ class FakeProxy:
     def __init__(self, roles):
         self.roles, self.paths = roles, []
 
-    def __call__(self, path, cid, *, dashboard=False, tenant=None, method='GET'):
+    def __call__(self, path, cid, *, dashboard=False, tenant=None, method='GET', version=None):
         self.paths.append(path)
         if path == '/_plugins/_security/authinfo':
             return 200, {'roles': self.roles}
