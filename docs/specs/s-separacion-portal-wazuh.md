@@ -1,0 +1,107 @@
+# S-separacion-portal-wazuh · Portal y Wazuh en dos máquinas
+
+**Estado:** Borrador · **Pide:** responsable del producto · **Desarrolla:** equipo del SOC · **Fecha:** 18/12/2026
+
+## Problema
+
+Hoy todo vive en una sola VM (`socibred`): el portal público de los clientes, Wazuh (gestor, indexador y panel), la recepción de logs y la VPN de las sedes.
+- Un fallo de seguridad en el portal, que está expuesto a Internet, deja al atacante en la misma máquina que todos los logs y el certificado de administración del indexador. Con la autenticación por proxy del SSO, cualquier proceso local puede presentarse como administrador del indexador (hallazgo de M22, 22.6).
+- El indexador compite con el portal por memoria y disco.
+- La migración a Wazuh 5 (M22, 22.7) ya exige una máquina nueva.
+
+## Qué se entrega
+
+Dos VM en el clúster Proxmox, comunicadas por IP privada:
+- **VM de Wazuh** (logs): gestor, indexador y panel de Wazuh 5 con la instancia SSO; rsyslog y el agente del servidor; la VPN de las sedes y su resolvedor DNS; y un **servicio del SOC** que aplica lo que decide el portal.
+- **VM del portal** (pública): Django, Nginx, la base del portal y sus trabajos. Es la única publicada a los clientes.
+
+**Por entregas:**
+
+| Entrega | Qué incluye |
+|---|---|
+| **S.1 Servicio del SOC en la VM de Wazuh** | Servicio root con una lista cerrada de acciones que, cada minuto, pide al portal por la red privada el estado deseado y lo aplica allí: emisores de rsyslog, pares y reglas de la VPN, resolvedor DNS de las sedes, contenido propio y detectores (`wazuh5_contenido`), seguridad del SSO (`wazuh5_sso`), roles y espacios de cada cliente, y snapshot. Devuelve el resultado; el portal marca «receptor listo» solo con esa respuesta. |
+| **S.2 Portal remoto** | El portal lee el indexador por IP privada con su usuario lector y escribe la proyección por cliente con un usuario limitado a `soc-customer-*`, sin el certificado de administración. Usa la API del servidor de Wazuh (55000) con un usuario propio limitado a agentes y grupos, para la tercera parte de 22.5. |
+| **S.3 SSO entre máquinas** | El Nginx del portal publica `/wazuh/` hacia la instancia SSO de la VM de Wazuh por TLS verificado. Esa instancia solo acepta conexiones de la IP privada del portal. |
+| **S.4 Salud y copias** | Salud del SOC ve las dos máquinas: el servicio del SOC informa del estado de sus servicios y de la última aplicación, y la falta de informe es un aviso. Cada máquina tiene su copia: la del portal (base y configuración) y la de Wazuh (snapshot y configuración), con la prueba de restauración en cada una. |
+| **S.5 Cambio** | Junto con 22.7: la VM nueva de Wazuh 5 recibe los logs y el portal empieza a usarla. Volver atrás es apuntar de nuevo al Wazuh 4 local. |
+
+- **SOC:** las mismas pantallas. En «Salud del SOC», el estado de cada máquina y la última aplicación del servicio del SOC.
+- **Cliente:** nada. La misma dirección y el mismo portal, con una interrupción corta en el cambio.
+- **Fuera del alcance:**
+  - clúster de varios nodos y alta disponibilidad;
+  - PostgreSQL;
+  - el cambio del SSO a JWT, que se decide aparte (M22);
+  - la separación con Wazuh 4: solo se admite con `SOC_WAZUH_VERSION=5`, porque la lectura 4.x depende de archivos locales (`alerts.json`, `/var/ossec`).
+
+## Criterios de aceptación
+
+- [ ] La VM del portal no tiene el certificado de administración del indexador ni acceso root a la de Wazuh.
+- [ ] El servicio del SOC solo ejecuta acciones de la lista cerrada. Un estado deseado mal formado o no firmado no se aplica y deja un aviso.
+- [ ] Un cambio de emisor, de par VPN o de cliente en el portal queda aplicado en la VM de Wazuh en menos de 2 minutos, y el receptor no se marca listo hasta que el servicio lo confirma.
+- [ ] Las sedes no cambian nada: siguen enviando Syslog y VPN a 172.20.10.20.
+- [ ] Sin respuesta de la VM de Wazuh, el portal muestra «sin dato» o «no comprobado», nunca «sin detecciones» ni 0.
+- [ ] La verificación de aislamiento de cada cliente pasa con el SSO entre máquinas.
+- [ ] Las dos copias se restauran en un ensayo en VM aisladas.
+- [ ] La VM de Wazuh solo acepta desde el portal los puertos que este necesita (indexador, API del servidor, SSO y servicio del SOC).
+
+## Datos
+
+- **Nuevo:** el estado deseado, que el portal calcula de lo que ya tiene (IP de los emisores, pares de la VPN, clientes y su proyección), y el último informe del servicio del SOC. Son datos de plataforma, sin datos de clientes más allá de las IP de origen y los nombres de las sedes.
+- **Claves de la VPN:** siguen cifradas en la base del portal y solo viajan en el estado deseado por el canal privado autenticado. Nunca en registros ni pantallas.
+- **Existentes:** nada se migra de modelo. Las tablas de estado de trabajos (`WorkerState`) sirven de modelo para el informe.
+- **Conservación:** el estado deseado se recalcula siempre. De los informes se guarda el último y un historial corto, por ejemplo 7 días.
+
+## Seguridad y aislamiento
+
+- **Ámbito:** toda la instalación (`platform_access`). Ninguna vista de una empresa ve el estado deseado ni los informes.
+- **Permisos y MFA:** no hay acciones nuevas en el portal; los cambios siguen saliendo de las pantallas actuales (VPN, conexiones, clientes) con sus permisos y MFA.
+- **Canal entre máquinas:** solo red privada. El servicio del SOC se autentica ante el portal con una credencial propia, solo para leer el estado deseado y escribir su informe, y comprueba el certificado del portal. El portal no puede ordenar nada fuera de la lista cerrada.
+- **Qué sale hacia fuera:** nada nuevo. La VM del portal sigue haciendo las llamadas externas (fabricantes, feeds, correo).
+- **Invariantes de AGENTS.md:**
+  - **1 y 2:** el ámbito y la propiedad de las fuentes siguen en el portal; el servicio del SOC solo aplica la lista de emisores.
+  - **3:** la proyección por cliente no cambia; se escribe con un usuario limitado.
+  - **4 y 5:** una VM sin responder o una lectura incompleta es un aviso y no avanza cursores.
+  - **6:** el estado deseado es idempotente; aplicarlo dos veces no cambia nada.
+  - **7:** sin cambios en la base del portal.
+  - **8:** lista cerrada de acciones en el servicio root; nada genérico.
+  - **9:** TLS verificado en todas las conexiones entre máquinas.
+
+## Dependencias y pasos del usuario
+
+- **Proxmox:** crear la VM de Wazuh (recursos a medir en el laboratorio) y una red o VLAN privada entre las dos. Copias de las VM con vzdump.
+- **Direcciones:**
+  - la VM de Wazuh se queda con 172.20.10.20, con Syslog 5514, WireGuard 51820 y agentes 1514, 1515 y 1517;
+  - el portal recibe otra IP privada;
+  - en el firewall perimetral, cambiar la redirección pública del 443 al portal y mantener la de los agentes hacia Wazuh.
+- **Firewall de Proxmox o nftables:** entre las dos VM, solo los puertos de los criterios.
+- **Certificados:** el del indexador y el del panel deben valer para el nombre o la IP privada que use el portal.
+
+## Pruebas previstas
+
+- **Servicio del SOC:**
+  - aplica cada tipo de estado;
+  - un estado repetido no cambia nada;
+  - rechaza un estado mal formado o con una acción fuera de la lista;
+  - si el portal no responde, conserva lo último aplicado y avisa.
+- **Portal sin la VM de Wazuh:** muestra «sin dato» y no avanza cursores. Una respuesta incompleta del indexador remoto es un error.
+- **Aislamiento:** la verificación de cada cliente por el SSO entre máquinas; el usuario de la proyección no lee los índices de Wazuh.
+- **Red:** desde fuera de la red privada no se llega al indexador, al SSO ni al servicio del SOC.
+- **Recuperación:** ensayo de restauración de las dos máquinas en VM aisladas.
+
+## Decisiones abiertas
+
+1. **¿Entra en la hoja de ruta como M23, unida al cambio de 22.7?** Recomendado: sí. La VM nueva ya hace falta, y separar a la vez evita migrar dos veces.
+2. **Canal entre máquinas.** Recomendado: que el servicio del SOC pida el estado al portal (HTTPS con certificado de cliente propio). Así la VM pública nunca entra en la de Wazuh. La alternativa, que el portal envíe por SSH, le daría acceso a la VM de Wazuh.
+3. **¿Dónde terminan la VPN de las sedes y su resolvedor DNS?** Recomendado: en la VM de Wazuh, porque los logs llegan allí. Por la VPN solo pasan Syslog y DNS; las API de los firewalls salen del portal.
+4. **¿Qué máquina se queda con 172.20.10.20?** Recomendado: la de Wazuh, para que las sedes no cambien nada. El portal solo cambia su redirección pública.
+5. **Copias.** Recomendado: las dos, la copia propia de cada máquina, que se puede verificar y restaurar por partes, y vzdump de Proxmox para la máquina entera.
+6. **Recursos de cada VM.** Medir en el laboratorio con la carga real antes de crear la VM de Wazuh.
+7. **SSO con JWT** (pendiente de M22). Con dos máquinas, el riesgo de las cabeceras se limita a la VM de Wazuh y a lo que envíe el portal. Sigue siendo recomendable antes del cambio.
+
+## Tamaño orientativo
+
+Grande: unas 4 a 6 semanas para una persona, además del laboratorio en Proxmox. La mayor parte es S.1 (servicio del SOC) y S.4 (salud y copias).
+
+## Al entregar
+
+PR de cada entrega, desviaciones respecto a lo previsto y enlace a la guía donde quedó documentado ([arquitectura](../architecture.md), [despliegue](../deployment.md), [recuperación](../recovery.md)).

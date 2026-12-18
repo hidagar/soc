@@ -68,7 +68,7 @@ Medido en el código el 17/12/2026:
 | **22.4 Motor HTTPS** | Rediseño del recibo nativo sin un segundo `analysisd` (opciones en «Decisiones abiertas»), conservando bandeja, UUID y verificación (invariante 6). |
 | **22.5 Equipos** | Agentes 4.14 → 5.0, grupos y `agent.conf`, Defender, SCA, integridad, accesos y vulnerabilidades con los índices nuevos. Correlación de accesos (fallos y acceso correcto, bloqueo de cuenta) en el SOC. |
 | **22.6 Operación** | Rutas, servicios, copias y recuperación, lector del indexador y roles, proyección por cliente, paneles y SSO, `actualizar_*.sh`. |
-| **22.7 Cambio** | Migración de producción a una VM nueva con vuelta atrás ensayada, histórico 4.x accesible y retirada del canal heredado cuando no queden agentes 4.x. |
+| **22.7 Cambio** | Migración de producción a una VM nueva con vuelta atrás ensayada, histórico 4.x accesible y retirada del canal heredado cuando no queden agentes 4.x. Propuesta (18/12/2026): hacerlo separando el portal y Wazuh en dos máquinas del clúster Proxmox ([spec](s-separacion-portal-wazuh.md), en borrador). |
 
 **Fuera del alcance:** clústeres de varios nodos, nuevas detecciones que no existan hoy y un rediseño del portal.
 
