@@ -4,6 +4,11 @@
 
 Salud del SOC: servicios, último éxito/duración/reintentos de cada trabajo, cola/antigüedad, fuentes ambiguas y detección verificada. El programador correcto solo prueba que lanzó tareas. API, exportación, recepción y amenaza validada son controles separados.
 
+Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), S.4), quien opera la plataforma ve la tarjeta «VM de Wazuh».
+- **Contenido:** el último informe del servicio del SOC, con lo que aplicó (emisores, VPN, DNS, contenido, usuarios, SSO, clientes, paneles, snapshot), el estado de sus servicios (lista cerrada) y el espacio libre.
+- **Informe viejo:** con más de 5 minutos, todo aparece como «Sin dato reciente», nunca como aplicado o activo.
+- **Comprobaciones en el portal:** solo los suyos en la propia máquina. Los de Wazuh salen del informe: un aviso crítico por servicio sin activar (`platform:wazuh-vm:<unidad>`) y otro si queda menos del 15 % de espacio. Sin informe, avisa `platform:wazuh-node` y no se da nada por resuelto.
+
 ```sh
 sudo systemctl is-active soc-portal wazuh-manager wazuh-indexer
 sudo systemctl is-active soc-wazuh-https soc-wazuh-https-db soc-https-delivery.timer

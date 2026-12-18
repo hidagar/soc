@@ -139,7 +139,7 @@ def desired_state(now=None):
     from .credenciales_indexador import hashes
     actions = {'emisores': {'ips': syslog_sources(), 'puerto': PORT}, 'vpn': vpn_spec(), 'dns': dns_spec(),
                'contenido': content_spec(), 'sso': {}, 'clientes': clients_spec(), 'paneles': dashboards_spec(),
-               'snapshot': snapshot_spec()}
+               'snapshot': snapshot_spec(), 'salud': {}}
     users = hashes()  # solo el hash bcrypt: la contraseña no sale del portal (S.2)
     if users:
         actions['usuarios'] = users
@@ -343,3 +343,63 @@ def vpn_key_health(row, now):
                           'VM de Wazuh la clave del servidor de la VPN actual (/etc/wireguard/wg-soc.key) en el cambio.')
     else:
         OperationalIssue.objects.filter(key=VPN_KEY_HEALTH, active=True).update(active=False, resolved_at=now)
+
+
+ACTION_LABELS = {'emisores': 'Emisores Syslog', 'vpn': 'VPN de sedes', 'dns': 'DNS del SOC', 'contenido': 'Contenido propio y detectores',
+                 'usuarios': 'Usuarios del portal en el indexador', 'sso': 'Seguridad del SSO',
+                 'clientes': 'Clientes: índice, rol y panel', 'paneles': 'Paneles internos', 'snapshot': 'Snapshot del indexador',
+                 'salud': 'Servicios y disco'}
+DISK_LABELS = {'raiz': 'Sistema', 'indexador': 'Datos del indexador'}
+UNIT_STATES = {'active': 'Activo', 'failed': 'Fallido', 'inactive': 'Detenido', 'activating': 'Arrancando',
+               'deactivating': 'Deteniéndose', 'reloading': 'Recargando'}  # `systemctl is-active`, en español
+
+
+def wazuh_units_health(now=None):
+    """Con dos máquinas (S.4), los servicios de Wazuh de la VM de Wazuh, del informe del servicio del SOC: un aviso por
+    unidad sin activar (`platform:wazuh-vm:<unidad>`) y otro por poco espacio. Sin informe reciente no se resuelve nada:
+    ya avisa `platform:wazuh-node` y no se da por bueno lo que no se ha comprobado."""
+    from .models import OperationalIssue
+    from .operations import set_issue
+    now = now or timezone.now()
+    item = result('salud', now)
+    if item is None:
+        return
+    for unit, state in (item.get('servicios') or {}).items():
+        key = 'platform:wazuh-vm:' + unit
+        if state != 'active':
+            set_issue(key, 'Servicio detenido en la VM de Wazuh: ' + unit, severity='critical', now=now,
+                      details=f'Estado: {state}. Revisar systemctl status {unit} en la VM de Wazuh.')
+        else:
+            OperationalIssue.objects.filter(key=key, active=True).update(active=False, resolved_at=now)
+    disks = item.get('disco') or {}
+    low = [DISK_LABELS.get(k, k) + f' ({v} % libre)' for k, v in disks.items() if v < servicio_soc.DISK_MIN_FREE]
+    if low:
+        set_issue('platform:wazuh-vm:disk', 'Espacio libre inferior al 15 % en la VM de Wazuh', severity='critical', now=now,
+                  details=', '.join(low))
+    elif disks:
+        OperationalIssue.objects.filter(key='platform:wazuh-vm:disk', active=True).update(active=False, resolved_at=now)
+
+
+def panel(now=None):
+    """Resumen de la VM de Wazuh para Salud del SOC (solo quien opera la plataforma). None con una sola máquina."""
+    from .models import WazuhNodeReport
+    if not enabled():
+        return None
+    now = now or timezone.now()
+    row = WazuhNodeReport.objects.first()
+    fresh = bool(row and now - row.received_at <= REPORT_LATE)
+    actions = []
+    if row and not row.rejected:
+        for name in servicio_soc.ACTIONS:
+            item = row.actions.get(name)
+            if item is not None:
+                actions.append({'label': ACTION_LABELS.get(name, name), 'ok': item.get('ok'), 'message': item.get('mensaje', '')})
+    health = (row.actions.get('salud') or {}) if row and not row.rejected else {}
+    snapshot = (row.actions.get('snapshot') or {}) if row and not row.rejected else {}
+    created = snapshot.get('creado_ms')
+    return {'report': row, 'fresh': fresh, 'actions': actions,
+            'services': [(unit, state, UNIT_STATES.get(state, f'Desconocido ({state})'))
+                         for unit, state in sorted((health.get('servicios') or {}).items())],
+            'disks': [(DISK_LABELS.get(k, k), v, v < servicio_soc.DISK_MIN_FREE) for k, v in sorted((health.get('disco') or {}).items())],
+            'snapshot': snapshot.get('ultimo'), 'snapshot_at': datetime.fromtimestamp(created / 1000, tz=dt_timezone.utc) if created else None,
+            'restore': snapshot.get('prueba')}

@@ -674,6 +674,13 @@ def platform_health():
     # Wazuh 5 (M22): la entrada Syslog es rsyslog y el agente del servidor; el motor HTTPS privado no existe.
     extra=('rsyslog','wazuh-agent') if getattr(settings,'SOC_WAZUH_VERSION',4)==5 else ()
     services=('soc-portal','wazuh-manager','wazuh-indexer')+extra+(() if unavailable() else ('soc-wazuh-https','soc-wazuh-https-db'))
+    from . import wazuh_node
+    if wazuh_node.enabled():
+        # Dos máquinas (M23, S.4): aquí solo el portal; los servicios de Wazuh, del informe de su VM.
+        services=('soc-portal',)
+        OperationalIssue.objects.filter(key__in=['platform:'+n for n in ('wazuh-manager','wazuh-indexer','rsyslog','wazuh-agent')],
+                                        active=True).update(active=False,resolved_at=now)
+        wazuh_node.wazuh_units_health(now)
     for name in services:
         healthy = subprocess.run(['systemctl','is-active','--quiet',name],timeout=5).returncode == 0
         key = 'platform:'+name

@@ -145,6 +145,11 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Probado contra el laboratorio:** un usuario del cliente 990 solo ve su panel; unas cabeceras falsas de administrador no cambian la identidad; con otra CA no hay conexión.
 - **Sin cambios de código en el portal:** la verificación de aislamiento ya corre en la VM de Wazuh (S.1), ahora por la IP privada.
 
+**S.4, primera parte (18/12/2026, en rama, [#158](https://github.com/hidagar/soc/pull/158)): salud de las dos máquinas.** S.4 se entrega en dos; la copia propia de cada máquina, con su prueba de restauración, va en la segunda.
+- **Servicio:** la acción `salud`, sin parámetros, informa del estado de una lista cerrada de unidades de la VM de Wazuh y del espacio libre.
+- **Portal:** con dos máquinas, `platform_health` solo comprueba en local el portal; los servicios y el disco de Wazuh salen del informe. Sin informe no se resuelve nada.
+- **Salud del SOC:** la tarjeta «VM de Wazuh», solo para quien opera la plataforma, muestra el último informe, lo aplicado, los servicios, el disco y el último snapshot. Un informe viejo se muestra como «Sin dato reciente». Capturas a 1366 y 390 px con informe reciente, viejo y sin informe.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).

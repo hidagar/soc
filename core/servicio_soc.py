@@ -34,7 +34,7 @@ from pathlib import Path
 
 FORMAT = 1
 # Lista cerrada, en orden: `usuarios` antes de `sso`, que exige el rol del lector; `clientes` tras el SSO.
-ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'sso', 'clientes', 'paneles', 'snapshot')
+ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'sso', 'clientes', 'paneles', 'snapshot', 'salud')
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
 MAX_ZONES = 500
@@ -51,6 +51,12 @@ WAZUH_VERSION = 5  # el modo de dos máquinas solo existe con Wazuh 5
 SNAPSHOT_STALE_MS = 36 * 3600 * 1000  # el snapshot es diario: más viejo que esto es un aviso
 RESTORE_EVERY_MS = 30 * 24 * 3600 * 1000  # como la copia de una sola máquina: prueba al cambiar las familias o cada 30 días
 SLUG = re.compile(r'[-a-zA-Z0-9_]{1,50}')
+# Salud de la VM de Wazuh (S.4): unidades que deben estar activas (lista cerrada) y las que dependen de lo instalado.
+UNITS = ('wazuh-manager', 'wazuh-indexer', 'wazuh-dashboard', 'wazuh-dashboard-sso', 'wazuh-agent', 'rsyslog',
+         'wg-quick@wg-soc', 'soc-puertos', 'soc-nodo-snapshot.timer')
+OPTIONAL_UNITS = {'unbound': '/etc/unbound/unbound.conf.d/soc-base.conf'}  # solo con el DNS del SOC instalado
+DISKS = {'raiz': '/', 'indexador': '/var/lib/wazuh-indexer'}
+DISK_MIN_FREE = 15  # %, como la comprobación de una sola máquina
 MAX_AGE_MS = 10 * 60 * 1000  # un estado más viejo no se aplica (copia repetida o reloj desfasado)
 MAX_SKEW_MS = 2 * 60 * 1000
 MAX_SOURCES = 4096
@@ -248,7 +254,7 @@ def _check_usuarios(spec):
 
 SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
            'sso': _check_empty('sso'), 'usuarios': _check_usuarios, 'clientes': _check_clientes, 'paneles': _check_paneles,
-           'snapshot': _check_snapshot}
+           'snapshot': _check_snapshot, 'salud': _check_empty('salud')}
 
 
 def _bool_or_none(value):
@@ -301,6 +307,7 @@ RESULT_FIELDS = {
     'sso': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
             'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'usuarios': {'cambios': lambda v: _texts(v, 20), 'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'salud': {'servicios': lambda v: _unit_states(v), 'disco': lambda v: _disks(v)},
     'clientes': {'listos': lambda v: _id_map(v), 'fallos': lambda v: _ids(v), 'indices_nuevos': lambda v: _id_map(v)},
     'paneles': {'paneles': lambda v: _int(v, 0, MAX_CLIENTS + 1), 'objetos': lambda v: _int(v, 0, 10 ** 6),
                 'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
@@ -336,6 +343,22 @@ def _id_map(value):
 
 def _fail():
     raise Rejected('Valor no válido.')
+
+
+def _unit_states(value):
+    known = set(UNITS) | set(OPTIONAL_UNITS)
+    if not isinstance(value, dict) or set(value) - known:
+        raise Rejected('Servicios no válidos.')
+    for state in value.values():
+        if not isinstance(state, str) or not re.fullmatch(r'[a-z-]{1,20}', state):
+            raise Rejected('Estado de servicio no válido.')
+    return dict(value)
+
+
+def _disks(value):
+    if not isinstance(value, dict) or set(value) - set(DISKS):
+        raise Rejected('Discos no válidos.')
+    return {key: _int(free, 0, 100) for key, free in value.items()}
 
 
 def _server_public_key(value):
@@ -729,7 +752,34 @@ def run_snapshot(state_dir, now_ms=None):
     return info
 
 
-HANDLERS = {'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'usuarios': _usuarios,
+def _salud(spec, context):
+    """Estado de las unidades de la lista cerrada (`systemctl is-active`) y espacio libre. Sin datos crudos."""
+    import shutil
+    import subprocess
+    states = {}
+    units = list(UNITS) + [unit for unit, marker in OPTIONAL_UNITS.items() if Path(marker).exists()]
+    for unit in units:
+        try:
+            result = subprocess.run(['/usr/bin/systemctl', 'is-active', unit], capture_output=True, text=True, timeout=10)
+            state = result.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            state = 'unknown'
+        states[unit] = state if re.fullmatch(r'[a-z-]{1,20}', state or '') else 'unknown'
+    disks = {}
+    for label, path in DISKS.items():
+        try:
+            usage = shutil.disk_usage(path)
+        except OSError:
+            continue
+        disks[label] = int(usage.free * 100 / usage.total) if usage.total else 0
+    stopped = sorted(unit for unit, state in states.items() if state != 'active')
+    full = sorted(label for label, free in disks.items() if free < DISK_MIN_FREE)
+    parts = ([f'Sin activar: {", ".join(stopped)}.'] if stopped else []) + ([f'Poco espacio: {", ".join(full)}.'] if full else [])
+    return {'ok': not stopped and not full, 'mensaje': ' '.join(parts) or 'Servicios activos y espacio suficiente.',
+            'servicios': states, 'disco': disks}
+
+
+HANDLERS = {'salud': _salud, 'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'usuarios': _usuarios,
             'clientes': _clientes, 'paneles': _paneles, 'snapshot': _snapshot}
 
 

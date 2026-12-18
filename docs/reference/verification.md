@@ -130,6 +130,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_review_2026_12.py](../../core/test_review_2026_12.py) | 7 |
 | [core/test_roadmap_456.py](../../core/test_roadmap_456.py) | 22 |
 | [core/test_roadmap_first.py](../../core/test_roadmap_first.py) | 20 |
+| [core/test_salud_dos_maquinas.py](../../core/test_salud_dos_maquinas.py) | 8 |
 | [core/test_security_plan.py](../../core/test_security_plan.py) | 7 |
 | [core/test_security_review.py](../../core/test_security_review.py) | 6 |
 | [core/test_security_score.py](../../core/test_security_score.py) | 9 |

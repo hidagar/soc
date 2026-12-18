@@ -113,6 +113,12 @@ class StaffForm(forms.Form):
         values['email']=email
         return values
 
+def _wazuh_vm(request):
+    """La VM de Wazuh (M23, S.4) es de toda la instalación: solo para quien opera la plataforma."""
+    from .tenancy import platform_access
+    from .wazuh_node import panel
+    return panel() if platform_access(request.user) else None
+
 @login_required
 def health_list(request):
     devices=Device.objects.filter(active=True).select_related('site__client','health')
@@ -150,6 +156,7 @@ def health_list(request):
         'monitor':state,'reconciliation':reconciliation,'workers':workers,
         'receipt_metrics':WorkerState.objects.filter(pk='receipts').first() if global_access else None,
         'release':deployed_release() if global_access else None,
+        'wazuh_vm':_wazuh_vm(request),
         'monitor_stale':not state or not state.last_success_at or timezone.now()-state.last_success_at>timedelta(minutes=5)})
 
 @login_required
