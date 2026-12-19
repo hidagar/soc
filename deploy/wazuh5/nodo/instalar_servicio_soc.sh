@@ -5,7 +5,7 @@
 #   sudo deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://IP_PRIVADA_PORTAL:8443   # lo instala (pide confirmación)
 #
 # Qué hace: copia a /srv/soc-nodo solo los módulos del servicio (sin Django ni la base del portal: emisores, VPN, DNS,
-# contenido propio, SSO y lo de cada cliente en el indexador y el panel), crea en
+# contenido propio, SSO, lo de cada cliente en el indexador y el panel, y sus grupos de agentes), crea en
 # /etc/soc-nodo (0700) el certificado de cliente de esta VM y el token del servicio si no existen, escribe nodo.env e
 # instala soc-nodo.service y su temporizador. El temporizador solo se activa cuando están los dos archivos que vienen
 # del portal: portal-ca.pem (su /etc/soc-portal/nodo-ca.crt) y portal-firma.pub (su /etc/soc-portal/nodo-firma.pub).
@@ -22,8 +22,9 @@ CONF=/etc/soc-nodo
 MODULOS="core/__init__.py core/servicio_soc.py core/wazuh5_syslog.py core/vpn_sistema.py core/dns_sistema.py
   core/wazuh5_content.py core/event_contract.py core/wazuh5_loader.py core/wazuh5_sso.py core/indexer_admin.py
   core/indexer_tls.py core/wazuh_clientes.py core/wazuh_isolation.py core/snapshot_indexador.py core/recovery_components.py
-  core/usuarios_indexador.py core/copia_cifrada.py core/jwt_soc.py
-  deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py"
+  core/usuarios_indexador.py core/copia_cifrada.py core/jwt_soc.py core/wazuh_api.py core/wazuh5_agentes.py
+  deploy/sync_wazuh_dashboards.py deploy/soc_dashboard_design.py deploy/envfile.py
+  deploy/wazuh/agente_defender.conf.example deploy/wazuh/agente_integridad.conf.example"
 MODO=${1:-}
 URL=${2:-}
 
@@ -49,6 +50,9 @@ for unidad in $UNIDADES; do cmp -s "$DIR/$unidad" "/etc/systemd/system/$unidad" 
 for temporizador in soc-nodo.timer soc-nodo-snapshot.timer; do
   systemctl is-enabled --quiet "$temporizador" 2>/dev/null || aviso "$temporizador no está activado"
 done
+# Cuenta de administración de la API del servidor (S.2): con ella el servicio crea el usuario de solo lectura del portal
+# y los grupos de los clientes. La pone el usuario, con la contraseña de la instalación de Wazuh; no se crea aquí.
+[ -f "$CONF/api-admin.json" ] || aviso "falta $CONF/api-admin.json (JSON con username y password de la cuenta de administración de la API de Wazuh, 0600)"
 # Con dos máquinas, los paneles internos los actualiza soc-nodo con los datos del portal: no el trabajo antiguo.
 systemctl is-enabled --quiet soc-wazuh-dashboards.timer 2>/dev/null && aviso "soc-wazuh-dashboards.timer está activado: en la VM de Wazuh lo sustituye soc-nodo (desactivarlo)"
 # La VPN de sedes y su DNS se traen de la máquina actual en el cambio (S.5): solo información.
@@ -67,7 +71,7 @@ fi
 read -r -p "¿Instalar el servicio del SOC (código, certificado de cliente, token y temporizador)? [s/N] " respuesta
 [ "$respuesta" = s ] || [ "$respuesta" = S ] || fallo "cancelado"
 
-install -d -o root -g root -m 0755 "$CODIGO" "$CODIGO/core" "$CODIGO/deploy"
+install -d -o root -g root -m 0755 "$CODIGO" "$CODIGO/core" "$CODIGO/deploy" "$CODIGO/deploy/wazuh"
 for modulo in $MODULOS; do install -o root -g root -m 0644 "$RAIZ/$modulo" "$CODIGO/$modulo"; done
 install -d -o root -g root -m 0700 "$CONF"
 umask 077
@@ -81,7 +85,8 @@ fi
 [ -f "$CONF/copia.key" ] || /usr/bin/python3 -I -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())' > "$CONF/copia.key"
 # Clave del JWT con el que esta VM verifica el aislamiento de cada cliente (S.6). Es suya: nunca la del portal.
 [ -f "$CONF/jwt-verificacion.key" ] || /usr/bin/python3 -I -c 'from cryptography.hazmat.primitives.asymmetric import ec; from cryptography.hazmat.primitives import serialization as s; print(ec.generate_private_key(ec.SECP256R1()).private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode(), end="")' > "$CONF/jwt-verificacion.key"
-for linea in "SOC_WAZUH_JWT_KEY=$CONF/jwt-verificacion.key" "SOC_WAZUH_JWT_ISSUER=centro-soc-verificacion"; do
+for linea in "SOC_WAZUH_JWT_KEY=$CONF/jwt-verificacion.key" "SOC_WAZUH_JWT_ISSUER=centro-soc-verificacion" \
+             "SOC_WAZUH_API_ADMIN_FILE=$CONF/api-admin.json" "SOC_WAZUH_API_CA=/etc/wazuh-manager/certs/root-ca.pem"; do
   grep -qx "$linea" "$CONF/nodo.env" 2>/dev/null || { [ -f "$CONF/nodo.env" ] && printf '%s\n' "$linea" >> "$CONF/nodo.env"; }
 done
 if [ ! -f "$CONF/nodo.env" ]; then

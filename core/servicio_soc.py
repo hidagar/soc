@@ -34,7 +34,7 @@ from pathlib import Path
 
 FORMAT = 1
 # Lista cerrada, en orden: `usuarios` antes de `sso`, que exige el rol del lector; `clientes` tras el SSO.
-ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'sso', 'clientes', 'paneles', 'snapshot', 'salud')
+ACTIONS = ('emisores', 'vpn', 'dns', 'contenido', 'usuarios', 'agentes', 'sso', 'clientes', 'paneles', 'snapshot', 'salud')
 # `clientes` verifica el aislamiento con el JWT de esta VM: necesita antes el SSO (dominio de verificación).
 MAX_STATE = 4 * 1024 * 1024
 MAX_PEERS = 1000
@@ -266,6 +266,19 @@ def _check_usuarios(spec):
     return dict(spec)
 
 
+def _check_agentes(spec):
+    """Usuario del portal en la API del servidor y grupos de agentes de los clientes (`wazuh5_agentes`). La
+    contraseña viaja como las claves de la VPN: la API de Wazuh no acepta un hash. Nunca va al informe."""
+    from . import wazuh5_agentes
+    if not isinstance(spec, dict) or set(spec) != {'clave', 'grupos'} or not isinstance(spec['grupos'], list) \
+            or len(spec['grupos']) > MAX_CLIENTS or not wazuh5_agentes.valid_password(spec['clave']):
+        raise Rejected('Acción agentes mal formada.')
+    codes = spec['grupos']
+    if not all(isinstance(code, str) and wazuh5_agentes.CODE.fullmatch(code) for code in codes) or len(set(codes)) != len(codes):
+        raise Rejected('Grupos de agentes no válidos.')
+    return {'clave': spec['clave'], 'grupos': list(codes)}
+
+
 def _check_sso(spec):
     """Clave pública del JWT del portal (S.6). La de la verificación de aislamiento es de esta VM y no viaja."""
     from . import jwt_soc
@@ -275,7 +288,7 @@ def _check_sso(spec):
 
 
 SCHEMAS = {'emisores': _check_emisores, 'vpn': _check_vpn, 'dns': _check_dns, 'contenido': _check_contenido,
-           'sso': _check_sso, 'usuarios': _check_usuarios, 'clientes': _check_clientes, 'paneles': _check_paneles,
+           'sso': _check_sso, 'usuarios': _check_usuarios, 'agentes': _check_agentes, 'clientes': _check_clientes, 'paneles': _check_paneles,
            'snapshot': _check_snapshot, 'salud': _check_empty('salud')}
 
 
@@ -329,6 +342,8 @@ RESULT_FIELDS = {
     'sso': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
             'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'usuarios': {'cambios': lambda v: _texts(v, 20), 'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
+    'agentes': {'problemas': lambda v: _texts(v, 20), 'cambios': lambda v: _texts(v, 50),
+                'comprobado_ms': lambda v: _int(v, 0, 2 ** 53)},
     'salud': {'servicios': lambda v: _unit_states(v), 'disco': lambda v: _disks(v)},
     'clientes': {'listos': lambda v: _id_map(v), 'fallos': lambda v: _ids(v), 'indices_nuevos': lambda v: _id_map(v)},
     'paneles': {'paneles': lambda v: _int(v, 0, MAX_CLIENTS + 1), 'objetos': lambda v: _int(v, 0, 10 ** 6),
@@ -668,6 +683,28 @@ def _usuarios(spec, context):
     return _periodic(context, 'usuarios', key, run)
 
 
+def _agentes(spec, context):
+    """Como `manage.py wazuh5_agentes --aplicar`: el usuario del portal en la API (solo lectura de agentes y grupos)
+    y el grupo de cada cliente con la configuración del SOC, con la cuenta de administración de la API de esta VM
+    (`SOC_WAZUH_API_ADMIN_FILE`). Cada 30 minutos o en cuanto cambian la contraseña o los clientes."""
+    from . import wazuh5_agentes, wazuh_api
+    key = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+
+    def run():
+        try:
+            admin = wazuh_api.admin_client()
+            changed = wazuh5_agentes.apply_user(admin, spec['clave']) + wazuh5_agentes.apply_groups(admin, spec['grupos'])
+            bad = wazuh5_agentes.user_problems(admin, spec['clave']) + wazuh5_agentes.group_problems(admin, spec['grupos'])
+        except wazuh_api.ApiError as exc:  # mensajes propios, sin la respuesta de Wazuh
+            raise ServiceError(f'Agentes y grupos: {exc}') from None
+        except INDEXER_ERRORS:
+            raise ServiceError('No se pudieron comprobar el usuario del portal ni los grupos en la API de Wazuh.') from None
+        return {'ok': not bad, 'mensaje': (f'Usuario del portal y {len(spec["grupos"])} grupos de clientes correctos.'
+                                           if not bad else 'Usuario del portal o grupos de clientes incompletos.'),
+                'problemas': bad[:20], 'cambios': changed[:50]}
+    return _periodic(context, 'agentes', key, run)
+
+
 def _clientes(spec, context):
     """Índice, tenant, rol, objetos y verificación de aislamiento de cada cliente (`wazuh_clientes`). Como mucho
     `CLIENTS_PER_RUN` por vuelta, el que lleve más tiempo sin comprobar, y cada uno cada `CLIENT_EVERY_MS`."""
@@ -963,7 +1000,7 @@ def _salud(spec, context):
             'servicios': states, 'disco': disks}
 
 
-HANDLERS = {'salud': _salud, 'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'usuarios': _usuarios,
+HANDLERS = {'salud': _salud, 'emisores': _emisores, 'vpn': _vpn, 'dns': _dns, 'contenido': _contenido, 'sso': _sso, 'usuarios': _usuarios, 'agentes': _agentes,
             'clientes': _clientes, 'paneles': _paneles, 'snapshot': _snapshot}
 
 

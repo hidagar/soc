@@ -157,6 +157,19 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 - **Probado contra el laboratorio:** copia real verificada y restaurada por partes con el comando documentado.
 - **Pendiente para el ensayo con las VM reales:** restaurar las dos máquinas enteras en VM aisladas (criterio de aceptación).
 
+**S.2, segunda parte (19/12/2026, en rama, [#161](https://github.com/hidagar/soc/pull/161)): API del servidor y grupos de los clientes,** junto con la tercera parte de 22.5 (lo visto en el laboratorio, en la [spec de M22](m22-migracion-wazuh-5.md)).
+- **Portal:** lee la API del servidor (55000) con su usuario `soc-portal`, que solo puede leer agentes y grupos (`core/wazuh_api.py`, `core/wazuh5_agentes.py`). Con él, Salud del SOC avisa cada 30 minutos de los grupos que faltan, los agentes que siguen en Wazuh 4 y los que están en varios grupos de clientes. Sin poder leerla, es «sin dato».
+- **Decisión de diseño:** la spec preveía un usuario «limitado a agentes y grupos». Como un comodín parcial de grupos no concede nada, configurar grupos exigiría poder cambiar cualquiera, también `default`. Se queda en solo lectura, y los grupos `soc-CODIGO` los crea la VM de Wazuh, con una configuración fija en el código, dentro de la lista cerrada del servicio (invariante 8).
+- **Servicio del SOC:** acción nueva `agentes`, con la cuenta de administración de la API de la VM (`/etc/soc-nodo/api-admin.json`, que pone el usuario). Crea o corrige el usuario del portal con la contraseña que manda el estado (la API no acepta un hash, así que viaja como las claves de la VPN) y el grupo de cada cliente activo. Nunca borra un grupo ni mueve un agente.
+- **Una sola máquina:** `manage.py wazuh5_agentes --comprobar|--aplicar` (root).
+- **Cliente declarado:** del grupo del agente, porque Wazuh 5.0 eliminó las etiquetas.
+- **Probado contra el laboratorio de punta a punta:**
+  - la acción crea las políticas, el rol, el usuario y dos grupos, y la segunda vuelta no cambia nada;
+  - un grupo cambiado a mano, una política de más en el rol y otra contraseña se corrigen en la siguiente vuelta;
+  - con el usuario del portal, configurar un grupo, crear uno o mover un agente recibe 403;
+  - un evento real de un agente en `soc-labcli` propone el cliente `labcli`;
+  - el comando de una sola máquina y la comprobación de Salud, con un cliente inactivo que no recibe grupo.
+
 **S.6 (18/12/2026, en rama, [#160](https://github.com/hidagar/soc/pull/160)): SSO con JWT.** Con ella, todo el código de M23 queda en rama; falta el cambio (S.5), con 22.7.
 - **Portal:** con Wazuh 5, `wazuh_sso.check` firma con ES256 un token de 5 minutos con el usuario y sus roles (`core/jwt_soc.py`, sin dependencias nuevas). Nginx lo pasa como `Authorization` y sigue borrando lo que mande el navegador.
 - **Indexador:** valida el token con la clave pública y el emisor obligatorio; la autenticación por proxy queda desactivada. La instancia SSO del panel pasa a modo JWT.

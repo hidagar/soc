@@ -23,7 +23,8 @@ Según las notas de la versión y la guía de migración oficiales (fuentes al f
   - los 4.x siguen en 1514/1515 solo si se activa el modo heredado;
   - un agente 5.0 solo se instala sobre un 4.14.0 o posterior;
   - los agentes 4.14 funcionan con un gestor 5 «con capacidades limitadas»: una guía de terceros indica que el inventario, la integridad, SCA y las vulnerabilidades solo llegan de agentes 5.0;
-  - en la configuración, `<client>/<server>` pasa a `<agent>/<manager>`.
+  - en la configuración, `<client>/<server>` pasa a `<agent>/<manager>`;
+  - **sin etiquetas de agente** (comprobado en el laboratorio el 19/12: el agente avisa de que se eliminaron en 5.0.0 y las ignora). El SOC toma el cliente declarado del grupo `soc-CODIGO`.
 - **Configuración más estricta:** el gestor valida el XML con un esquema, y opciones retiradas o desconocidas impiden arrancar.
 - **Indexador y panel:** pasan a OpenSearch 3, con el plugin de seguridad propio `wazuh-indexer-security`. Usuarios y roles por defecto cambian (el gestor usa `wazuh-server`; la API, `wazuh-internal-client`).
 
@@ -35,7 +36,7 @@ Según las notas de la versión y la guía de migración oficiales (fuentes al f
 
 **Sigue sin aclarar:**
 - la autenticación por proxy del panel (nuestro SSO);
-- los cambios de la API (puerto 55000);
+- los cambios de la API (puerto 55000): agentes, grupos, su configuración y RBAC, probados en el laboratorio el 19/12 (22.5, tercera parte); el resto, sin revisar;
 - si las reglas de Defender tienen equivalente;
 - hasta cuándo recibirá correcciones la 4.14.
 
@@ -51,7 +52,7 @@ Prácticamente todo lo que habla con Wazuh está escrito contra los detalles int
 | Decodificadores y reglas propios (Hillstone, UniFi, Zenarmor, Suricata por Syslog, JSON del motor HTTPS, Defender) | `deploy/wazuh/*.xml` | **Reescribir** en el formato nuevo y volver a validar cada familia con muestras anonimizadas. |
 | Lectura de alertas e interpretación del evento | `operations.normalize`, `event_contract`, `wazuh-alerts-4.x-*` con `rule.*`, `data.*`, `decoder.name` | **Reescribir** contra los índices y campos nuevos, sin romper las invariantes 4 y 5. Es el núcleo de detecciones, informes y mapa. |
 | Motor HTTPS privado (segunda instancia de `analysisd` y `wazuh-db`, archivo nativo, `create` con identificador estable) | `core/wazuh_delivery.py`, `deploy/wazuh/install_https_engine.sh` | **Retirado con Wazuh 5** (decisión del 17/12/2026, 22.4): sin canales en producción; el diseño para retomarlo está en la [spec](specs/m22-migracion-wazuh-5.md). |
-| Equipos de clientes: grupos con `agent.conf`, reglas de Defender, vulnerabilidades, SCA, integridad y accesos fallidos | `deploy/wazuh/configurar_defender.sh`, `core/endpoint*.py` | **En curso (22.5):** accesos de Linux, configuración segura (desde el estado) y vulnerabilidades ya leen Wazuh 5. Pendientes: Windows (Defender y accesos), integridad de archivos, y agentes 5.0 con grupos y configuración, que además abren el puerto 1517 en las VPN o publicaciones. |
+| Equipos de clientes: grupos con `agent.conf`, reglas de Defender, vulnerabilidades, SCA, integridad y accesos fallidos | `deploy/wazuh/configurar_defender.sh`, `core/endpoint*.py` | **En curso (22.5):** accesos de Linux, configuración segura (desde el estado) y vulnerabilidades ya leen Wazuh 5. Grupos de los clientes con su configuración, usuario de solo lectura del portal en la API y cliente declarado por el grupo (Wazuh 5.0 eliminó las etiquetas), en rama ([M23](specs/m23-separacion-portal-wazuh.md), S.2). Pendientes: Windows (Defender y accesos), integridad de archivos, y la actualización de los agentes a 5.0, que además abre el puerto 1517 en las VPN o publicaciones. |
 | Usuario de solo lectura del indexador y su rol | `deploy/wazuh/permitir_vulnerabilidades.sh`, `core/indexer_tls.py` | **Rehacer** con el plugin de seguridad nuevo y comprobar el perfil X.509 limitado (invariante 9). |
 | Proyección por cliente y paneles con SSO | `core/wazuh_scoped.py`, `soc-wazuh-dashboards` | **Proyección comprobada** en el indexador de Wazuh 5 (22.6): rol, DLS, tenant y denegaciones, con el rol reservado `wazuh_ai_assistant` tolerado solo si no cambia. SSO (`wazuh5_sso`, instancia SSO) y paneles internos adaptados en 22.6 y probados en el laboratorio. El SSO usa ya un JWT firmado por el portal en lugar de las cabeceras del proxy ([M23](specs/m23-separacion-portal-wazuh.md), S.6, en rama). |
 | Rutas `/var/ossec` en servicios, copias y recuperación | `deploy/systemd/`, `core/recovery*.py`, `core/onboarding_verification.py` | **Cambiar** a las rutas nuevas y volver a ensayar la recuperación. |

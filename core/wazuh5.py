@@ -158,6 +158,15 @@ INTEGRATIONS = {'suricata': _suricata, 'pfsense': _pfsense, 'system-auth': _syst
                 'soc-unifi': _unifi, 'soc-hillstone': _hillstone, 'soc-zenarmor': _zenarmor}
 
 
+def declared_code(agent):
+    """Código del cliente que declara un agente de Wazuh 5 por su grupo `soc-CODIGO` (`wazuh.agent.groups`). Con
+    varios grupos de clientes no declara ninguno: la propiedad no se adivina (invariante 2)."""
+    from .wazuh5_agentes import GROUP, GROUP_PREFIX
+    groups = agent.get('groups') if isinstance(agent, dict) else None
+    codes = {g[len(GROUP_PREFIX):] for g in groups or [] if isinstance(g, str) and GROUP.fullmatch(g)}
+    return codes.pop() if len(codes) == 1 else ''
+
+
 def to_legacy(source, finding=None):
     """Documento de Wazuh 5 → forma de una alerta de Wazuh 4 para `operations.normalize` e `ingest_events`.
 
@@ -186,6 +195,10 @@ def to_legacy(source, finding=None):
         'wazuh_version': 5,
         'integration': integration,
     }
+    code = '' if relay else declared_code(agent)
+    if code:
+        # Wazuh 5 no tiene etiquetas de agente: el grupo del cliente hace de `soc.cliente` (solo propone, invariante 2).
+        legacy['agent']['labels'] = {'soc.cliente': code}
     handler = INTEGRATIONS.get(integration)
     if handler:
         handler(source, legacy)

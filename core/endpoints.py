@@ -103,7 +103,8 @@ CODE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
 
 def claimed_code(source):
     """Código de cliente que declara el agente en la etiqueta `soc.cliente` (grupo de Wazuh del cliente, ver
-    deploy/wazuh/configurar_defender.sh --grupo). Wazuh la envía anidada ({"soc": {"cliente": …}}) o con punto."""
+    deploy/wazuh/configurar_defender.sh --grupo). Wazuh la envía anidada ({"soc": {"cliente": …}}) o con punto. Con
+    Wazuh 5, que no tiene etiquetas, la pone `wazuh5.to_legacy` a partir del grupo `soc-CODIGO` del agente."""
     agent = source.get('agent') if isinstance(source.get('agent'), dict) else {}
     labels = agent.get('labels') if isinstance(agent.get('labels'), dict) else {}
     nested = labels.get('soc') if isinstance(labels.get('soc'), dict) else {}

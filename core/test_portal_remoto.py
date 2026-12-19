@@ -44,9 +44,10 @@ class CredentialFiles(SimpleTestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.reader, self.projection = self.dir / 'indexer-reader.json', self.dir / 'indexer-projection.json'
-        self.jwt_key = self.dir / 'wazuh-jwt.key'
+        self.jwt_key, self.api_file = self.dir / 'wazuh-jwt.key', self.dir / 'wazuh-api.json'
         for patcher in (mock.patch.dict(os.environ, {'SOC_INDEXER_READER_FILE': str(self.reader),
-                                                     'SOC_INDEXER_PROJECTION_FILE': str(self.projection)}),
+                                                     'SOC_INDEXER_PROJECTION_FILE': str(self.projection),
+                                                     'SOC_WAZUH_API_FILE': str(self.api_file)}),
                         mock.patch('grp.getgrnam', return_value=mock.Mock(gr_gid=os.getgid())),
                         mock.patch('core.credenciales_indexador.os.chown'), mock.patch('core.jwt_soc.os.chown')):
             patcher.start()
@@ -60,7 +61,9 @@ class CredentialsTests(CredentialFiles):
     def test_ensure_creates_the_projection_user_and_hashes_without_changing_passwords(self):
         self.reader.write_text(json.dumps({'username': 'soc_portal_reader', 'password': 'contraseña-existente-del-lector'}))
         done = dict((p.name, a) for p, a in credenciales_indexador.ensure())
-        self.assertEqual(done, {'indexer-reader.json': 'hash añadido', 'indexer-projection.json': 'creado', 'wazuh-jwt.key': 'creada'})
+        self.assertEqual(done, {'indexer-reader.json': 'hash añadido', 'indexer-projection.json': 'creado', 'wazuh-jwt.key': 'creada',
+                                'wazuh-api.json': 'creado'})
+        self.assertEqual(oct(self.api_file.stat().st_mode & 0o777), '0o640', 'el usuario del portal en la API de Wazuh')
         self.assertEqual(oct(self.jwt_key.stat().st_mode & 0o777), '0o640', 'la clave del JWT del SSO, para el portal')
         reader = json.loads(self.reader.read_text())
         self.assertEqual(reader['password'], 'contraseña-existente-del-lector', 'no cambia la contraseña')
@@ -96,6 +99,7 @@ class CredentialsTests(CredentialFiles):
         data = json.loads(self.projection.read_text())
         self.assertNotIn(data['password'], out.getvalue())
         self.assertNotIn(data['hash'], out.getvalue())
+        self.assertNotIn(json.loads(self.api_file.read_text())['password'], out.getvalue())
 
 
 class ServiceUsersTests(SimpleTestCase):

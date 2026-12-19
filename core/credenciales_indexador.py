@@ -4,7 +4,9 @@ Dos archivos privados del portal (root:socportal, 0640), cada uno con usuario, c
 - `SOC_INDEXER_READER_FILE` (`/etc/soc-portal/indexer-reader.json`): el lector, el mismo archivo de siempre;
 - `SOC_INDEXER_PROJECTION_FILE` (`/etc/soc-portal/indexer-projection.json`): la proyección de los clientes.
 
-Los crea `manage.py nodo_credenciales --aplicar` (root), junto con la clave del JWT del SSO del panel (S.6). Con el portal y Wazuh en dos máquinas, solo el hash viaja en
+Los crea `manage.py nodo_credenciales --aplicar` (root), junto con la clave del JWT del SSO del panel (S.6) y el
+usuario del portal en la API del servidor de Wazuh (`SOC_WAZUH_API_FILE`, S.2 segunda parte; su contraseña sí viaja
+en el estado, como las claves de la VPN, porque la API no acepta un hash). Con el portal y Wazuh en dos máquinas, solo el hash viaja en
 el estado firmado y el servicio del SOC de la VM de Wazuh crea los usuarios con él (`core/usuarios_indexador.py`):
 la contraseña no sale del portal. Con una sola máquina, el lector lo sigue creando `crear_lector_indexador.sh`.
 """
@@ -59,6 +61,8 @@ def problems():
             bad.append(f'{path()} no tiene el hash de su contraseña.')
     if jwt_public() is None:
         bad.append(f'Falta o no es válida la clave del JWT del SSO ({jwt_key_path()}).')
+    if api_password() is None:
+        bad.append(f'Falta o no es válido el usuario del portal en la API de Wazuh ({api_file()}).')
     return [b + ' Ejecutar manage.py nodo_credenciales --aplicar en el portal.' for b in bad]
 
 
@@ -101,7 +105,33 @@ def ensure():
         done.append((path, action))
     from .jwt_soc import ensure_key
     done.append((jwt_key_path(), 'creada' if ensure_key(jwt_key_path(), group='socportal') else 'sin cambios'))
+    done.append((api_file(), ensure_api_file()))
     return done
+
+
+def api_file():
+    from .wazuh_api import configuration
+    return Path(configuration()['file'])
+
+
+def api_password():
+    """Contraseña del usuario del portal en la API de Wazuh, o None si su archivo falta o no es el suyo."""
+    from .wazuh5_agentes import USER, valid_password
+    data = read(api_file())
+    return data['password'] if data and data['username'] == USER and valid_password(data['password']) else None
+
+
+def ensure_api_file():
+    """Crea el archivo del usuario del portal en la API de Wazuh si falta; nunca cambia una contraseña."""
+    from .wazuh5_agentes import USER, new_password
+    path = api_file()
+    data = read(path)
+    if data is None and path.exists():
+        return 'no se puede leer: no se toca'
+    if data is not None:
+        return 'sin cambios' if data['username'] == USER else f'es del usuario {data["username"]}: no se toca'
+    _write(path, {'username': USER, 'password': new_password()})
+    return 'creado'
 
 
 def jwt_key_path():

@@ -165,6 +165,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_virustotal.py](../../core/test_virustotal.py) | 4 |
 | [core/test_vulnerabilities.py](../../core/test_vulnerabilities.py) | 16 |
 | [core/test_wazuh5.py](../../core/test_wazuh5.py) | 26 |
+| [core/test_wazuh5_agentes.py](../../core/test_wazuh5_agentes.py) | 20 |
 | [core/test_wazuh5_aislamiento.py](../../core/test_wazuh5_aislamiento.py) | 3 |
 | [core/test_wazuh5_copia.py](../../core/test_wazuh5_copia.py) | 4 |
 | [core/test_wazuh5_equipos.py](../../core/test_wazuh5_equipos.py) | 8 |

@@ -309,6 +309,47 @@ def wazuh5_content_health(now):
     else:
         OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
 
+AGENTS_EVERY=timedelta(minutes=30)
+
+def wazuh5_agents_health(now):
+    """Wazuh 5 (M22, 22.5; M23, S.2): agentes de los equipos y grupos de los clientes, leídos con el usuario del portal
+    en la API del servidor (solo lectura). Cada 30 minutos. Sin poder leerlos es «sin dato», nunca «todo bien»."""
+    from django.conf import settings
+    from .models import OperationalIssue
+    from .operations import set_issue
+    from . import wazuh5_agentes,wazuh_api,wazuh_node
+    key='platform:wazuh5-agents'
+    if getattr(settings,'SOC_WAZUH_VERSION',4)!=5:
+        return
+    state=WorkerState.objects.filter(pk='wazuh5-agents').first()
+    if state and state.last_run_at and now-state.last_run_at<AGENTS_EVERY:
+        return
+    bad,summary=[],None
+    if wazuh_node.enabled():
+        item=wazuh_node.result('agentes',now)
+        if item is None:
+            bad.append('Sin informe reciente del servicio del SOC sobre el usuario de la API y los grupos: sin dato.')
+        else:
+            bad+=item.get('problemas') or ([] if item['ok'] else [item['mensaje']])
+        hint=' El servicio del SOC de la VM de Wazuh lo aplica solo: revisar su diario (journalctl -u soc-nodo).'
+    else:
+        hint=' Ejecutar manage.py wazuh5_agentes --aplicar.'
+    try:
+        api=wazuh_api.client()
+        summary=wazuh5_agentes.agent_summary(api)
+        if not wazuh_node.enabled():
+            bad+=wazuh5_agentes.group_problems(api,wazuh_node.agent_groups_spec())
+        bad+=wazuh5_agentes.summary_problems(summary)
+    except wazuh_api.ApiError as exc:
+        bad.append(f'No se pudieron leer los agentes con el usuario del portal: {exc} Sin dato.')
+    WorkerState.objects.update_or_create(pk='wazuh5-agents',defaults={'last_run_at':now,
+        'details':{'problems':len(bad),'agentes':summary}})
+    if bad:
+        set_issue(key,'Agentes de los equipos con Wazuh 5 por revisar',
+            details=(' '.join(bad[:4])+hint)[:900],now=now)
+    else:
+        OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
+
 def check_health(now=None):
     from .models import OperationalIssue
     from .operations import set_issue
@@ -327,6 +368,7 @@ def check_health(now=None):
         if bad:set_issue(key,'Trabajo pendiente de revisión: '+label,details='Revisar la fecha de éxito, duración y reintentos en Salud del SOC.',now=now)
         else:OperationalIssue.objects.filter(key=key,active=True).update(active=False,resolved_at=now)
     wazuh5_content_health(now)
+    wazuh5_agents_health(now)
     from .wazuh_node import health as wazuh_node_health
     wazuh_node_health(now)
     # Device-scoped queue incidents remain visible to the corresponding team.

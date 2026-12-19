@@ -42,7 +42,8 @@ import sys
 sys.path.insert(0, '.')  # la unidad lo ejecuta con `python3 -m` desde /srv/soc-nodo
 from core import servicio_soc, wazuh5_syslog, vpn_sistema, dns_sistema, wazuh5_loader, wazuh5_sso, wazuh_clientes, wazuh_isolation
 from core import snapshot_indexador, recovery_components, usuarios_indexador, copia_cifrada
-from core import wazuh5_content
+from core import wazuh5_content, wazuh_api, wazuh5_agentes
+assert '<agent_config os="Windows">' in wazuh5_agentes.group_config()  # las plantillas de los grupos van con el código
 wazuh_clientes.load('sync_wazuh_dashboards'); wazuh_clientes.load('soc_dashboard_design')
 assert not [m for m in sys.modules if m == 'django' or m.startswith('django.')], 'Django importado'
 print(wazuh5_content.digest())

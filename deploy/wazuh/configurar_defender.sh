@@ -145,6 +145,12 @@ Después, en el portal: «Cobertura y salud › Antivirus de equipos › Agentes
 EOF
 }
 
+# Wazuh 5: los grupos de los clientes los mantiene el portal por la API (manage.py wazuh5_agentes, o el servicio del
+# SOC con dos máquinas), sin etiqueta (Wazuh 5.0 la eliminó) y sin las reglas XML de Wazuh 4.
+if [[ -z "${SOC_WAZUH_DIR:-}" && -d /etc/wazuh-manager ]]; then
+  die "Este gestor es Wazuh 5: los grupos los crea manage.py wazuh5_agentes --aplicar (o el servicio del SOC con dos máquinas)."
+fi
+
 ASSUME_YES=0
 for arg in "$@"; do [[ "$arg" == --yes ]] && ASSUME_YES=1; done
 case "${1:-}" in

@@ -48,6 +48,12 @@ Para clientes, usar la proyección publicable de `service_development.py`, inclu
   - **SOC con acceso global:** rol propio, `soc_portal_global`, con los índices de Wazuh y el espacio global del panel (`.kibana`), nunca los de los clientes. Antes usaba el rol del lector, sin acceso a ningún espacio.
   - **Probado en el laboratorio:** un token caducado, de otra clave o de otro emisor, y las cabeceras de antes, reciben 401.
   - **Wazuh 4** sigue con su configuración manual de producción.
+- **API del servidor de Wazuh** (M23, S.2; 22.5):
+  - **Portal, solo lectura:** el usuario `soc-portal` lee agentes y grupos y nada más. No configura grupos, no asigna agentes, no lee sus claves ni crea tokens de alta (probado en el laboratorio: 403).
+  - **Administración, solo root:** la cuenta de administración de la API solo la usan el servicio del SOC de la VM de Wazuh y `manage.py wazuh5_agentes`, para crear ese usuario y los grupos `soc-CODIGO`, cuya configuración es fija en el código.
+  - **Comodín de grupos:** se acepta `group:id:soc-*` en una política, pero no concede nada (laboratorio), así que el portal no escribe grupos.
+  - **Contraseña en el estado:** con dos máquinas, la del usuario del portal viaja en el estado firmado por el canal privado autenticado, como las claves de la VPN, porque la API no acepta un hash. Nunca va al informe ni a la base de la VM.
+  - **Errores:** solo el código HTTP y un texto propio, sin la respuesta de Wazuh.
 - **SSO entre máquinas** (M23, S.3): el Nginx del portal publica `/wazuh/` hacia la instancia SSO de la VM de Wazuh con TLS verificado contra la CA del panel, y sigue sustituyendo siempre las cabeceras de identidad que mande el navegador (comprobado con cabeceras falsas de administrador). Además del JWT (S.6), la instancia escucha solo en la IP privada y una tabla nft propia deja el 5602, el 9200 y el 55000 solo al portal y a la propia VM.
 - No registrar cuerpos, tokens, credenciales o respuestas completas de fabricante. Auditoría usa una allowlist.
 - Cadena de auditoría: el trabajo horario `housekeeping` la recorre entera una vez al día, por partes de un minuto (`check_audit_chain`); si un evento no coincide con su firma o con el anterior, aviso crítico `platform:audit-integrity`. La página «Auditoría» solo comprueba los eventos posteriores a esa pasada y si sigue existiendo el último evento ya comprobado (detecta que se haya recortado la cola). Antes recorría toda la cadena en cada visita.

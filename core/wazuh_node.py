@@ -127,6 +127,14 @@ def dashboards_spec():
     return {'clientes': clients, 'fuentes': sources}
 
 
+def agent_groups_spec():
+    """Códigos de los clientes activos que tienen grupo de agentes en Wazuh 5 (`soc-CODIGO`, 22.5)."""
+    from .models import Client
+    from .wazuh5_agentes import group_name
+    codes = Client._base_manager.filter(active=True).values_list('code', flat=True)
+    return sorted({code.lower() for code in codes if group_name(code)})
+
+
 def snapshot_spec():
     from .models import RecoverySettings
     settings_row = RecoverySettings.objects.filter(pk=1).first()
@@ -147,6 +155,10 @@ def desired_state(now=None):
     jwt = jwt_public()  # solo la clave pública del JWT del SSO (S.6); sin ella no se pide el SSO
     if jwt:
         actions['sso'] = {'clave_jwt': jwt}
+    from .credenciales_indexador import api_password
+    password = api_password()  # usuario del portal en la API de Wazuh (S.2): la API no acepta un hash
+    if password:
+        actions['agentes'] = {'clave': password, 'grupos': agent_groups_spec()}
     return {'formato': servicio_soc.FORMAT, 'emitido_ms': int(now.timestamp() * 1000), 'acciones': actions}
 
 
@@ -426,7 +438,8 @@ def vpn_key_health(row, now):
 
 
 ACTION_LABELS = {'emisores': 'Emisores Syslog', 'vpn': 'VPN de sedes', 'dns': 'DNS del SOC', 'contenido': 'Contenido propio y detectores',
-                 'usuarios': 'Usuarios del portal en el indexador', 'sso': 'Seguridad del SSO',
+                 'usuarios': 'Usuarios del portal en el indexador', 'agentes': 'Usuario de la API y grupos de agentes',
+                 'sso': 'Seguridad del SSO',
                  'clientes': 'Clientes: índice, rol y panel', 'paneles': 'Paneles internos', 'snapshot': 'Snapshot del indexador',
                  'salud': 'Servicios y disco'}
 DISK_LABELS = {'raiz': 'Sistema', 'indexador': 'Datos del indexador'}
