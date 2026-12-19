@@ -1,12 +1,13 @@
 # Qué hace hoy el Centro SOC
 
-Inventario de lo construido, por áreas, a **14/12/2026**. Para cada capacidad: qué hace, dónde está el detalle y su estado. El historial entrega a entrega, con su pull request y migración, está en el [registro de cambios](changelog.md); lo que falta, en [trabajo pendiente](pending.md).
+Inventario de lo construido, por áreas, a **19/12/2026**. Para cada capacidad: qué hace, dónde está el detalle y su estado. El historial entrega a entrega, con su pull request y migración, está en el [registro de cambios](changelog.md); lo que falta, en [trabajo pendiente](pending.md).
 
 **Estados:**
 - **En producción:** desplegado y en uso.
 - **Desplegado, sin validar en real:** el código está en producción y probado en el repositorio, pero aún no se ha comprobado con un equipo o cliente real. La prueba concreta está en [pendientes](pending.md).
 - **Falta configurar:** desplegado, pero no funciona hasta que se ejecute un script o se ponga una clave.
-- **En rama:** pull request sin desplegar.
+- **En rama:** pull request sin unir ni desplegar.
+- **En `main`, sin desplegar:** unido a `main` pero aún no instalado en producción.
 
 Una capacidad probada en el repositorio no acredita que funcione en una sede: el código, la prueba aislada, el despliegue y la validación en campo son pasos distintos (AGENTS.md).
 
@@ -108,7 +109,7 @@ Todo llega por el agente de Wazuh, sin depender del fabricante del firewall. Cad
 | Actuaciones del cliente con historial de respuestas y revisiones, y aviso por correo | En producción | [Informes y correo](reports-and-mail.md#avisos-de-actuaciones) |
 | Solicitudes del cliente desde el portal (consultas, cambios, desbloqueos, sospechas) con adjuntos, plazos y notas internas | En producción; adjuntos sin analizar hasta instalar ClamAV | [Operación](operations.md#solicitudes-de-clientes) |
 | Avisos de vulnerabilidad de los firewalls (NVD y KEV de CISA) dirigidos a cada cliente | Desplegado; se activa por cliente | [Operación](operations.md#avisos-de-vulnerabilidad-dirigidos) |
-| Probabilidad de explotación (EPSS de FIRST) para ordenar qué actualizar primero en firewalls y equipos, también en el portal | En rama (#134) | [Operación](operations.md#probabilidad-de-explotación-epss) |
+| Probabilidad de explotación (EPSS de FIRST) para ordenar qué actualizar primero en firewalls y equipos, también en el portal | En `main`, sin desplegar (#165) | [Operación](operations.md#probabilidad-de-explotación-epss) |
 
 ## 8. Comunicación con el cliente
 
