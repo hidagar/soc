@@ -212,6 +212,13 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
   - en Wazuh 5, `wazuh-install-files.tar` trae `credentials.env` y no `wazuh-passwords.txt`: los paneles habrían fallado al leer la credencial (corregido).
 - **Pendiente:** el actualizador dentro de 5.0.x, hasta que haya una 5.0.x posterior y su procedimiento oficial.
 
+**S.5c en rama (19/12/2026, [#164](https://github.com/hidagar/soc/pull/164)):** `manage.py cambio_wazuh5 --comprobar|--empezar|--parar` y el procedimiento de la ventana, con su vuelta atrás ([despliegue](../deployment.md#ventana-del-cambio)).
+- **Comprobación de «sí o no»:** configuración, credenciales, un informe reciente de la VM con cada acción correcta, la clave de la VPN igual a la de `socibred` si hay sedes con VPN, el lector del indexador, la API y los trabajos listos. Sin dato es un bloqueo.
+- **Empezar:** la lectura de Wazuh 5 empieza en el momento del traslado final y se activan los trabajos anotados al importar.
+- **Agentes 4.14:** la guía de Wazuh exige importar sus identidades con el gestor fuera de su alcance, y la red aislada lo da. La herramienta oficial queda por ensayar en un laboratorio con 4.14.
+
+Con esto, todo el código de M23 está en rama. Queda el cambio en sí, con las VM reales.
+
 **Vuelta atrás:** hasta que las sedes y los clientes dependan del portal nuevo, devolver la .20 a `socibred`, apuntar el 443 a ella y arrancarla. Lo que entre en las VM nuevas durante el intento no vuelve a `socibred`.
 
 ## Decisiones abiertas

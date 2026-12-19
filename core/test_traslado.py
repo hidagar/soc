@@ -216,6 +216,9 @@ class ImportTests(Base):
         self.assertIn(('stop', 'soc-portal.service', 'soc-*.timer', 'soc-*.service'), run.calls)
         self.assertIn(('disable', 'soc-monitor.timer'), run.calls)
         self.assertEqual(run.calls[-1], ('start', 'soc-portal.service'))
+        from core.models import WorkerState
+        self.assertEqual(WorkerState.objects.get(pk='traslado').details['origen'], traslado.summary(
+            traslado.unpack(self.path, tempfile.mkdtemp()))['origen'], 'anota el traslado: de él parte el cursor del cambio')
 
     def test_a_portal_with_data_is_not_replaced_without_asking(self):
         Client.objects.create(name='Ya existe', code='existe')

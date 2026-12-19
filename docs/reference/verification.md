@@ -27,6 +27,7 @@ Los nombres ayudan a navegar; un método presente no significa que se haya ejecu
 | [core/test_blocklist_repeat.py](../../core/test_blocklist_repeat.py) | 2 |
 | [core/test_browser.py](../../core/test_browser.py) | 5 |
 | [core/test_business_hours.py](../../core/test_business_hours.py) | 7 |
+| [core/test_cambio_wazuh5.py](../../core/test_cambio_wazuh5.py) | 9 |
 | [core/test_campaigns.py](../../core/test_campaigns.py) | 6 |
 | [core/test_central.py](../../core/test_central.py) | 8 |
 | [core/test_change_control_lifecycle.py](../../core/test_change_control_lifecycle.py) | 11 |

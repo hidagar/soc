@@ -93,6 +93,11 @@ if instalado; then
 fi
 
 if [[ $MODO == comprobar ]]; then
+  # Agentes 4.14 de los clientes (M23, S.5c): solo entran por el canal heredado (1514 y 1515) mientras esté activo.
+  if [[ -f $RAIZ/etc/wazuh-manager/wazuh-manager.conf ]]; then
+    heredado=$(sed -n '/<legacy>/,/<\/legacy>/s/.*<enabled>\([a-z]*\)<\/enabled>.*/\1/p' "$RAIZ/etc/wazuh-manager/wazuh-manager.conf" | head -n1)
+    echo "  (información) canal heredado para agentes 4.14 (<remote><legacy><enabled>): ${heredado:-sin indicar en la configuración}"
+  fi
   for f in "$SETUP/wazuh-install-files.tar" "$CONF/wazuh-ca" "$CONF/api-admin.json" "$RAIZ/var/ossec/etc/ossec.conf" "$SSO"; do
     [[ -e $f ]] || aviso "falta $f"
   done

@@ -7,6 +7,7 @@ Estos comandos pueden escribir, configurar equipos, enviar correo o cambiar el s
 | Comando manage.py | Argumentos declarados |
 |---|---|
 | [core/management/commands/asistente_probar.py](../../core/management/commands/asistente_probar.py) | Sin argumentos propios |
+| [core/management/commands/cambio_wazuh5.py](../../core/management/commands/cambio_wazuh5.py) | mode.add_argument('--comprobar', action='store_true'); mode.add_argument('--empezar', action='store_true'); mode.add_argument('--parar', action='store_true') |
 | [core/management/commands/comprobar_restauracion.py](../../core/management/commands/comprobar_restauracion.py) | Sin argumentos propios |
 | [core/management/commands/dashboard_sources.py](../../core/management/commands/dashboard_sources.py) | Sin argumentos propios |
 | [core/management/commands/demo_datos.py](../../core/management/commands/demo_datos.py) | group.add_argument('--crear', action='store_true'); group.add_argument('--borrar', action='store_true'); group.add_argument('--ver', action='store_true'); parser.add_argument('--dias', type=int, default=14) |

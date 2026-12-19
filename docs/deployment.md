@@ -275,6 +275,58 @@ Para el cambio a dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), S.5
 
 Sin probar con el asistente real ni en una VM con systemd. El actualizador dentro de 5.0.x queda pendiente: no hay todavía una 5.0.x posterior ni un procedimiento oficial publicado.
 
+## Ventana del cambio
+
+El paso de `socibred` a las dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), S.5c). Antes de la ventana ya están hechos:
+- la VM de Wazuh 5 con la .20 ([arriba](#vm-de-wazuh-5-desde-cero)) y el portal nuevo con la .21, los dos en la red aislada de Proxmox;
+- al menos un ensayo del [traslado](#traslado-del-portal-a-una-vm-nueva) y el canal entre las dos máquinas ([servicio del SOC](#servicio-del-soc-en-la-vm-de-wazuh)), con `SOC_WAZUH_REMOTO=1` en el portal nuevo;
+- `sudo manage.py cambio_wazuh5 --comprobar` en el portal nuevo, sin más bloqueos que la clave de la VPN (que llega en la ventana).
+
+**Ventana** (orientativo: una hora, avisando antes a los clientes). Entre las VM se pasan archivos por la red de instalación o por el anfitrión de Proxmox, siempre de root a root:
+1. **`socibred`** (unos 5 minutos):
+   - `trasladar_portal --exportar --final`: para el portal y sus trabajos y deja el archivo final;
+   - `systemctl stop wazuh-manager`;
+   - exportar las identidades de los agentes (abajo, «Agentes 4.14»).
+
+   Copiar a la VM de Wazuh `/etc/wireguard/wg-soc.key` y las identidades, y al portal nuevo el archivo del traslado. Después, apagar `socibred`, que suelta la .20.
+2. **VM de Wazuh, aún aislada** (unos 10 minutos):
+   - importar las identidades de los agentes;
+   - instalar la clave de la VPN como `/etc/wireguard/wg-soc.key` (root, 0600) y `deploy/configurar_dns_soc.sh --instalar`.
+3. **Portal nuevo** (unos 10 minutos):
+   - `trasladar_portal --importar ARCHIVO --sustituir`;
+   - esperar una vuelta del servicio del SOC (1 o 2 minutos);
+   - `cambio_wazuh5 --comprobar` debe acabar en «Sí».
+4. **Proxmox y firewall perimetral** (unos 5 minutos):
+   - pasar `net0` de las dos VM al puente de producción y retirar sus tarjetas de instalación;
+   - en el firewall perimetral, el 443 a la .21; los agentes, Syslog y la VPN siguen hacia la .20.
+5. **Portal nuevo:** `sudo manage.py cambio_wazuh5 --empezar`.
+   - Pone la lectura de Wazuh 5 en el momento del traslado final, así que no se pierden los eventos llegados desde entonces ni se repasa lo anterior.
+   - Activa los trabajos del portal anotados al importar.
+6. **Comprobar** (unos 20 minutos):
+   - en Salud del SOC, que llegan logs de cada emisor y que la VPN tiene handshakes;
+   - el panel de Wazuh desde el navegador, el portal de un cliente con MFA y la vista previa de un informe;
+   - que los agentes vuelven a conectar (`wazuh5_agentes`, o el aviso de agentes de Salud).
+
+**Volver atrás** si a los 15 minutos de abrir no llegan logs de las sedes, o si el acceso o el SSO fallan sin arreglo en la ventana:
+1. en el portal nuevo, `cambio_wazuh5 --parar`, que deja de enviar;
+2. en Proxmox, devolver `net0` de las dos VM al puente aislado y arrancar `socibred`;
+3. en el firewall perimetral, el 443 otra vez a `socibred`;
+4. en `socibred`, `systemctl enable --now soc-portal $(cat /var/lib/soc-recovery/traslado/temporizadores-origen)` y `systemctl start wazuh-manager`.
+
+Los agentes que sigan en 4.14 vuelven solos. Lo que entró en las VM nuevas durante el intento no vuelve a `socibred`.
+
+**Agentes 4.14 de los clientes.** El gestor nuevo debe tener sus identidades (identificador, nombre y clave) antes de que lleguen: con la misma IP se reconectan sin tocarlos y conservan el identificador, así que el portal sigue con su asignación (invariante 2). Si no, se dan de alta de nuevo con otro identificador y hay que reasignarlos.
+- **Herramientas oficiales** (guía de migración de Wazuh 5):
+  - `wazuh-migrate.sh export|import`, que se publica con su SHA-512;
+  - o, solo para identidades, `wazuh-migrate-identity.py export|import|check`, del repositorio de Wazuh.
+
+  La importación se hace con el gestor fuera del alcance de los agentes, que es lo que da la red aislada. Sin el histórico de alertas: está decidido no llevarlo.
+- **Canal heredado:** el gestor debe tener activado el canal de los agentes 4.x (`<remote><legacy><enabled>yes</enabled>`, puertos 1514 y 1515). `instalar_wazuh5.sh --comprobar` dice cómo está.
+- **Ensayar antes** en un laboratorio con un gestor 4.14 y un agente: la herramienta y sus opciones no se han probado aquí.
+- **Después, sin prisa:** actualizar los agentes a 5.0, en remoto (`wazuh-migrate.sh import --upgrade-agents`) o a mano. Un agente actualizado ya no vuelve a 4.14, así que se hace cuando ya no se piense volver atrás. Cuando no quede ninguno en 4.x, se cierra el canal heredado.
+
+**Tras unos días sin volver atrás:** vzdump de `socibred` y retirarla. Guardar fuera de las VM la clave de copias del portal, `/etc/soc-nodo/copia.key`, `/etc/soc-nodo/wazuh-ca` y `wazuh-install-files.tar`, y ensayar la restauración de las dos máquinas en VM aisladas (criterio de M23).
+
 ## Servicio del SOC en la VM de Wazuh
 
 Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones y devuelve un informe:

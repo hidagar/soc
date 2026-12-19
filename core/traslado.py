@@ -359,6 +359,10 @@ def import_(path, replace=False, run=None, now=None):
         done.append('Base del portal instalada.')
     call_command('migrate', interactive=False, verbosity=0)
     done.append('Migraciones aplicadas.')
+    from .models import WorkerState
+    # Momento del traslado: desde él empieza a leer Wazuh 5 en la ventana del cambio (cambio_wazuh5 --empezar).
+    WorkerState.objects.update_or_create(pk='traslado', defaults={'last_run_at': now, 'details': {
+        'creado': manifest['creado'], 'origen': manifest['origen'], 'importado': now.isoformat()}})
     done += install_units(manifest['temporizadores'], run)
     run('start', 'soc-portal.service')
     done.append('Portal arrancado; los temporizadores siguen parados hasta la ventana del cambio.')
