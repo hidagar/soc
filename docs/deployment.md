@@ -239,6 +239,42 @@ Requisito: en `socibred`, el código con este comando, desplegado con `update.sh
 
 Sin probar en dos VM reales con systemd.
 
+## VM de Wazuh 5 desde cero
+
+Para el cambio a dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), S.5b). La VM se monta ya con su IP final, 172.20.10.20, en una **red aislada de Proxmox**, porque `socibred` la conserva hasta la ventana. Los certificados y la escucha del indexador quedan atados a esa IP, así que no hay que reinstalar ni rehacer certificados al pasar a producción.
+
+1. **Proxmox (el usuario):**
+   - un puente sin tarjeta física (p. ej. `vmbr-soc`) para la red aislada;
+   - la VM de Wazuh (Ubuntu 24.04 o 26.04; mínimo 4 vCPU, 8 GB y 120 GB) con `net0` en ese puente y la IP 172.20.10.20, y una segunda tarjeta con salida a Internet en otra red, solo para la instalación;
+   - el portal nuevo (172.20.10.21), en el mismo puente, para preparar todo antes de la ventana.
+
+   En la ventana se pasa `net0` de las dos al puente de producción y se retira la tarjeta de instalación.
+2. **VM de Wazuh:**
+   - `sudo deploy/wazuh5/instalar_wazuh5.sh --comprobar --ip 172.20.10.20`;
+   - después, `--aplicar --ip 172.20.10.20 [--nombre NOMBRE] [--sha256 HUELLA]`. Wazuh no publica la huella del asistente: compararla con una descarga desde otro equipo o pasarla con `--sha256`.
+3. **Qué hace el instalador:**
+   - **Asistente oficial por pasos** (`-g`, `-wi`, `-s`, `-wm`, `-wd`), con un `config.yml` de un nodo en el que indexador, gestor y panel llevan la IP, 127.0.0.1 y el nombre opcional. El modo «todo en uno» no sirve con dos máquinas: deja el indexador solo en 127.0.0.1 y los certificados sin la IP.
+   - **Archivos del SOC:** deja `wazuh-install-files.tar` en `/home/deploy/soc-setup` (root, 0600), donde lo leen la copia de la VM y los paneles. En Wazuh 5 trae `credentials.env` en lugar de `wazuh-passwords.txt`, y los paneles ya leen los dos. Guarda la CA con su clave en `/etc/soc-nodo/wazuh-ca` y escribe `/etc/soc-nodo/api-admin.json` con la cuenta de administración de la API, sin mostrar la contraseña.
+   - **Agente 5.0 del servidor:** lo instala desde el repositorio firmado de Wazuh, comprobando la huella de la clave, y lo da de alta con un token de un solo uso y una hora que crea el propio gestor (`wazuh-manager-authd --create-enrollment-token`). También instala rsyslog.
+   - **Instancia SSO del panel:** la configura apuntando al indexador por la IP.
+   - **Paquetes:** los retiene y desactiva el repositorio.
+
+   La salida del asistente queda en `/var/log/soc-wazuh5-instalacion.log` (0600). Se puede repetir: solo completa lo que falte.
+4. **Después, por este orden:**
+   - `deploy/wazuh5/ingesta/preparar_ingesta.sh --aplicar`;
+   - `deploy/wazuh5/nodo/instalar_servicio_soc.sh --aplicar https://172.20.10.21:8443`, que apunta el servicio al indexador por la IP;
+   - `deploy/wazuh5/nodo/proteger_red.sh --aplicar 172.20.10.21 172.20.10.20`;
+   - los pasos del portal en «Servicio del SOC en la VM de Wazuh».
+5. **Custodia:** guardar fuera de la VM una copia de `/etc/soc-nodo/wazuh-ca` y de `wazuh-install-files.tar`. Llevan claves privadas y contraseñas.
+
+**Probado** contra una VM simulada (los programas y el asistente son falsos; el script se ejecuta con bash):
+- el orden de los pasos y el `config.yml`;
+- que una huella distinta o una clave del repositorio ajena paran antes de ejecutar nada;
+- que una IP que no es de la VM no instala nada;
+- que un paso fallido para ahí, que el token y la contraseña no salen en pantalla ni en el registro, y que repetir no reinstala.
+
+Sin probar con el asistente real ni en una VM con systemd. El actualizador dentro de 5.0.x queda pendiente: no hay todavía una 5.0.x posterior ni un procedimiento oficial publicado.
+
 ## Servicio del SOC en la VM de Wazuh
 
 Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones y devuelve un informe:

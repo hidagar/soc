@@ -92,6 +92,12 @@ done
 if [ ! -f "$CONF/nodo.env" ]; then
   sed "s#https://__IP_PORTAL__:8443#$URL#" "$DIR/nodo.env.example" > "$CONF/nodo.env"
 fi
+# El indexador instalado por pasos (instalar_wazuh5.sh) escucha en la IP de la VM, no en 127.0.0.1: el servicio lo
+# usa por esa IP, que figura en su certificado.
+IP_INDEXADOR=$(sed -n 's/^network\.host:[[:space:]]*"\{0,1\}\([0-9.]*\)"\{0,1\}[[:space:]]*$/\1/p' /etc/wazuh-indexer/opensearch.yml 2>/dev/null | head -n1)
+if [ -n "$IP_INDEXADOR" ] && [ "$IP_INDEXADOR" != 127.0.0.1 ] && ! grep -q '^SOC_INDEXER_ADMIN_URL=' "$CONF/nodo.env"; then
+  printf 'SOC_INDEXER_ADMIN_URL=https://%s:9200\n' "$IP_INDEXADOR" >> "$CONF/nodo.env"
+fi
 chmod 0600 "$CONF"/*
 for unidad in $UNIDADES; do install -o root -g root -m 0644 "$DIR/$unidad" "/etc/systemd/system/$unidad"; done
 systemctl daemon-reload

@@ -26,15 +26,23 @@ INDEX_PATTERN = "wazuh-alerts-*"
 
 
 def credentials():
+    """Credencial del usuario admin del panel, del archivo que deja el asistente de instalación. Wazuh 4 la guarda
+    en `wazuh-passwords.txt`; Wazuh 5, en `credentials.env` (`WAZUH_INDEXER_ADMIN_PASSWORD`, M23, S.5b)."""
     with tarfile.open(ARCHIVE) as archive:
-        member = archive.extractfile("wazuh-install-files/wazuh-passwords.txt")
-        if member is None:
+        names = set(archive.getnames())
+        if "wazuh-install-files/credentials.env" in names:
+            source = archive.extractfile("wazuh-install-files/credentials.env").read().decode()
+            match = re.search(r"^WAZUH_INDEXER_ADMIN_PASSWORD=(['\"]?)(.+?)\1\s*$", source, re.M)
+            password = match.group(2) if match else None
+        elif "wazuh-install-files/wazuh-passwords.txt" in names:
+            source = archive.extractfile("wazuh-install-files/wazuh-passwords.txt").read().decode()
+            match = re.search(r"indexer_username: 'admin'\s+indexer_password: '([^']+)'", source)
+            password = match.group(1) if match else None
+        else:
             raise RuntimeError("No se encontró el archivo de contraseñas Wazuh.")
-        source = member.read().decode()
-    match = re.search(r"indexer_username: 'admin'\s+indexer_password: '([^']+)'", source)
-    if not match:
+    if not password:
         raise RuntimeError("No se encontró la credencial admin de Wazuh.")
-    return base64.b64encode(("admin:" + match.group(1)).encode()).decode()
+    return base64.b64encode(("admin:" + password).encode()).decode()
 
 
 def request(path, auth, method="GET", body=None, *, tenant=None):

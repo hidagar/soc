@@ -185,7 +185,7 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 
 **Decidido el 19/12/2026 por el responsable del producto:**
 - **Dos VM nuevas.** Una para el portal, montado desde cero con los datos de `socibred`, y otra para Wazuh 5. `socibred` no se toca: queda parada para volver atrás.
-- **Direcciones:** Wazuh en 172.20.10.20, para que las sedes no cambien nada, y el portal en 172.20.10.21. Las dos se comunican por esas IP de la red interna. Wazuh usa una IP temporal hasta la ventana, cuando `socibred` suelta la .20. En el firewall perimetral, el 443 pasa a la .21.
+- **Direcciones:** Wazuh en 172.20.10.20, para que las sedes no cambien nada, y el portal en 172.20.10.21. Las dos se comunican por esas IP. Hasta la ventana viven en una red aislada de Proxmox (decidido el 19/12, S.5b), porque `socibred` conserva la .20. En el firewall perimetral, el 443 pasa a la .21.
 - **Datos del portal:** se trasladan clientes, equipos, usuarios con su MFA, evidencias, informes, incidencias y la configuración con sus claves.
 - **Histórico de Wazuh 4:** no se conserva. Sin reindexado ni índices `wazuh-legacy-4x-*`: las evidencias, informes e incidencias del portal ya guardan lo necesario. El criterio de 22.7 de «histórico 4.x accesible» queda fuera.
 
@@ -204,6 +204,13 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
 **S.5a en rama (19/12/2026, [#162](https://github.com/hidagar/soc/pull/162)):** `manage.py trasladar_portal` ([despliegue](../deployment.md#traslado-del-portal-a-una-vm-nueva)).
 - **Hueco encontrado y corregido:** en una máquina sin Wazuh local, `install.sh` no instala el ejecutor de trabajos, los informes, los avisos urgentes, las copias ni los cambios, y ningún otro script lo hacía. La importación instala esas unidades desde el repositorio, paradas.
 - **Ensayado con dos bases SQLite reales:** el portal nuevo queda con los datos de origen, y `comprobar_restauracion` da la auditoría íntegra.
+
+**S.5b en rama (19/12/2026, [#163](https://github.com/hidagar/soc/pull/163)):** `deploy/wazuh5/instalar_wazuh5.sh` ([despliegue](../deployment.md#vm-de-wazuh-5-desde-cero)).
+- **Decidido el 19/12:** la VM de Wazuh se instala ya con la .20 en una red aislada de Proxmox, con el portal nuevo, y en la ventana se pasan las dos a la red de producción. Así no hay que rehacer certificados.
+- **Encontrado:**
+  - el modo «todo en uno» del asistente no sirve con dos máquinas: el indexador escucha solo en 127.0.0.1 y los certificados no llevan la IP;
+  - en Wazuh 5, `wazuh-install-files.tar` trae `credentials.env` y no `wazuh-passwords.txt`: los paneles habrían fallado al leer la credencial (corregido).
+- **Pendiente:** el actualizador dentro de 5.0.x, hasta que haya una 5.0.x posterior y su procedimiento oficial.
 
 **Vuelta atrás:** hasta que las sedes y los clientes dependan del portal nuevo, devolver la .20 a `socibred`, apuntar el 443 a ella y arrancarla. Lo que entre en las VM nuevas durante el intento no vuelve a `socibred`.
 
