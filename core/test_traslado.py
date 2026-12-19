@@ -6,6 +6,7 @@ import os
 import sqlite3
 import tarfile
 import tempfile
+import unittest
 from contextlib import closing
 from pathlib import Path
 from unittest import mock
@@ -33,6 +34,7 @@ class Systemctl:
         return mock.Mock(stdout=out, returncode=0)
 
 
+@unittest.skipUnless(connection.vendor == 'sqlite', 'el traslado solo admite la base SQLite del portal')
 class Base(TestCase):
     @classmethod
     def setUpClass(cls):
@@ -174,6 +176,7 @@ class ImportTests(Base):
                         mock.patch.object(traslado, 'TIMERS_FILE', self.new_config / 'temporizadores-cambio'),
                         mock.patch.object(traslado, '_database_path', return_value=self.new_db),
                         mock.patch.object(traslado, '_install', side_effect=install),
+                        mock.patch('core.traslado.os.chown'),  # en CI no se es root
                         mock.patch('pwd.getpwnam', return_value=mock.Mock(pw_uid=os.getuid())),
                         mock.patch('grp.getgrnam', return_value=mock.Mock(gr_gid=os.getgid())),
                         mock.patch('django.db.connection.close'),
