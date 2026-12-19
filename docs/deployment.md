@@ -199,6 +199,46 @@ Probado en el laboratorio de Wazuh 5.0.0, con JWT (S.6):
 
 La unidad de systemd no se ha probado: el laboratorio es de contenedores. Wazuh 4 sigue con su configuración manual y las cabeceras de siempre.
 
+## Traslado del portal a una VM nueva
+
+Para el cambio a dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), S.5a), el portal se monta desde cero en una VM nueva (172.20.10.21) con los datos de `socibred`. `manage.py trasladar_portal` (root) lleva en un archivo cifrado con la clave de copias:
+- la base;
+- `/etc/soc-portal`, con `portal.env` y sus claves;
+- las copias cifradas de los firewalls;
+- los datos de los flujos;
+- la clave pública de la VPN.
+
+No lleva Wazuh 4 ni su histórico. Tampoco la clave privada de la VPN (`/etc/wireguard/wg-soc.key`), que se copia aparte a la VM de Wazuh. El sitio de Nginx va solo como referencia.
+
+Requisito: en `socibred`, el código con este comando, desplegado con `update.sh`; en la VM nueva, el mismo o uno más nuevo (si es más antiguo, la importación se niega). Se ensaya tantas veces como haga falta:
+1. **VM nueva:** `sudo deploy/instalar_soc.sh --instalar --direccion 172.20.10.21 --dominio NOMBRE_PÚBLICO`, sin `--wazuh`. Copiar de `socibred` la clave de copias como `/etc/soc-portal/recovery.key` (root, 0600), de root a root. Nunca por el chat ni por el repositorio.
+2. **`socibred`:** `sudo bash -c 'eval "$(python3 /srv/soc-portal/deploy/envfile.py --shell /etc/soc-portal/portal.env)"; cd /srv/soc-portal && /opt/soc-portal-venv/bin/python manage.py trasladar_portal --exportar'`. No para nada. Deja el archivo en `/var/lib/soc-recovery/traslado/` (0600) y dice cuántos archivos y migraciones lleva y qué temporizadores estaban activos. No muestra su contenido.
+3. **VM nueva**, con el mismo entorno cargado, de este modo:
+   - `manage.py trasladar_portal --comprobar ARCHIVO` descifra y comprueba huellas e integridad de la base, sin cambiar nada;
+   - `manage.py trasladar_portal --importar ARCHIVO`, más `--sustituir` si la base ya tiene usuarios (el del primer arranque, o un ensayo anterior).
+4. **Qué hace la importación:**
+   - para el portal, sus trabajos y los temporizadores, y guarda lo que había en `/var/lib/soc-recovery/traslado/antes-*`;
+   - instala base, configuración y datos. `portal.env` es el de origen, con `SOC_WAZUH_VERSION=5` y los nombres admitidos de las dos máquinas;
+   - aplica las migraciones e instala desde el repositorio las unidades de los trabajos del portal. Hasta ahora ningún script las instalaba en una máquina sin Wazuh local;
+   - **las deja paradas**, para que no salga nada (correos, avisos ni cambios en firewalls) hasta la ventana del cambio, y anota en `/etc/soc-portal/temporizadores-cambio` las que se activarán entonces;
+   - después, `manage.py comprobar_restauracion`.
+5. **Mientras tanto, no operar desde la VM nueva:** sus datos son una copia y una acción contra un firewall saldría de verdad.
+
+**En la ventana del cambio** (S.5c):
+- en `socibred`, `trasladar_portal --exportar --final`, que antes para y desactiva el portal y sus trabajos y anota sus temporizadores en `/var/lib/soc-recovery/traslado/temporizadores-origen`;
+- en la VM nueva, `--importar ARCHIVO --sustituir`.
+
+**Vuelta atrás:** en `socibred`, `systemctl enable --now soc-portal $(cat /var/lib/soc-recovery/traslado/temporizadores-origen)`.
+
+**Comprobar a mano tras importar:** el sitio de Nginx del origen (referencia en el archivo), y la clave de licencia si `SOC_PORTAL_VENDOR_KEY_FILE` apunta fuera de `/etc/soc-portal`, que no se lleva.
+
+**Probado** con dos bases SQLite reales (origen con datos y destino recién instalado, con otra `SECRET_KEY` y un usuario de primer arranque):
+- la primera importación se niega sin `--sustituir`; con él, el destino queda con los clientes y usuarios del origen y sin migraciones pendientes;
+- `comprobar_restauracion` da la cadena de auditoría íntegra con la `SECRET_KEY` de origen;
+- no se activa ningún temporizador, y los paneles de Wazuh no se llevan.
+
+Sin probar en dos VM reales con systemd.
+
 ## Servicio del SOC en la VM de Wazuh
 
 Con el portal y Wazuh en dos máquinas ([M23](specs/m23-separacion-portal-wazuh.md), entrega S.1), la VM pública del portal no entra en la de Wazuh. Un servicio root de la VM de Wazuh (`core/servicio_soc.py`, unidad `soc-nodo`) pide cada minuto al portal, por la red privada, el estado deseado firmado. Aplica solo su lista cerrada de acciones y devuelve un informe:

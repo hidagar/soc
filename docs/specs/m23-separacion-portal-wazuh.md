@@ -181,6 +181,32 @@ Dos VM en el clúster Proxmox, comunicadas por IP privada:
   - el servicio aplica la configuración con `securityadmin.sh` y verifica el aislamiento del cliente 990 con su token, sin cambios en la segunda vuelta;
   - la clave de la VM no puede firmar como el portal.
 
+## Plan del cambio (S.5, con 22.7)
+
+**Decidido el 19/12/2026 por el responsable del producto:**
+- **Dos VM nuevas.** Una para el portal, montado desde cero con los datos de `socibred`, y otra para Wazuh 5. `socibred` no se toca: queda parada para volver atrás.
+- **Direcciones:** Wazuh en 172.20.10.20, para que las sedes no cambien nada, y el portal en 172.20.10.21. Las dos se comunican por esas IP de la red interna. Wazuh usa una IP temporal hasta la ventana, cuando `socibred` suelta la .20. En el firewall perimetral, el 443 pasa a la .21.
+- **Datos del portal:** se trasladan clientes, equipos, usuarios con su MFA, evidencias, informes, incidencias y la configuración con sus claves.
+- **Histórico de Wazuh 4:** no se conserva. Sin reindexado ni índices `wazuh-legacy-4x-*`: las evidencias, informes e incidencias del portal ya guardan lo necesario. El criterio de 22.7 de «histórico 4.x accesible» queda fuera.
+
+**Por partes**, cada una con su PR:
+1. **S.5a, traslado del portal:**
+   - `manage.py trasladar_portal`: exporta de `socibred` un archivo cifrado con la clave de copias (base, `/etc/soc-portal`, copias de los firewalls y datos de flujos) y lo importa en el portal nuevo;
+   - instala las unidades de trabajos del portal, que hoy no instala ningún script en una máquina sin Wazuh local, y las deja paradas hasta la ventana;
+   - se ensaya tantas veces como haga falta antes de la ventana.
+2. **S.5b, VM de Wazuh 5 desde cero:** instalación con el asistente oficial y versión fijada, certificados con la IP final y retención de paquetes. Incluye `wazuh-install-files.tar` en su sitio, la ingesta, la instancia SSO, el servicio del SOC y la protección de red, más el script de actualización dentro de 5.0.x.
+3. **S.5c, la ventana:**
+   - `manage.py cambio_wazuh5 --comprobar` como lista de «sí o no» antes de abrir el tráfico;
+   - el cursor de lectura empieza en el momento del cambio, para no perder ni repetir eventos;
+   - activa los trabajos del portal;
+   - procedimiento con tiempos, vuelta atrás y agentes de los equipos. Los 4.14 se reconectan con sus claves (herramienta de migración de identidades, a probar en el laboratorio) o con un alta nueva, según lo que se vea.
+
+**S.5a en rama (19/12/2026, [#162](https://github.com/hidagar/soc/pull/162)):** `manage.py trasladar_portal` ([despliegue](../deployment.md#traslado-del-portal-a-una-vm-nueva)).
+- **Hueco encontrado y corregido:** en una máquina sin Wazuh local, `install.sh` no instala el ejecutor de trabajos, los informes, los avisos urgentes, las copias ni los cambios, y ningún otro script lo hacía. La importación instala esas unidades desde el repositorio, paradas.
+- **Ensayado con dos bases SQLite reales:** el portal nuevo queda con los datos de origen, y `comprobar_restauracion` da la auditoría íntegra.
+
+**Vuelta atrás:** hasta que las sedes y los clientes dependan del portal nuevo, devolver la .20 a `socibred`, apuntar el 443 a ella y arrancarla. Lo que entre en las VM nuevas durante el intento no vuelve a `socibred`.
+
 ## Decisiones abiertas
 
 **Decididas el 18/12/2026:** el responsable del producto acepta las siete recomendaciones. Entra en la hoja de ruta como **M23** y se hace junto con el cambio de M22 (22.7). El canal lo abre la VM de Wazuh, que pide el estado al portal por HTTPS con certificado propio. La VPN, su DNS y la IP 172.20.10.20 van a la VM de Wazuh. Habrá copia propia de cada máquina y vzdump de Proxmox. Los recursos se miden en un laboratorio en Proxmox. El SSO pasa a JWT firmado por el portal antes del cambio, como entrega propia (abajo).
