@@ -2,11 +2,23 @@
 
 **Fecha del registro: 20/10/2026.** Revalidar antes de operar producción.
 
-> **Estado actual (14/12/2026):**
+> **Estado actual (19/12/2026):**
 > - **Qué funciona hoy, por áreas y con su estado:** [qué hace hoy el Centro SOC](capacidades.md).
 > - **Cada entrega** con su PR, migración y despliegue: [registro de cambios](changelog.md).
 > - **Lo que falta**, con lo primero arriba y separado entre usuario y código: [trabajo pendiente](pending.md).
-> - **Ramas:** `main` en GitHub está en `c2e9714` (#133, migración 0116), igual que producción (confirmado por el usuario el 10/12). En rama: la probabilidad de explotación (EPSS, M11) en #134, con la migración 0117.
+> - **Ramas:** `main` en GitHub está en `5ba7d77` (#165, migración 0118) desde el 19/12, con permiso del usuario. **Producción sigue en `c2e9714`** (#133, migración 0116; confirmado por el usuario el 10/12). Lo que va entre los dos está en `main` sin desplegar:
+>   - las reglas del equipo y las skills (#135, #136);
+>   - la evaluación de Wazuh 5 y el actualizador de 4.14 (#137, #138; el script se usó el 17/12 desde el checkout, sin desplegar el portal);
+>   - la migración a Wazuh 5 (M22, #139 a #150) y la separación en dos máquinas (M23, #151 a #164), con la migración 0117;
+>   - EPSS (M11, #165, que sustituye a #134), con la migración 0118.
+>
+>   Todo admite Wazuh 4: con `SOC_WAZUH_VERSION=4` lo de Wazuh 5 queda inactivo. El despliegue con `update.sh` aplica las dos migraciones y activa el trabajo EPSS, que sale por HTTPS a `api.first.org`. Hace falta antes del cambio, porque `trasladar_portal --exportar` se ejecuta en `socibred`.
+> - **Cambio a Wazuh 5 en dos máquinas (M22 y M23):** todo el código está en `main`. Plan decidido el 19/12, en la [spec de M23](specs/m23-separacion-portal-wazuh.md#plan-del-cambio-s5-con-227):
+>   - dos VM nuevas: Wazuh 5 en 172.20.10.20 y el portal en la .21, en una red aislada de Proxmox hasta la ventana;
+>   - los datos del portal se trasladan, sin histórico de Wazuh 4;
+>   - `socibred` queda parada para volver atrás.
+>
+>   Siguiente: los pasos del usuario y los ensayos de [pendientes](pending.md), y la [ventana del cambio](deployment.md#ventana-del-cambio).
 > - **Desde el 29/11:**
 >   - producto vendible: multiempresa (#112 a #114), instalador y primer arranque (#115), licencias (#116), demostración (#117), versiones firmadas (#118), panel central (#119) y datos regionales (#120);
 >   - las diez mejoras del servicio de la [hoja de ruta](roadmap.md#actualización-mejoras-del-servicio-a-partir-del-análisis-de-arctic-wolf-30112026), M1 a M10 (#121 a #131).

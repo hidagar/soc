@@ -1,6 +1,6 @@
 # M23 · Portal y Wazuh en dos máquinas
 
-**Estado:** Acordada (18/12/2026) · **Pide:** responsable del producto · **Desarrolla:** equipo del SOC · **Fecha:** 18/12/2026
+**Estado:** Entregada (#151 a #164, en `main` el 19/12; falta el cambio en producción). Acordada el 18/12/2026 · **Pide:** responsable del producto · **Desarrolla:** equipo del SOC · **Fecha:** 18/12/2026
 
 ## Problema
 

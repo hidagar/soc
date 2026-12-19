@@ -1,6 +1,6 @@
 # M22 · Migración a Wazuh 5
 
-**Estado:** Acordada el 17/12/2026 (se aceptan las ocho recomendaciones de «Decisiones abiertas») · **Pide:** responsable del producto (17/12/2026) · **Desarrolla:** equipo del Centro SOC · **Fecha:** 17/12/2026
+**Estado:** En desarrollo (#139 a #164, en `main` el 19/12; falta Windows en 22.5 y el actualizador de 5.0.x). Acordada el 17/12/2026 (se aceptan las ocho recomendaciones de «Decisiones abiertas») · **Pide:** responsable del producto (17/12/2026) · **Desarrolla:** equipo del Centro SOC · **Fecha:** 17/12/2026
 
 Punto de partida: la [evaluación de Wazuh 5](../wazuh-5.md) y la documentación oficial de migración leída el 17/12/2026 (fuentes al final). Producción está en Wazuh 4.14.11 desde ese día.
 
